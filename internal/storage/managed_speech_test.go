@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/managedruntime"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 func TestCombinedNeMoSelectionRequiresExplicitNormalSpeed(t *testing.T) {

@@ -11,9 +11,9 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/inference"
 )
 
 func TestFileStreamingFailureNeverAutomaticallyResubmits(t *testing.T) {
@@ -43,8 +43,7 @@ func TestFileStreamingFailureNeverAutomaticallyResubmits(t *testing.T) {
 			cfg.PostProcessing.Model = "cleanup"
 			calls := 0
 			requestedStreams := []string{}
-			client := inference.New()
-			client.HTTP.Transport = processingTransport(func(r *http.Request) (*http.Response, error) {
+			client := inference.NewWithHTTPClient(&http.Client{Transport: processingTransport(func(r *http.Request) (*http.Response, error) {
 				calls++
 				if r.URL.Path != "/v1/audio/transcriptions" {
 					t.Error("failed partial transcript invoked cleanup")
@@ -63,7 +62,7 @@ func TestFileStreamingFailureNeverAutomaticallyResubmits(t *testing.T) {
 					body, status, contentType = `{"text":"explicit retry result"}`, 200, "application/json"
 				}
 				return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {contentType}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
-			})
+			})})
 			transcripts := history.NewStore(true, nil)
 			input := &processingInput{}
 			service := NewService(settings.Source(func() config.Settings { return cfg }), settings.ProfileSource(func() (settings.RequestProfile, error) {

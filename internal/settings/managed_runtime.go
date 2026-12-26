@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 // ErrManagedUnavailable distinguishes runtime admission from credential failure.

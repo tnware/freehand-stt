@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 func TestProviderFileWorkflowSelectionAndPartialRecovery(t *testing.T) {
@@ -32,8 +32,7 @@ func TestProviderFileWorkflowSelectionAndPartialRecovery(t *testing.T) {
 				cfg.PostProcessing.Model = "cleanup"
 			}
 			calls := 0
-			client := inference.New()
-			client.HTTP.Transport = processingTransport(func(r *http.Request) (*http.Response, error) {
+			client := inference.NewWithHTTPClient(&http.Client{Transport: processingTransport(func(r *http.Request) (*http.Response, error) {
 				calls++
 				if err := r.ParseMultipartForm(1 << 20); err != nil {
 					t.Error(err)
@@ -53,7 +52,7 @@ func TestProviderFileWorkflowSelectionAndPartialRecovery(t *testing.T) {
 					body = "data: {\"object\":\"transcription.chunk\",\"choices\":[{\"delta\":{\"content\":\"Accepted partial\"},\"finish_reason\":\"stop\"}]}\n\n"
 				}
 				return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {contentType}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
-			})
+			})})
 			input := &processingInput{}
 			transcripts := history.NewStore(true, nil)
 			service := NewService(settings.Source(func() config.Settings { return cfg }), settings.ProfileSource(func() (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }), client, postprocess.New(client, nil), transcripts, input, nil, nil, nil, nil, nil)

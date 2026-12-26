@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 type speechPreviewStore struct {

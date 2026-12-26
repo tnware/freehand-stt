@@ -9,8 +9,8 @@ import (
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/insertion"
-	"github.com/tnware/freehand-stt/internal/realtime"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/realtime"
 )
 
 // Start begins a toggle-controlled recording. Native hold-to-talk starts use
@@ -195,12 +195,15 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 		if !ok {
 			e = errors.New("streaming capture is unavailable on this platform")
 		} else {
-			live, e = realtime.OpenWithFailure(c.ctx, cfg.VoiceTranscription, profile.VoiceCredential, func(update realtime.Update) { c.publishLive(gen, update) }, func() { c.abortLiveTyping(gen) })
+			live, e = openRealtime(c.ctx, cfg.VoiceTranscription, profile.VoiceCredential,
+				func(update realtime.Update) { c.publishLive(gen, update) },
+				func() { c.abortLiveTyping(gen) },
+			)
 			if e == nil {
 				c.mu.Lock()
 				c.realtime = live
 				c.mu.Unlock()
-				interruptions, e = streamCapture.StartStream(c.ctx, cfg.MicrophoneID, cfg.MaxDurationSeconds, live.Pipe)
+				interruptions, e = streamCapture.StartStream(c.ctx, cfg.MicrophoneID, cfg.MaxDurationSeconds, live.Input())
 			}
 		}
 	} else if cfg.VADEnabled && (cfg.SilenceTrimming || cfg.AutoStopEnabled || cfg.SilenceSplitting) {

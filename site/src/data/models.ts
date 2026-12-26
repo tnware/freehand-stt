@@ -1,4 +1,4 @@
-// Editorial summaries of the dedicated profiles in internal/modelprofile.
+// Editorial summaries of the dedicated profiles in go.tnw.sh/freehand/modelprofile.
 // This directory describes Freehand controls, not the server's model inventory.
 export const modelProfiles = [
   {

@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/inference"
 )
 
 func TestAdmissionRejectionDoesNotFailAnActiveDictation(t *testing.T) {
@@ -19,11 +19,11 @@ func TestAdmissionRejectionDoesNotFailAnActiveDictation(t *testing.T) {
 		for _, phase := range []State{Recording, Transcribing} {
 			t.Run(string(mode)+"/"+string(phase), func(t *testing.T) {
 				requestEntered := make(chan struct{})
-				client := &inference.Client{HTTP: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+				client := inference.NewWithHTTPClient(&http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 					close(requestEntered)
 					<-request.Context().Done()
 					return nil, request.Context().Err()
-				})}}
+				})})
 				service, platform := newCompletionService("http://127.0.0.1/v1", client)
 				events := &admissionEvents{}
 				service.recorder.changed = events.changed
@@ -74,9 +74,9 @@ func TestAdmissionRejectionDoesNotFailAnActiveDictation(t *testing.T) {
 func TestDelayedServiceAdmissionFailureDoesNotOverwriteNewerResult(t *testing.T) {
 	for _, mode := range []RecordingMode{RecordingToggle, RecordingHold} {
 		t.Run(string(mode), func(t *testing.T) {
-			client := &inference.Client{HTTP: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			client := inference.NewWithHTTPClient(&http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"text":"Newer result"}`))}, nil
-			})}}
+			})})
 			service, _ := newCompletionService("http://127.0.0.1/v1", client)
 			cancel := startCompletionService(t, service)
 			defer cancel()

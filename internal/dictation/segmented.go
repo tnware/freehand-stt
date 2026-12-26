@@ -12,7 +12,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
+	"go.tnw.sh/freehand/inference"
 )
 
 const pendingSegmentCapacity = 3
@@ -258,7 +258,15 @@ func transcribePCM(ctx context.Context, client *inference.Client, cfg config.Set
 	defer zero(wav)
 	requestCtx, cancel := context.WithTimeout(ctx, time.Duration(cfg.TranscriptionTimeoutSeconds)*time.Second)
 	defer cancel()
-	return client.WithCompatibility(cfg.CompatibilityProfile).WithModelProfile(cfg.ModelProfile).WithTranscriptionOptions(cfg.TranscriptionOptions.Inference()).Transcribe(requestCtx, cfg.BaseURL, cfg.Model, cfg.Language, key, cfg.Headers, wav)
+	return client.Transcribe(requestCtx, inference.TranscriptionRequest{
+		Endpoint:             inference.Endpoint{BaseURL: cfg.BaseURL, AllowInsecureHTTP: cfg.AllowInsecureHTTP, APIKey: key, Headers: cfg.Headers},
+		Model:                cfg.Model,
+		Language:             cfg.Language,
+		WAV:                  wav,
+		CompatibilityProfile: cfg.CompatibilityProfile,
+		ModelProfile:         cfg.ModelProfile,
+		Options:              cfg.TranscriptionOptions.Inference(),
+	})
 }
 
 func drainFrames(pipe *audio.FramePipe) {

@@ -11,10 +11,10 @@ import (
 	"github.com/tnware/freehand-stt/internal/activity"
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"go.tnw.sh/freehand/inference"
 )
 
 type completionCapture struct {
@@ -192,12 +192,12 @@ func TestAdmissionPreemptsPlaybackBeforeCaptureStarts(t *testing.T) {
 func TestCancelStopsManagedCompletion(t *testing.T) {
 	requestStarted := make(chan struct{})
 	requestCancelled := make(chan struct{})
-	client := &inference.Client{HTTP: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+	client := inference.NewWithHTTPClient(&http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		close(requestStarted)
 		<-request.Context().Done()
 		close(requestCancelled)
 		return nil, request.Context().Err()
-	})}}
+	})})
 
 	service, platform := newCompletionService("http://example.test/v1", client)
 	cancelRoot := startCompletionService(t, service)

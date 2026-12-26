@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
+	"go.tnw.sh/freehand/inference"
 )
 
 func historyEntry(id uint64, text string) HistoryEntry {

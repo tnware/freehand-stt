@@ -2,11 +2,12 @@ package config
 
 import (
 	"errors"
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
-	"github.com/tnware/freehand-stt/internal/speechlanguage"
 	"maps"
 	"strings"
+
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/modelprofile"
+	"go.tnw.sh/freehand/speechlanguage"
 )
 
 // VoiceTranscriptionSettings owns the one active microphone provider/model.
@@ -46,7 +47,7 @@ func validateVoiceTranscription(v VoiceTranscriptionSettings, stored bool) error
 func validateVoiceOptions(v VoiceTranscriptionSettings, stored bool) error {
 	validateTranscription := modelprofile.ValidateTranscription
 	if stored {
-		validateTranscription = modelprofile.ValidateStoredTranscription
+		validateTranscription = validateStoredTranscription
 	}
 	if err := validateTranscription(v.ModelProfile, v.CompatibilityProfile, v.Language, v.TranscriptionOptions.Inference()); err != nil {
 		return err

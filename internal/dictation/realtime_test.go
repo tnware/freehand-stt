@@ -2,16 +2,17 @@ package dictation
 
 import (
 	"context"
-	"github.com/coder/websocket"
-	"github.com/tnware/freehand-stt/internal/audio"
-	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/realtime"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
+	"github.com/tnware/freehand-stt/internal/audio"
+	"github.com/tnware/freehand-stt/internal/config"
+	"go.tnw.sh/freehand/realtime"
 )
 
 type liveCaptureFixture struct {

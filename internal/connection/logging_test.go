@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 // All metadata traffic stays in this in-memory transport; no endpoint is probed.
@@ -82,7 +82,7 @@ func metadataLogFixture(t *testing.T, scenario string) (*Service, *bytes.Buffer,
 		}
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})
-	service := NewService(&keyFake{}, &keyFake{}, &keyFake{}, &inference.Client{HTTP: &http.Client{Transport: transport}}, slog.New(slog.NewJSONHandler(&output, nil)), source)
+	service := NewService(&keyFake{}, &keyFake{}, &keyFake{}, inference.NewWithHTTPClient(&http.Client{Transport: transport}), slog.New(slog.NewJSONHandler(&output, nil)), source)
 	service.rootContext = root
 	return service, &output, calls
 }

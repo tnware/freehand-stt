@@ -51,7 +51,7 @@ for (const [path, app, site] of [
   ["site/src/pages/index.astro", false, true],
   ["branding/README.md", false, false],
   ["frontend/src/App.svelte", true, false],
-  ["internal/compatibility/catalog.go", true, true],
+  ["build/scripts/compatibility/catalog_test.go", true, true],
   ["build/scripts/compatibility/main.go", true, true],
   ["branding/freehand-mark.svg", true, true],
   ["branding/providers/provider.svg", true, true],

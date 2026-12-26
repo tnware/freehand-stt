@@ -5,9 +5,9 @@ package storage
 import (
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestSettingsRejectsIndirectManagedAliases(t *testing.T) {

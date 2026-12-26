@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 // TestConnection probes STT health or model discovery without invoking a model.
@@ -95,7 +95,13 @@ func (s *Service) TestConnection(request ConnectionTestRequest) (result Connecti
 	defer func() { key = "" }()
 	ctx, cancel := s.operationContext(15 * time.Second)
 	defer cancel()
-	metadata := s.client.TestProfileMetadata(ctx, request.CompatibilityProfile, compatibility.Transcription, request.BaseURL, healthPath, key, request.Model, request.Headers)
+	metadata := s.client.TestProfileMetadata(ctx, inference.ProfileMetadataRequest{
+		Endpoint:             inference.Endpoint{BaseURL: request.BaseURL, AllowInsecureHTTP: request.AllowInsecureHTTP, APIKey: key, Headers: request.Headers},
+		CompatibilityProfile: request.CompatibilityProfile,
+		Role:                 compatibility.Transcription,
+		HealthPath:           healthPath,
+		Model:                request.Model,
+	})
 	operationErr = ctx.Err()
 	result.Reachable = metadata.Reachable
 	result.Probe = ConnectionProbe(metadata.Probe)
@@ -172,7 +178,11 @@ func (s *Service) TestPostProcessingConnection(request PostProcessingConnectionT
 	defer func() { key = "" }()
 	ctx, cancel := s.operationContext(15 * time.Second)
 	defer cancel()
-	metadata := s.client.TestMetadata(ctx, request.BaseURL, "", key, request.Model, nil)
+	metadata := s.client.TestMetadata(ctx, inference.MetadataRequest{
+		Endpoint:   inference.Endpoint{BaseURL: request.BaseURL, AllowInsecureHTTP: request.AllowInsecureHTTP, APIKey: key, Headers: nil},
+		HealthPath: "",
+		Model:      request.Model,
+	})
 	result.Reachable = metadata.Reachable
 	result.Probe = ConnectionProbe(metadata.Probe)
 	result.RequestedURL = metadata.RequestedURL
@@ -256,7 +266,13 @@ func (s *Service) TestTextToSpeechConnection(request TextToSpeechConnectionTestR
 	defer func() { key = "" }()
 	ctx, cancel := s.operationContext(15 * time.Second)
 	defer cancel()
-	metadata := s.client.TestProfileMetadata(ctx, request.CompatibilityProfile, compatibility.Speech, request.BaseURL, "", key, request.Model, nil)
+	metadata := s.client.TestProfileMetadata(ctx, inference.ProfileMetadataRequest{
+		Endpoint:             inference.Endpoint{BaseURL: request.BaseURL, AllowInsecureHTTP: request.AllowInsecureHTTP, APIKey: key, Headers: nil},
+		CompatibilityProfile: request.CompatibilityProfile,
+		Role:                 compatibility.Speech,
+		HealthPath:           "",
+		Model:                request.Model,
+	})
 	result.Reachable = metadata.Reachable
 	result.Probe = ConnectionProbe(metadata.Probe)
 	result.RequestedURL = metadata.RequestedURL
@@ -317,7 +333,13 @@ func (s *Service) TestSavedConnection(id string) (result ConnectionResult) {
 	}
 	ctx, cancel := s.operationContext(15 * time.Second)
 	defer cancel()
-	metadata := s.client.TestProfileMetadata(ctx, c.Details.CompatibilityProfile, "", c.Details.BaseURL, health, key, "", c.Details.Headers)
+	metadata := s.client.TestProfileMetadata(ctx, inference.ProfileMetadataRequest{
+		Endpoint:             inference.Endpoint{BaseURL: c.Details.BaseURL, AllowInsecureHTTP: c.Details.AllowInsecureHTTP, APIKey: key, Headers: c.Details.Headers},
+		CompatibilityProfile: c.Details.CompatibilityProfile,
+		Role:                 "",
+		HealthPath:           health,
+		Model:                "",
+	})
 	operationErr = ctx.Err()
 	result.Reachable = metadata.Reachable
 	result.Probe = ConnectionProbe(metadata.Probe)

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
+	"go.tnw.sh/freehand/compatibility"
 )
 
 func TestTranscriptionOptionsValidation(t *testing.T) {

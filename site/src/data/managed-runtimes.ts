@@ -1,5 +1,5 @@
 // Managed installation choices, not API compatibility flags or an upstream
-// model inventory. Keep aligned with internal/managedruntime/provider_*.go
+// model inventory. Keep aligned with go.tnw.sh/freehand/managedruntime/provider_*.go
 // and platform_recipe.go. The setup guide owns detailed requirements.
 export const managedRuntimes = [
   {

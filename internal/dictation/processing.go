@@ -10,9 +10,9 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
+	"go.tnw.sh/freehand/inference"
 )
 
 func (c *recorder) completeStopped(work *stoppedRecording) error {
@@ -94,7 +94,15 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 		}()
 		transcriptionStarted := time.Now()
 		requestCtx, requestCancel := context.WithTimeout(ctx, time.Duration(cfg.TranscriptionTimeoutSeconds)*time.Second)
-		transcription, transcriptionErr := c.client.WithCompatibility(cfg.CompatibilityProfile).WithModelProfile(cfg.ModelProfile).WithTranscriptionOptions(cfg.TranscriptionOptions.Inference()).Transcribe(requestCtx, cfg.BaseURL, cfg.Model, cfg.Language, profile.STTCredential, cfg.Headers, wav)
+		transcription, transcriptionErr := c.client.Transcribe(requestCtx, inference.TranscriptionRequest{
+			Endpoint:             inference.Endpoint{BaseURL: cfg.BaseURL, AllowInsecureHTTP: cfg.AllowInsecureHTTP, APIKey: profile.STTCredential, Headers: cfg.Headers},
+			Model:                cfg.Model,
+			Language:             cfg.Language,
+			WAV:                  wav,
+			CompatibilityProfile: cfg.CompatibilityProfile,
+			ModelProfile:         cfg.ModelProfile,
+			Options:              cfg.TranscriptionOptions.Inference(),
+		})
 		requestCancel()
 		text = transcription.Text
 		e = transcriptionErr

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/inference"
+	"go.tnw.sh/freehand/inference"
 )
 
 func TestResolveOutcome(t *testing.T) {

@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 type processingTransport func(*http.Request) (*http.Response, error)
@@ -62,8 +62,7 @@ func TestRecorderProcessingOutcomes(t *testing.T) {
 				cfg.PostProcessing.GenerationOptions = compatibility.CleanupOptions{LimitOutputTokens: true, MaxOutputTokens: 2048, DisableReasoning: true}
 				var recorder *testRecorder
 				calls := 0
-				client := inference.New()
-				client.HTTP.Transport = processingTransport(func(r *http.Request) (*http.Response, error) {
+				client := inference.NewWithHTTPClient(&http.Client{Transport: processingTransport(func(r *http.Request) (*http.Response, error) {
 					body, status := `{"text":"raw transcript"}`, http.StatusOK
 					if mode == "language-detected" {
 						body = `{"text":"raw transcript","languages":["en","es"]}`
@@ -120,7 +119,7 @@ func TestRecorderProcessingOutcomes(t *testing.T) {
 						t.Errorf("unexpected request path %q", r.URL.Path)
 					}
 					return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
-				})
+				})})
 				platform := &platFake{}
 				recorder = New(capFake{}, platform, client, nil, staticSettings{value: cfg}, nil)
 				t.Cleanup(func() { _ = recorder.Cancel() })

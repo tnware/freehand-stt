@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
+	"go.tnw.sh/freehand/inference"
 )
 
 type loggingTransport func(*http.Request) (*http.Response, error)
@@ -19,10 +19,9 @@ func (f loggingTransport) RoundTrip(r *http.Request) (*http.Response, error) { r
 
 func TestProcessingCancellationIsAnInfoOutcome(t *testing.T) {
 	var logs bytes.Buffer
-	client := inference.New()
-	client.HTTP.Transport = loggingTransport(func(r *http.Request) (*http.Response, error) {
+	client := inference.NewWithHTTPClient(&http.Client{Transport: loggingTransport(func(r *http.Request) (*http.Response, error) {
 		return nil, context.Canceled
-	})
+	})})
 	cfg := config.Default().PostProcessing
 	cfg.BaseURL, cfg.Model = "https://fixture.invalid/private/path", "private-model"
 	processor := New(client, slog.New(slog.NewTextHandler(&logs, nil)))

@@ -12,9 +12,9 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"go.tnw.sh/freehand/inference"
 )
 
 type speechClientFake struct {
@@ -24,7 +24,7 @@ type speechClientFake struct {
 	wav     []byte
 }
 
-func (f *speechClientFake) SynthesizeSpeech(_ context.Context, _, _ string, request inference.SpeechRequest) ([]byte, error) {
+func (f *speechClientFake) SynthesizeSpeech(_ context.Context, request inference.SpeechRequest) ([]byte, error) {
 	f.mu.Lock()
 	f.calls++
 	f.request = request
@@ -413,7 +413,7 @@ func TestSaveDialogDoesNotBlockShutdown(t *testing.T) {
 
 type cancellationIgnoringSpeechClient struct{ entered, release chan struct{} }
 
-func (c *cancellationIgnoringSpeechClient) SynthesizeSpeech(context.Context, string, string, inference.SpeechRequest) ([]byte, error) {
+func (c *cancellationIgnoringSpeechClient) SynthesizeSpeech(context.Context, inference.SpeechRequest) ([]byte, error) {
 	close(c.entered)
 	<-c.release
 	return nil, context.Canceled

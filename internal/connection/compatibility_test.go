@@ -1,14 +1,15 @@
 package connection
 
 import (
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
-	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"testing"
+
+	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 func TestProfileProbesRemainMetadataOnlyAndRejectPlannedSelections(t *testing.T) {

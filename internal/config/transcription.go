@@ -1,8 +1,8 @@
 package config
 
 import (
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 // TranscriptionOptions is durable model behavior. Vocabulary is projected only

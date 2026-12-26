@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 func TestS1MiniUsesDocumentedControlLineWithoutProviderSpecificOptions(t *testing.T) {

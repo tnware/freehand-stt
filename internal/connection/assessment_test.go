@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
 	"github.com/tnware/freehand-stt/internal/modelsettings"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 func checkFor(t *testing.T, checks []Check, kind CheckKind) Check {
@@ -74,7 +74,7 @@ func TestDiagnosticsUseOnlyMetadataEvenWhenModelOptionsAreInvalid(t *testing.T) 
 	opts.Transcription.Prompt = "unsupported-canary"
 	opts.Transcription.TemperatureOverride = true
 	opts.Transcription.Temperature = 2
-	s := NewService(&keyFake{}, &keyFake{}, &keyFake{}, &inference.Client{HTTP: server.Client()}, nil)
+	s := NewService(&keyFake{}, &keyFake{}, &keyFake{}, inference.NewWithHTTPClient(server.Client()), nil)
 	result := s.TestConnection(ConnectionTestRequest{BaseURL: server.URL + "/v1", CompatibilityProfile: compatibility.Generic, AuthenticationMode: config.AuthenticationModeNone, Model: "asr", Options: &opts})
 	if calls != 1 || result.ErrorKind != "" || checkFor(t, result.Checks, CheckConfiguration).Status != CheckAttention {
 		t.Fatal("model validation blocked metadata or failed to report invalid options")

@@ -3,10 +3,10 @@ package app
 import (
 	"errors"
 
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"github.com/tnware/freehand-stt/internal/windowing"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 const processOutputChangedEvent = "process-output:changed"

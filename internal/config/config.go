@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/hotkey"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
-	"github.com/tnware/freehand-stt/internal/speechlanguage"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/managedruntime"
+	"go.tnw.sh/freehand/modelprofile"
+	"go.tnw.sh/freehand/speechlanguage"
 )
 
 const (
@@ -194,7 +194,7 @@ func validate(s Settings, stored bool) error {
 	}
 	validateTranscription := modelprofile.ValidateTranscription
 	if stored && s.ManagedInstanceID != "" {
-		validateTranscription = modelprofile.ValidateStoredTranscription
+		validateTranscription = validateStoredTranscription
 	}
 	if err := validateTranscription(s.ModelProfile, s.CompatibilityProfile, s.Language, s.TranscriptionOptions.Inference()); err != nil {
 		return fieldError("modelProfile", "Choose a compatible transcription model profile, language, and options.", err)

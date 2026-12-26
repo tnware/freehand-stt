@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/diagnostics"
-	"github.com/tnware/freehand-stt/internal/inference"
+	"go.tnw.sh/freehand/inference"
 )
 
 type ConnectionProbe string

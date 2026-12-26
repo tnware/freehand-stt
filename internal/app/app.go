@@ -19,9 +19,8 @@ import (
 	"github.com/tnware/freehand-stt/internal/dictation"
 	"github.com/tnware/freehand-stt/internal/filetranscription"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	inputservice "github.com/tnware/freehand-stt/internal/input"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
+	runtimeui "github.com/tnware/freehand-stt/internal/managedruntime"
 	overlayservice "github.com/tnware/freehand-stt/internal/overlay"
 	nativeaudio "github.com/tnware/freehand-stt/internal/platform/audio"
 	nativeinput "github.com/tnware/freehand-stt/internal/platform/input"
@@ -43,6 +42,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/updater"
 	wailsgithub "github.com/wailsapp/wails/v3/pkg/updater/providers/github"
+	"go.tnw.sh/freehand/inference"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 const (
@@ -281,7 +282,7 @@ func New(opts Options) (*App, error) {
 		application.NewService(resources.NewService()),
 		application.NewService(a.history),
 		application.NewService(a.settingsService),
-		application.NewService(a.managedRuntime),
+		application.NewService(runtimeui.NewManager(a.managedRuntime)),
 		application.NewService(a.connection),
 		application.NewService(a.dictation),
 		application.NewService(a.inputService),

@@ -2,10 +2,11 @@ package settings
 
 import (
 	"errors"
-	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"reflect"
 	"testing"
+
+	"github.com/tnware/freehand-stt/internal/config"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestGeneralSaveCannotOverwriteManagedInstances(t *testing.T) {

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
+	"go.tnw.sh/freehand/compatibility"
 )
 
 type storeFake struct {

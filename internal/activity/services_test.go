@@ -16,11 +16,11 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/dictation"
 	"github.com/tnware/freehand-stt/internal/filetranscription"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"github.com/tnware/freehand-stt/internal/tts"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"go.tnw.sh/freehand/inference"
 )
 
 type capture struct {
@@ -80,7 +80,7 @@ func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f
 
 type speech struct{ calls atomic.Int32 }
 
-func (s *speech) SynthesizeSpeech(ctx context.Context, _, _ string, _ inference.SpeechRequest) ([]byte, error) {
+func (s *speech) SynthesizeSpeech(ctx context.Context, _ inference.SpeechRequest) ([]byte, error) {
 	s.calls.Add(1)
 	<-ctx.Done()
 	return nil, ctx.Err()
@@ -114,8 +114,7 @@ func newHarness(t *testing.T, beforeSpeechProfile func(), fileProfile func()) *h
 	cfg.VoiceTranscription.AuthenticationMode = config.AuthenticationModeNone
 	source := settings.Source(func() config.Settings { return cfg })
 	profiles := settings.ProfileSource(func() (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil })
-	client := inference.New()
-	client.HTTP.Transport = transport(func(r *http.Request) (*http.Response, error) { <-r.Context().Done(); return nil, r.Context().Err() })
+	client := inference.NewWithHTTPClient(&http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) { <-r.Context().Done(); return nil, r.Context().Err() })})
 	h.voice = dictation.NewService(h.capture, input{}, client, nil, source, profiles, nil, h.admission, nil, nil)
 	path := filepath.Join(t.TempDir(), "audio.wav")
 	if err := os.WriteFile(path, []byte("RIFF audio"), 0600); err != nil {

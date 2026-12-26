@@ -6,11 +6,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/insertion"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
-	"github.com/tnware/freehand-stt/internal/realtime"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/modelprofile"
+	"go.tnw.sh/freehand/realtime"
 )
 
 // liveDelivery has one worker and one coalescing mailbox, not a goroutine or

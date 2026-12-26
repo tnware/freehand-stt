@@ -13,8 +13,8 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/inference"
 )
 
 type speechLogBuffer struct {
@@ -48,7 +48,7 @@ func (b *speechLogBuffer) records(t *testing.T) []map[string]any {
 
 type loggingSpeechClient func(context.Context) ([]byte, error)
 
-func (f loggingSpeechClient) SynthesizeSpeech(ctx context.Context, _, _ string, _ inference.SpeechRequest) ([]byte, error) {
+func (f loggingSpeechClient) SynthesizeSpeech(ctx context.Context, _ inference.SpeechRequest) ([]byte, error) {
 	return f(ctx)
 }
 

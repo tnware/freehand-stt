@@ -3,7 +3,7 @@ package config
 import (
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
+	"go.tnw.sh/freehand/compatibility"
 )
 
 func TestCleanupOptionsValidatedWhileProcessingDisabled(t *testing.T) {

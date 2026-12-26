@@ -12,7 +12,6 @@ on:
       - branding/freehand-mark.svg
       - branding/providers/**
       - site/**
-      - internal/compatibility/**
       - build/scripts/compatibility/**
   workflow_dispatch:
 

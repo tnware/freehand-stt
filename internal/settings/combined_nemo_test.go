@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestCombinedNeMoCapturesRoleSpecificEndpoint(t *testing.T) {

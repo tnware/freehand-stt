@@ -9,8 +9,8 @@ import (
 	"github.com/tnware/freehand-stt/internal/activity"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/inference"
 )
 
 type Player interface {
@@ -30,7 +30,7 @@ type Player interface {
 }
 
 type SpeechClient interface {
-	SynthesizeSpeech(context.Context, string, string, inference.SpeechRequest) ([]byte, error)
+	SynthesizeSpeech(context.Context, inference.SpeechRequest) ([]byte, error)
 }
 
 // TranscriptSources reads current results from their feature owners, independently of history.

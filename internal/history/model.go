@@ -10,8 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
+	"go.tnw.sh/freehand/inference"
 )
 
 const (

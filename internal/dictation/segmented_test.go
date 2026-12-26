@@ -18,10 +18,10 @@ import (
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/audio"
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 type streamingCapture struct {
@@ -131,6 +131,7 @@ func feedFrames(t *testing.T, capture *streamingCapture, frame []byte, count int
 func segmentedSettings(baseURL string) config.Settings {
 	cfg := config.Default()
 	cfg.BaseURL = baseURL
+	cfg.AllowInsecureHTTP = true
 	cfg.Model = "speech/stt"
 	cfg.SilenceSplitting = true
 	cfg.SegmentSeconds = 15
@@ -417,6 +418,7 @@ func TestAutomaticStopTrimsSilenceAndCompletesDictation(t *testing.T) {
 	platform := &platFake{}
 	cfg := config.Default()
 	cfg.BaseURL = server.URL
+	cfg.AllowInsecureHTTP = true
 	cfg.Model = "fixture-model"
 	cfg.HistoryEnabled = true
 	cfg.SilenceTrimming = true
@@ -488,6 +490,7 @@ func TestHoldRecordingWaitsForReleaseWhenAutomaticStopIsConfigured(t *testing.T)
 		platform := &platFake{}
 		cfg := config.Default()
 		cfg.BaseURL = "http://speech.test"
+		cfg.AllowInsecureHTTP = true
 		cfg.Model = "fixture-model"
 		cfg.HistoryEnabled = true
 		cfg.SilenceTrimming = true
@@ -548,5 +551,5 @@ func TestHoldRecordingWaitsForReleaseWhenAutomaticStopIsConfigured(t *testing.T)
 }
 
 func newTestClient(httpClient *http.Client) *inference.Client {
-	return &inference.Client{HTTP: httpClient}
+	return inference.NewWithHTTPClient(httpClient)
 }

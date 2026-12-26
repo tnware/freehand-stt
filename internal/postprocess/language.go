@@ -1,10 +1,10 @@
 package postprocess
 
 import (
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 // ValidateLanguage is admission policy for the existing English-only S1-mini

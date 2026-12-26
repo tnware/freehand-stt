@@ -19,19 +19,20 @@ separate evidence.
 
 | Source | Owns |
 | --- | --- |
-| `internal/compatibility` | Server profile IDs, operations, availability, routes, and capabilities |
-| `internal/modelprofile` | Dedicated model behavior and its intersection with backend capabilities |
+| `go.tnw.sh/freehand/compatibility` | Server profile IDs, operations, availability, routes, and capabilities |
+| `go.tnw.sh/freehand/modelprofile` | Dedicated model behavior and its intersection with backend capabilities |
 | Settings DTO | The catalog delivered to the renderer |
 | `site/src/data/compatibility.generated.json` | The generated catalog consumed by the website |
 | `site/src/data/backends.ts` and `models.ts` | Editorial summaries, not a second set of support flags |
 
 <Steps>
 
-1. Implement and validate the bounded request/response behavior in Go. Reject
+1. Implement and validate the bounded request/response behavior in the Freehand library,
+   then update the application dependency. Reject
    wrong-operation and unavailable profiles at the backend boundary.
 2. Update the profile catalog and its capability rules. Keep advanced features
    unavailable until their model and server requirements are represented.
-3. Run `go generate ./internal/compatibility` from the repository root. Commit
+3. Run `go generate ./build/scripts/compatibility` from the repository root. Commit
    `site/src/data/compatibility.generated.json` with the implementation.
 4. Update editorial copy in `site/src/data/backends.ts` and the relevant backend
    guide under `site/src/content/docs/docs/backends/`. Every catalog profile must
@@ -44,12 +45,29 @@ separate evidence.
 </Steps>
 
 ```sh title="Check the app/site catalog boundary"
-go test ./internal/compatibility
+go test ./build/scripts/compatibility
 ```
 
 Local site-only builds consume the committed export and need no Go runtime.
 The Pages workflow also runs the Go catalog check, including for site-only
 changes, before publishing the site.
+
+## Work on the library and app together
+
+For changes spanning both repositories, keep their checkouts beside each other.
+From the Freehand checkout, create an ignored local Go workspace:
+
+```sh
+go work init . ../freehand
+```
+
+Go commands and Wails binding generation then use the local library source.
+Run library checks independently with workspace mode disabled. Keep `go.work`
+and `go.work.sum` local; do not commit machine-specific replacements in `go.mod`.
+Before submitting the application integration, publish the approved library
+revision and pin it in `go.mod` so a standalone checkout can resolve it. Validate
+that pinned dependency with workspace mode disabled and regenerate bindings
+with the pinned Wails CLI.
 
 ## Backend and model documentation
 
@@ -59,7 +77,7 @@ changes, before publishing the site.
 | Dedicated model controls and restrictions | `docs/models/`; the public `/models/` directory explains profiles | Nemotron, Qwen3-ASR, S1-mini |
 | Qualification history and results | The issue or pull request | Inspected version, fixtures, and observed behavior |
 
-`internal/modelprofile` remains the authority for dedicated profiles and their
+`go.tnw.sh/freehand/modelprofile` remains the authority for dedicated profiles and their
 backend intersections. Update the editorial summaries in `site/src/data/models.ts`
 and the corresponding model guides when these contracts change. Do not present
 Generic examples, such as Whisper or Kokoro, as additional dedicated profiles.

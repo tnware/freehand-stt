@@ -1,8 +1,9 @@
 package settings
 
 import (
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"testing"
+
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestManagedSaveCannotRaceOlderPublication(t *testing.T) {
