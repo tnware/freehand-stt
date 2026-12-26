@@ -18,3 +18,7 @@ ChatGPT Image *.png
 # Playwright browser-test output
 frontend/test-results/
 frontend/playwright-report/
+
+# Local development across Go modules
+go.work
+go.work.sum

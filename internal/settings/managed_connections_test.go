@@ -4,14 +4,15 @@ import (
 	"errors"
 	"reflect"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
-	"github.com/tnware/freehand-stt/internal/savedconnection"
-	"github.com/tnware/freehand-stt/internal/storage"
 	"runtime"
 	"testing"
+
+	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"github.com/tnware/freehand-stt/internal/storage"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/managedruntime"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 func TestManagedModelSwitchReconcilesVoiceMode(t *testing.T) {
@@ -82,7 +83,7 @@ func TestManagedModelSwitchReconcilesVoiceMode(t *testing.T) {
 					return saveErr
 				},
 			})
-			defer manager.ServiceShutdown()
+			defer manager.Close()
 			WithManagedInventory(func(instances []managedruntime.Instance) (*managedruntime.InventoryReservation, error) {
 				return managedruntime.ReserveInstances(manager, instances)
 			})(s)

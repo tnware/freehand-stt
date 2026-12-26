@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 func TestVocabularyUsesQualifiedFieldsAndImmutableWorkflowChoices(t *testing.T) {

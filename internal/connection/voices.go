@@ -10,8 +10,8 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/inference"
 )
 
 type VoiceListRequest struct {
@@ -57,7 +57,11 @@ func (s *Service) ListSpeechVoices(request VoiceListRequest) (result inference.V
 	}
 	ctx, cancel := s.operationContext(15 * time.Second)
 	defer cancel()
-	result = s.client.ListVoices(ctx, c.Details.CompatibilityProfile, c.Details.BaseURL, key, request.Model)
+	result = s.client.ListVoices(ctx, inference.VoicesRequest{
+		Endpoint:             inference.Endpoint{BaseURL: c.Details.BaseURL, AllowInsecureHTTP: c.Details.AllowInsecureHTTP, APIKey: key, Headers: nil},
+		CompatibilityProfile: c.Details.CompatibilityProfile,
+		Model:                request.Model,
+	})
 	operationErr = ctx.Err()
 	return
 }

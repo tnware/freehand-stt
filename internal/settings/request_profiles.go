@@ -9,8 +9,8 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 // Source and ProfileSource are ordinary injected Go functions. They expose no

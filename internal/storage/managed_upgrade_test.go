@@ -4,14 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
 	"testing"
+
+	"go.tnw.sh/freehand/modelprofile"
 
 	"github.com/pressly/goose/v3"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"github.com/tnware/freehand-stt/internal/storage/dbgen"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestManagedUpgradePreservesManualState(t *testing.T) {

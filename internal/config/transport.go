@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
+	"go.tnw.sh/freehand/compatibility"
 )
 
 const (

@@ -7,9 +7,9 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/inference"
 )
 
 type keyFake struct {
@@ -60,7 +60,7 @@ func TestConnectionUsesDraftWithoutPersistingOrReadingStoredCredential(t *testin
 	cfg.BaseURL = server.URL
 	cfg.AuthenticationMode = config.AuthenticationModeAPIKey
 	keys := &keyFake{}
-	service := NewService(keys, &keyFake{}, &keyFake{}, &inference.Client{HTTP: server.Client()}, nil)
+	service := NewService(keys, &keyFake{}, &keyFake{}, inference.NewWithHTTPClient(server.Client()), nil)
 	result := service.TestConnection(sttRequest(cfg, "draft-secret"))
 	if result.ErrorKind != "" || !result.Reachable || keys.reads != 0 || keys.value != "" {
 		t.Fatalf("result=%#v reads=%d stored=%q", result, keys.reads, keys.value)
@@ -79,7 +79,7 @@ func TestConnectionNoAuthOmitsAuthorizationAndCredentialLookup(t *testing.T) {
 	cfg.BaseURL = server.URL
 	cfg.AuthenticationMode = config.AuthenticationModeNone
 	keys := &keyFake{value: "preserved"}
-	service := NewService(keys, &keyFake{}, &keyFake{}, &inference.Client{HTTP: server.Client()}, nil)
+	service := NewService(keys, &keyFake{}, &keyFake{}, inference.NewWithHTTPClient(server.Client()), nil)
 	result := service.TestConnection(sttRequest(cfg, "ignored-draft"))
 	if !result.Reachable || result.ErrorKind != "" || keys.reads != 0 {
 		t.Fatalf("result=%#v reads=%d", result, keys.reads)
@@ -95,7 +95,7 @@ func TestTextToSpeechConnectionUsesDedicatedCredentialAndDiscoversModels(t *test
 	}))
 	defer server.Close()
 	ttsKeys := &keyFake{value: "tts-secret"}
-	service := NewService(&keyFake{value: "stt-secret"}, &keyFake{value: "processing-secret"}, ttsKeys, &inference.Client{HTTP: server.Client()}, nil)
+	service := NewService(&keyFake{value: "stt-secret"}, &keyFake{value: "processing-secret"}, ttsKeys, inference.NewWithHTTPClient(server.Client()), nil)
 	result := service.TestTextToSpeechConnection(TextToSpeechConnectionTestRequest{BaseURL: server.URL + "/v1", AuthenticationMode: config.AuthenticationModeAPIKey})
 	if !result.Reachable || result.ErrorKind != "" || len(result.ModelIDs) != 2 || result.ModelIDs[1] != "local/kokoro" || ttsKeys.reads != 1 {
 		t.Fatalf("result=%#v tts key reads=%d", result, ttsKeys.reads)
@@ -129,7 +129,7 @@ func TestSavedConnectionUsesOnlyItsOwnCredentialAndMetadata(t *testing.T) {
 	cfg.AuthenticationMode = config.AuthenticationModeAPIKey
 	source := &savedSourceFake{connection: savedconnection.Connection{ID: "inactive", Uses: []savedconnection.Purpose{savedconnection.Transcription}, Details: savedconnection.Extract(cfg, savedconnection.Transcription)}, key: "inactive-fixture"}
 	active := &keyFake{value: "active-fixture"}
-	service := NewService(active, active, active, &inference.Client{HTTP: server.Client()}, nil, source)
+	service := NewService(active, active, active, inference.NewWithHTTPClient(server.Client()), nil, source)
 	result := service.TestSavedConnection("inactive")
 	if !result.Reachable || result.ErrorKind != "" || source.requested != "inactive" || active.reads != 0 || requests != 1 {
 		t.Fatalf("saved metadata result=%#v reads=%d requests=%d", result, active.reads, requests)

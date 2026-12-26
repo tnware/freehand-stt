@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"go.tnw.sh/freehand/inference"
 )
 
 type cancelledAdmissionTransport struct{}
@@ -29,8 +29,7 @@ func TestShutdownIncludesAdmittedFileWorkerBeforeStartPublication(t *testing.T) 
 	cfg.BaseURL = "https://fixture.invalid/v1"
 	cfg.Model = "speech"
 	source := settings.Source(func() config.Settings { return cfg })
-	client := inference.New()
-	client.HTTP.Transport = cancelledAdmissionTransport{}
+	client := inference.NewWithHTTPClient(&http.Client{Transport: cancelledAdmissionTransport{}})
 	entered, gate := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	release := func() { once.Do(func() { close(gate) }) }

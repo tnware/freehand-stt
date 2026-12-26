@@ -12,6 +12,13 @@ export default defineConfig({
   plugins: [tailwindcss(), svelte()],
   resolve: {
     alias: {
+      "$bindings/managedruntime/manager": `${root}bindings/github.com/tnware/freehand-stt/internal/managedruntime/manager`,
+      "$bindings/inference": `${root}bindings/go.tnw.sh/freehand/inference`,
+      "$bindings/compatibility": `${root}bindings/go.tnw.sh/freehand/compatibility`,
+      "$bindings/modelprofile": `${root}bindings/go.tnw.sh/freehand/modelprofile`,
+      "$bindings/speechlanguage": `${root}bindings/go.tnw.sh/freehand/speechlanguage`,
+      "$bindings/managedruntime": `${root}bindings/go.tnw.sh/freehand/managedruntime`,
+
       $lib: `${root}src/lib`,
       $bindings: `${root}bindings/github.com/tnware/freehand-stt/internal`,
     },

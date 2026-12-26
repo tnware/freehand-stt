@@ -9,6 +9,8 @@ import (
 	"os"
 	"runtime"
 
+	"go.tnw.sh/freehand/managedruntime"
+
 	"github.com/tnware/freehand-stt/internal/app"
 	"github.com/tnware/freehand-stt/internal/buildinfo"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
@@ -38,6 +40,9 @@ var instanceKey = [32]byte{
 }
 
 func main() {
+	if code, handled := managedruntime.RunSupervisor(os.Args); handled {
+		os.Exit(code)
+	}
 	if runtime.GOOS == "darwin" {
 		trayIcon, trayDarkModeIcon = trayTemplateIcon, nil
 	}

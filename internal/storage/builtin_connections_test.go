@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestBuiltInConnectionCannotBeEditedOrDeleted(t *testing.T) {

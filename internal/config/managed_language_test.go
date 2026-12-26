@@ -1,9 +1,10 @@
 package config
 
 import (
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"testing"
+
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestManagedLanguageIsPerSelectedTask(t *testing.T) {

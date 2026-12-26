@@ -2,16 +2,17 @@ package dictation
 
 import (
 	"context"
-	"github.com/tnware/freehand-stt/internal/audio"
-	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
-	"github.com/tnware/freehand-stt/internal/insertion"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/audio"
+	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/insertion"
+	"go.tnw.sh/freehand/inference"
 )
 
 type capFake struct{}

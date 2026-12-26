@@ -2,9 +2,10 @@ package app
 
 import (
 	"errors"
+
 	"github.com/tnware/freehand-stt/internal/activity"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	settingsservice "github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 const managedRuntimeStatusEvent = "managed-runtime:status"

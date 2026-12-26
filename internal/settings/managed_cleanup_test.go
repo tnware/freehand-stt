@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"github.com/tnware/freehand-stt/internal/storage"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestManagedCleanupCommitReloadAndRequest(t *testing.T) {

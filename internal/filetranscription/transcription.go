@@ -10,13 +10,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 // StartFileTranscription uploads the selected file using completed or streamed
@@ -153,15 +153,27 @@ func (s *Service) runFileTranscription(ctx context.Context, generation uint64, f
 		unsupportedReason := ""
 		requestCtx, requestCancel := context.WithTimeout(ctx, time.Duration(cfg.FileTranscriptionTimeoutSeconds)*time.Second)
 		defer requestCancel()
-		result, err := s.client.WithCompatibility(cfg.CompatibilityProfile).WithModelProfile(cfg.ModelProfile).WithTranscriptionOptions(cfg.TranscriptionOptions.Inference()).TranscribeFile(requestCtx, cfg.BaseURL, cfg.Model, cfg.Language, key, cfg.Headers, filepath.Base(file.Name()), size, io.LimitReader(file, size), streaming, inference.FileTranscriptionCallbacks{
-			UploadProgress: func(sent, _ int64) { s.updateFileUpload(generation, sent, false) },
-			UploadComplete: func() {
-				uploadMilliseconds.Store(time.Since(started).Milliseconds())
-				s.fileUploadComplete(generation, streaming)
+		result, err := s.client.TranscribeFile(requestCtx, inference.FileTranscriptionRequest{
+			Endpoint: inference.Endpoint{BaseURL: cfg.BaseURL, AllowInsecureHTTP: cfg.AllowInsecureHTTP, APIKey: key, Headers: cfg.Headers},
+			Model:    cfg.Model,
+			Language: cfg.Language,
+			Filename: filepath.Base(file.Name()),
+			Size:     size,
+			Reader:   io.LimitReader(file, size),
+			Stream:   streaming,
+			Callbacks: inference.FileTranscriptionCallbacks{
+				UploadProgress: func(sent, _ int64) { s.updateFileUpload(generation, sent, false) },
+				UploadComplete: func() {
+					uploadMilliseconds.Store(time.Since(started).Milliseconds())
+					s.fileUploadComplete(generation, streaming)
+				},
+				Delta:             func(delta string) { s.appendFileDelta(generation, delta) },
+				StreamBuffered:    func() { s.fileStreamBuffered(generation) },
+				StreamUnsupported: func(reason string) { unsupportedReason = reason },
 			},
-			Delta:             func(delta string) { s.appendFileDelta(generation, delta) },
-			StreamBuffered:    func() { s.fileStreamBuffered(generation) },
-			StreamUnsupported: func(reason string) { unsupportedReason = reason },
+			CompatibilityProfile: cfg.CompatibilityProfile,
+			ModelProfile:         cfg.ModelProfile,
+			Options:              cfg.TranscriptionOptions.Inference(),
 		})
 		return result, unsupportedReason, err
 	}

@@ -14,9 +14,9 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/inference"
 )
 
 type lateSuccessProcessor struct {
@@ -183,7 +183,7 @@ func TestCancellationOwnsLatePostProcessingSuccess(t *testing.T) {
 		settings.ProfileSource(func() (settings.RequestProfile, error) {
 			return settings.RequestProfile{Settings: cfg}, nil
 		}),
-		&inference.Client{HTTP: server.Client()},
+		inference.NewWithHTTPClient(server.Client()),
 		processor,
 		transcripts,
 		nil,

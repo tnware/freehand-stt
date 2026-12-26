@@ -1,15 +1,15 @@
 package postprocess
 
 import (
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 // S1MiniSystemInstruction is the fixed instruction from the S1-mini v1 model
 // contract. It is exported so the renderer can display the effective request
 // without maintaining a second copy of model-specific protocol text.
-const S1MiniSystemInstruction = "You are a text normalizer for speech-to-text transcripts. The input begins with a control line specifying the styling, structure, and context settings; clean the transcript to match those settings and output only the cleaned text."
+const S1MiniSystemInstruction = modelprofile.S1MiniSystemInstruction
 
 // ProfileDescriptor describes a request-building profile supported by
 // Freehand. Endpoint model IDs remain independent: the user explicitly chooses
@@ -39,7 +39,7 @@ type ProfileControlOptions struct {
 // The custom profile's instruction lives in durable user settings; a built-in
 // profile supplies its exact fixed instruction here for transparent UI display.
 func Profiles() []ProfileDescriptor {
-	catalog := modelprofile.Profiles(compatibility.Generic, compatibility.Generic, compatibility.Generic).PostProcessing
+	catalog := modelprofile.Profiles(compatibility.Generic, compatibility.PostProcessing)
 	return []ProfileDescriptor{
 		{
 			ID:                      config.PostProcessingPresetGeneric,

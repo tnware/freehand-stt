@@ -7,7 +7,7 @@ import (
 	"unicode"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 // BuiltInID is the reserved, deterministic connection identity for one runtime.

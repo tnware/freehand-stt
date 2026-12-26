@@ -14,6 +14,13 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      "$bindings/managedruntime/manager": path.resolve("./bindings/github.com/tnware/freehand-stt/internal/managedruntime/manager"),
+      "$bindings/inference": path.resolve("./bindings/go.tnw.sh/freehand/inference"),
+      "$bindings/compatibility": path.resolve("./bindings/go.tnw.sh/freehand/compatibility"),
+      "$bindings/modelprofile": path.resolve("./bindings/go.tnw.sh/freehand/modelprofile"),
+      "$bindings/speechlanguage": path.resolve("./bindings/go.tnw.sh/freehand/speechlanguage"),
+      "$bindings/managedruntime": path.resolve("./bindings/go.tnw.sh/freehand/managedruntime"),
+
       "@": path.resolve("./src"),
       "$lib": path.resolve("./src/lib"),
       "$bindings": path.resolve(

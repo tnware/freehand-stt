@@ -1,14 +1,15 @@
 package connection
 
 import (
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/credential"
-	"github.com/tnware/freehand-stt/internal/inference"
-	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/credential"
+	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 func TestVoiceDiscoveryCapturesSavedConnectionAndCredential(t *testing.T) {
@@ -23,7 +24,7 @@ func TestVoiceDiscoveryCapturesSavedConnectionAndCredential(t *testing.T) {
 	defer server.Close()
 	source := &savedSourceFake{connection: savedconnection.Connection{ID: "saved", Uses: []savedconnection.Purpose{savedconnection.Speech}, Details: savedconnection.Details{BaseURL: server.URL + "/v1", CompatibilityProfile: compatibility.KokoroFastAPI, AuthenticationMode: config.AuthenticationModeAPIKey}}, key: "saved-key"}
 	active := &keyFake{value: "unrelated-key"}
-	service := NewService(active, active, active, &inference.Client{HTTP: server.Client()}, nil, source)
+	service := NewService(active, active, active, inference.NewWithHTTPClient(server.Client()), nil, source)
 	request := VoiceListRequest{ConnectionID: "saved", Model: "kokoro"}
 	result := service.ListSpeechVoices(request)
 	if result.ErrorKind != "" || len(result.Voices) != 1 || calls != 1 || active.reads != 0 {

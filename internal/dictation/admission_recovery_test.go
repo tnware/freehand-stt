@@ -12,9 +12,9 @@ import (
 	"testing"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/inference"
 )
 
 type admissionPlatform struct {
@@ -39,10 +39,10 @@ func TestAdmissionFailurePreservesCompletedResultAndCopyRecovery(t *testing.T) {
 			for _, boundary := range []string{"profile", "settings"} {
 				t.Run(fmt.Sprintf("%s/pending=%t/%s", mode, pending, boundary), func(t *testing.T) {
 					var requests atomic.Int32
-					client := &inference.Client{HTTP: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+					client := inference.NewWithHTTPClient(&http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 						requests.Add(1)
 						return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"text":"Recoverable transcript"}`))}, nil
-					})}}
+					})})
 					service, _ := newCompletionService("http://127.0.0.1/v1", client)
 					platform := &admissionPlatform{}
 					service.recorder.targetPlatform = platform

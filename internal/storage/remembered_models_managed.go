@@ -2,10 +2,11 @@ package storage
 
 import (
 	"errors"
+
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"github.com/tnware/freehand-stt/internal/modelsettings"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func validateRememberedModel(e modelsettings.Entry, d savedconnection.Details, instances []managedruntime.Instance) error {

@@ -14,7 +14,7 @@ function changes() {
   // Only known prose/site inputs are exempt; unknown paths fail toward coverage.
   const app = files.some((path) => !path.startsWith("site/") && path !== "README.md" && path !== "branding/README.md");
   const site = files.some((path) =>
-    ["site/", ".github/", "internal/compatibility/", "build/scripts/compatibility/", "branding/providers/"].some((prefix) => path.startsWith(prefix)) ||
+    ["site/", ".github/", "build/scripts/compatibility/", "branding/providers/"].some((prefix) => path.startsWith(prefix)) ||
     ["branding/freehand-mark.svg", "go.mod", "go.sum"].includes(path),
   );
   appendFileSync(process.env.GITHUB_OUTPUT, `app=${app}\nsite=${site}\n`);

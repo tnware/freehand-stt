@@ -17,9 +17,9 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"go.tnw.sh/freehand/inference"
 )
 
 type shutdownTransport func(*http.Request) (*http.Response, error)
@@ -63,14 +63,13 @@ func TestShutdownDiscardsLateFileTranscriptionSuccess(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	var releaseOnce sync.Once
 	unblock := func() { releaseOnce.Do(func() { close(release) }) }
-	client := inference.New()
-	client.HTTP.Transport = shutdownTransport(func(r *http.Request) (*http.Response, error) {
+	client := inference.NewWithHTTPClient(&http.Client{Transport: shutdownTransport(func(r *http.Request) (*http.Response, error) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		_ = r.Body.Close()
 		close(entered)
 		<-release
 		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"text":"late file transcript"}`)), Request: r}, nil
-	})
+	})})
 	cfg := config.Default()
 	cfg.SetupCompleted, cfg.HistoryEnabled = true, true
 	cfg.BaseURL, cfg.Model = "https://fixture.invalid/v1", "speech"

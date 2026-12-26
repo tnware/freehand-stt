@@ -3,17 +3,16 @@ package postprocess
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
-	"github.com/tnware/freehand-stt/internal/inference"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 type Processor struct {
@@ -51,7 +50,10 @@ func (p *Processor) ProcessWithCredential(ctx context.Context, cfg config.PostPr
 		options.DisableReasoning = options.DisableReasoning || contract.Capabilities.CleanupDisableReasoning
 	}
 
-	systemPrompt, userPrompt := prompts(cfg, raw)
+	systemPrompt, userPrompt, err := prompts(cfg, raw)
+	if err != nil {
+		return Result{}, err
+	}
 	started := time.Now()
 	logger := diagnostics.OperationLogger(ctx, p.logger)
 	if p.logger != nil {
@@ -64,7 +66,15 @@ func (p *Processor) ProcessWithCredential(ctx context.Context, cfg config.PostPr
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, time.Duration(cfg.TimeoutSeconds)*time.Second)
 	defer cancel()
-	completion, err := p.client.WithCompatibility(cfg.CompatibilityProfile).WithModelProfile(modelprofile.ID(cfg.Preset)).WithCleanupOptions(options).ChatCompletion(requestCtx, cfg.BaseURL, cfg.Model, key, systemPrompt, userPrompt)
+	completion, err := p.client.ChatCompletion(requestCtx, inference.ChatRequest{
+		Endpoint:             inference.Endpoint{BaseURL: cfg.BaseURL, AllowInsecureHTTP: cfg.AllowInsecureHTTP, APIKey: key, Headers: nil},
+		Model:                cfg.Model,
+		SystemPrompt:         systemPrompt,
+		UserPrompt:           userPrompt,
+		CompatibilityProfile: cfg.CompatibilityProfile,
+		ModelProfile:         modelprofile.ID(cfg.Preset),
+		Options:              options,
+	})
 	if err == nil && strings.TrimSpace(completion.Text) == "" {
 		err = errors.New("post-processing returned an empty transcript")
 	}
@@ -95,12 +105,11 @@ func (p *Processor) ProcessWithCredential(ctx context.Context, cfg config.PostPr
 	return Result{Text: completion.Text, Metadata: completion.Metadata}, err
 }
 
-func prompts(cfg config.PostProcessingSettings, raw string) (string, string) {
+func prompts(cfg config.PostProcessingSettings, raw string) (string, string, error) {
 	if cfg.Preset == config.PostProcessingPresetS1Mini {
-		control := fmt.Sprintf("[Styling: %s] [Structure: %s] [Context: %s]", cfg.Styling, cfg.Structure, cfg.Context)
-		return S1MiniSystemInstruction, control + "\n" + raw
+		return modelprofile.BuildS1MiniPrompts(raw, modelprofile.S1MiniOptions{Styling: cfg.Styling, Structure: cfg.Structure, Context: cfg.Context})
 	}
-	return strings.TrimSpace(cfg.SystemPrompt), raw
+	return strings.TrimSpace(cfg.SystemPrompt), raw, nil
 }
 
 func serverName(baseURL string) string {

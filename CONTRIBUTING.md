@@ -12,6 +12,12 @@ personal paths, or unredacted logs in a public report.
 
 ## Development
 
+The desktop app pins the [Freehand Go library](https://github.com/tnware/freehand)
+in `go.mod`. A normal build needs only this checkout. For changes to both
+projects, clone the library beside this repo as `../freehand` and run
+`go work init . ../freehand` from this directory. Keep the workspace local.
+Verify the pinned revision with `GOWORK=off` before submitting a change.
+
 Shared development prerequisites:
 
 - Go 1.27 or newer
@@ -68,6 +74,7 @@ The normal baseline is:
 
 ```powershell
 gofmt -w main.go internal build/scripts
+go run ./build/scripts/releaseinfo -root . sync
 go test ./...
 npm --prefix frontend test
 npm --prefix frontend run check

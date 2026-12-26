@@ -10,8 +10,8 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/inference"
 )
 
 func (s *Service) start(text string, source Source, historyID uint64, version history.HistoryTextVersion) error {
@@ -72,7 +72,16 @@ func (s *Service) generate(ctx context.Context, generation uint64, profile setti
 	defer s.workers.Done()
 	started := time.Now()
 	requestCtx, requestCancel := context.WithTimeout(ctx, time.Duration(profile.Settings.TimeoutSeconds)*time.Second)
-	audioBytes, err := s.client.SynthesizeSpeech(requestCtx, profile.Settings.BaseURL, profile.Credential, inference.SpeechRequest{Options: profile.Settings.Options, ModelProfile: profile.Settings.ModelProfile, CompatibilityProfile: profile.Settings.CompatibilityProfile, Model: profile.Settings.Model, Voice: profile.Settings.Voice, Input: text, Speed: profile.Settings.Speed})
+	audioBytes, err := s.client.SynthesizeSpeech(requestCtx, inference.SpeechRequest{
+		Endpoint:             inference.Endpoint{BaseURL: profile.Settings.BaseURL, AllowInsecureHTTP: profile.Settings.AllowInsecureHTTP, APIKey: profile.Credential, Headers: nil},
+		Options:              profile.Settings.Options,
+		ModelProfile:         profile.Settings.ModelProfile,
+		CompatibilityProfile: profile.Settings.CompatibilityProfile,
+		Model:                profile.Settings.Model,
+		Voice:                profile.Settings.Voice,
+		Input:                text,
+		Speed:                profile.Settings.Speed,
+	})
 	requestCancel()
 	profile.Credential = ""
 	text = ""

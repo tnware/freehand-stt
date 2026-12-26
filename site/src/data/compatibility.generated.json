@@ -233,7 +233,7 @@
       "id": "generic",
       "label": "Generic OpenAI-compatible",
       "available": true,
-      "description": "Text chat completions with system/user messages. Choose the model profile separately in feature settings.",
+      "description": "Text chat completions with system/user messages. Model behavior is selected independently of the server contract.",
       "capabilities": {
         "nemoTranscriptionControls": false,
         "realtime": false,

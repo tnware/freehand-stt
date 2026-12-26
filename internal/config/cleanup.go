@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 const (
@@ -26,26 +26,20 @@ const (
 	PostProcessingPresetS1Mini  PostProcessingPreset = PostProcessingPreset(modelprofile.S1Mini)
 )
 
-var (
-	s1MiniStylingValues   = []string{"casual", "semi-casual", "semi-formal", "formal"}
-	s1MiniStructureValues = []string{"prose", "lists"}
-	s1MiniContextValues   = []string{"general", "email"}
-)
-
 // S1MiniStylingValues returns the exact styling vocabulary trained by the
 // supported S1-mini v1 profile.
 func S1MiniStylingValues() []string {
-	return slices.Clone(s1MiniStylingValues)
+	return modelprofile.S1MiniStylingValues()
 }
 
 // S1MiniStructureValues returns the exact supported output structures.
 func S1MiniStructureValues() []string {
-	return slices.Clone(s1MiniStructureValues)
+	return modelprofile.S1MiniStructureValues()
 }
 
 // S1MiniContextValues returns the exact supported transcript contexts.
 func S1MiniContextValues() []string {
-	return slices.Clone(s1MiniContextValues)
+	return modelprofile.S1MiniContextValues()
 }
 
 type PostProcessingSettings struct {
@@ -104,13 +98,13 @@ func validatePostProcessingOptions(s PostProcessingSettings) error {
 			return fieldError("postProcessing.systemPrompt", "Enter a system instruction for the custom cleanup profile.", errors.New("a system instruction is required for the custom post-processing profile"))
 		}
 	case PostProcessingPresetS1Mini:
-		if !oneOf(s.Styling, s1MiniStylingValues...) {
+		if !oneOf(s.Styling, modelprofile.S1MiniStylingValues()...) {
 			return fieldError("postProcessing.styling", "Choose a valid S1-mini styling.", errors.New("S1-mini styling is invalid"))
 		}
-		if !oneOf(s.Structure, s1MiniStructureValues...) {
+		if !oneOf(s.Structure, modelprofile.S1MiniStructureValues()...) {
 			return fieldError("postProcessing.structure", "Choose a valid S1-mini structure.", errors.New("S1-mini structure is invalid"))
 		}
-		if !oneOf(s.Context, s1MiniContextValues...) {
+		if !oneOf(s.Context, modelprofile.S1MiniContextValues()...) {
 			return fieldError("postProcessing.context", "Choose a valid S1-mini context.", errors.New("S1-mini context is invalid"))
 		}
 	default:

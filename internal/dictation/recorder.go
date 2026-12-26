@@ -12,12 +12,12 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
-	"github.com/tnware/freehand-stt/internal/realtime"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"github.com/tnware/freehand-stt/internal/webrtcvad"
+	"go.tnw.sh/freehand/inference"
+	"go.tnw.sh/freehand/realtime"
 )
 
 type recorder struct {

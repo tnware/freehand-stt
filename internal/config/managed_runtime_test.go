@@ -1,8 +1,9 @@
 package config
 
 import (
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"testing"
+
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestManagedRuntimeDefaultsAndValidation(t *testing.T) {

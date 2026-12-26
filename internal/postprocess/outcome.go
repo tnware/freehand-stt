@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/inference"
+	"go.tnw.sh/freehand/inference"
 )
 
 // Outcome is the delivery decision for one completed cleanup attempt. It is

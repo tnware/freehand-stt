@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
+	"go.tnw.sh/freehand/inference"
 )
 
 type diagnosticPlatform struct {
@@ -41,10 +41,9 @@ func diagnosticRecorder(p *diagnosticPlatform, manual bool, body *string) *testR
 	cfg.SilenceSplitting = false
 	cfg.AutoStopEnabled = false
 	cfg.PostProcessing.Enabled = false
-	client := inference.New()
-	client.HTTP.Transport = processingTransport(func(*http.Request) (*http.Response, error) {
+	client := inference.NewWithHTTPClient(&http.Client{Transport: processingTransport(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(*body))}, nil
-	})
+	})})
 	return New(capFake{}, p, client, nil, staticSettings{value: cfg}, nil)
 }
 

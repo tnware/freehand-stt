@@ -1,9 +1,10 @@
 package storage
 
 import (
-	"github.com/tnware/freehand-stt/internal/managedruntime"
-	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"testing"
+
+	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestManagedInstanceConnectionRoundTrip(t *testing.T) {

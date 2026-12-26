@@ -1,8 +1,8 @@
 package savedconnection
 
 import (
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
+	"go.tnw.sh/freehand/compatibility"
 )
 
 func Role(p Purpose) compatibility.Role {

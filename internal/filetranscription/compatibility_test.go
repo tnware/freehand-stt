@@ -1,9 +1,10 @@
 package filetranscription
 
 import (
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/config"
 	"testing"
+
+	"github.com/tnware/freehand-stt/internal/config"
+	"go.tnw.sh/freehand/compatibility"
 )
 
 func TestStreamingObservationIsScopedToCompatibilityProfile(t *testing.T) {

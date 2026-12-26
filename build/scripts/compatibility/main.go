@@ -1,13 +1,16 @@
-// Command compatibility exports the app-owned catalog for the public website.
+// Command compatibility exports the pinned library's catalog for the public website.
+//
+//go:generate go run . -out ../../../site/src/data/compatibility.generated.json
 package main
 
 import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"os"
 	"path/filepath"
+
+	"go.tnw.sh/freehand/compatibility"
 )
 
 func main() {

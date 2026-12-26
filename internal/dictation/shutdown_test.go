@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/audio"
-	"github.com/tnware/freehand-stt/internal/inference"
+	"go.tnw.sh/freehand/inference"
 )
 
 type shutdownCapture struct {
@@ -127,12 +127,11 @@ func TestShutdownCancelsWhileCaptureStartHoldsTransition(t *testing.T) {
 
 func TestShutdownFencesTranscriptionThatReturnsAfterCancellation(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
-	client := inference.New()
-	client.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	client := inference.NewWithHTTPClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		close(entered)
 		<-release
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"text":"late transcript"}`)), Request: r}, nil
-	})
+	})})
 	service, platform := newCompletionService("https://fixture.invalid/v1", client)
 	var publications atomic.Int32
 	service.recorder.changed = func(Status) { publications.Add(1) }

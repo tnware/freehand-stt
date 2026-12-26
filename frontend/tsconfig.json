@@ -10,10 +10,44 @@
     "isolatedModules": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"],
-      "$lib/*": ["./src/lib/*"],
+      "@/*": [
+        "./src/*"
+      ],
+      "$lib/*": [
+        "./src/lib/*"
+      ],
       "$bindings/*": [
         "./bindings/github.com/tnware/freehand-stt/internal/*"
+      ],
+      "$bindings/inference": [
+        "./bindings/go.tnw.sh/freehand/inference"
+      ],
+      "$bindings/inference/*": [
+        "./bindings/go.tnw.sh/freehand/inference/*"
+      ],
+      "$bindings/compatibility": [
+        "./bindings/go.tnw.sh/freehand/compatibility"
+      ],
+      "$bindings/compatibility/*": [
+        "./bindings/go.tnw.sh/freehand/compatibility/*"
+      ],
+      "$bindings/modelprofile": [
+        "./bindings/go.tnw.sh/freehand/modelprofile"
+      ],
+      "$bindings/modelprofile/*": [
+        "./bindings/go.tnw.sh/freehand/modelprofile/*"
+      ],
+      "$bindings/speechlanguage": [
+        "./bindings/go.tnw.sh/freehand/speechlanguage"
+      ],
+      "$bindings/speechlanguage/*": [
+        "./bindings/go.tnw.sh/freehand/speechlanguage/*"
+      ],
+      "$bindings/managedruntime": [
+        "./bindings/go.tnw.sh/freehand/managedruntime"
+      ],
+      "$bindings/managedruntime/models": [
+        "./bindings/go.tnw.sh/freehand/managedruntime/models"
       ]
     }
   },

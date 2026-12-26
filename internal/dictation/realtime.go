@@ -1,12 +1,35 @@
 package dictation
 
-import "github.com/tnware/freehand-stt/internal/realtime"
+import (
+	"context"
+	"errors"
+
+	"github.com/tnware/freehand-stt/internal/config"
+	"go.tnw.sh/freehand/realtime"
+)
+
+func openRealtime(ctx context.Context, cfg config.VoiceTranscriptionSettings, key string, publish func(realtime.Update), failed func()) (*realtime.Session, error) {
+	if !cfg.Realtime {
+		return nil, errors.New("realtime transcription is not enabled")
+	}
+	if err := config.ValidateVoiceRecording(cfg); err != nil {
+		return nil, err
+	}
+	return realtime.Open(ctx, realtime.Options{
+		OnFailure:            failed,
+		CompatibilityProfile: cfg.CompatibilityProfile, ModelProfile: cfg.ModelProfile,
+		BaseURL: cfg.BaseURL, AllowInsecureHTTP: cfg.AllowInsecureHTTP,
+		AuthenticationMode: realtime.AuthenticationMode(cfg.AuthenticationMode),
+		Model:              cfg.Model, Language: cfg.Language, Headers: cfg.Headers,
+		TranscriptionOptions: cfg.TranscriptionOptions.Inference(), Nemotron: cfg.RealtimeOptions(),
+	}, key, publish)
+}
 
 func realtimeFailed(session *realtime.Session) <-chan struct{} {
 	if session == nil {
 		return nil
 	}
-	return session.Failed
+	return session.Failed()
 }
 
 func (c *recorder) publishLive(generation uint64, update realtime.Update) {

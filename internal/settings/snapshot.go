@@ -3,13 +3,13 @@ package settings
 import (
 	"runtime"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
 	"github.com/tnware/freehand-stt/internal/modelsettings"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
-	"github.com/tnware/freehand-stt/internal/speechlanguage"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/modelprofile"
+	"go.tnw.sh/freehand/speechlanguage"
 )
 
 // SettingsDTO is the renderer-safe settings snapshot. It reports credential
@@ -17,7 +17,7 @@ import (
 type SettingsDTO struct {
 	Platform               string                  `json:"platform"`
 	RememberedModels       modelsettings.Catalog   `json:"rememberedModels"`
-	ModelProfiles          modelprofile.Catalog    `json:"modelProfiles"`
+	ModelProfiles          ModelProfileCatalog     `json:"modelProfiles"`
 	SavedConnections       savedconnection.Catalog `json:"savedConnections"`
 	RealtimeLanguages      []speechlanguage.Option `json:"realtimeLanguages"`
 	TranscriptionLanguages []speechlanguage.Option `json:"transcriptionLanguages"`
@@ -93,10 +93,4 @@ func (s *Service) GetPostProcessingProfiles() []postprocess.ProfileDescriptor {
 // PreviewVocabulary evaluates a bounded renderer draft without saving or inference.
 func (s *Service) PreviewVocabulary(request config.VocabularyPreviewRequest) config.VocabularyPreview {
 	return config.InspectVocabulary(request)
-}
-
-func modelCatalog(v config.Settings) modelprofile.Catalog {
-	c := modelprofile.Profiles(v.CompatibilityProfile, v.PostProcessing.CompatibilityProfile, v.TextToSpeech.CompatibilityProfile)
-	c.VoiceTranscription = modelprofile.VoiceProfiles(v.VoiceTranscription.CompatibilityProfile)
-	return c
 }

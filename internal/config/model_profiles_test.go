@@ -1,8 +1,9 @@
 package config
 
 import (
-	"github.com/tnware/freehand-stt/internal/modelprofile"
 	"testing"
+
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 func TestModelProfilesRejectWrongRolesAndUnknownIDsWhileDisabled(t *testing.T) {

@@ -2,11 +2,12 @@ package config
 
 import (
 	"errors"
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
-	"github.com/tnware/freehand-stt/internal/modelprofile"
 	"net/url"
 	"strconv"
+
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/managedruntime"
+	"go.tnw.sh/freehand/modelprofile"
 )
 
 func ManagedContract(s Settings, id string, role compatibility.Role) (managedruntime.Instance, managedruntime.Contract, error) {

@@ -12,9 +12,9 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"github.com/tnware/freehand-stt/internal/tts"
+	"go.tnw.sh/freehand/inference"
 )
 
 type restartDevice struct {
@@ -50,7 +50,7 @@ func (p *restartPlayback) Load(data []byte, rate, channels uint32) error {
 
 type restartSpeechClient struct{}
 
-func (restartSpeechClient) SynthesizeSpeech(context.Context, string, string, inference.SpeechRequest) ([]byte, error) {
+func (restartSpeechClient) SynthesizeSpeech(context.Context, inference.SpeechRequest) ([]byte, error) {
 	return audio.WAV(make([]byte, 16000*2))
 }
 

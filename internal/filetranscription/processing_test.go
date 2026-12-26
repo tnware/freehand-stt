@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/compatibility"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/inference"
 )
 
 type processingTransport func(*http.Request) (*http.Response, error)
@@ -76,8 +76,7 @@ func TestFileProcessingOutcomes(t *testing.T) {
 					transcripts = nil
 				}
 				calls := 0
-				client := inference.New()
-				client.HTTP.Transport = processingTransport(func(r *http.Request) (*http.Response, error) {
+				client := inference.NewWithHTTPClient(&http.Client{Transport: processingTransport(func(r *http.Request) (*http.Response, error) {
 					if r.Body != nil && r.URL.Path != "/v1/audio/transcriptions" && r.URL.Path != "/v1/chat/completions" {
 						_, _ = io.Copy(io.Discard, r.Body)
 						_ = r.Body.Close()
@@ -129,7 +128,7 @@ func TestFileProcessingOutcomes(t *testing.T) {
 						t.Errorf("unexpected request path %q", r.URL.Path)
 					}
 					return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
-				})
+				})})
 				var processor transcriptProcessor
 				var processingLogs bytes.Buffer
 				if mode != "unavailable" {

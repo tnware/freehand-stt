@@ -2,11 +2,12 @@ package settings
 
 import (
 	"errors"
-	"github.com/tnware/freehand-stt/internal/compatibility"
-	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"reflect"
 	"testing"
+
+	"github.com/tnware/freehand-stt/internal/config"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func testInstance() managedruntime.Instance {

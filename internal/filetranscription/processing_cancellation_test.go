@@ -13,9 +13,9 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/inference"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/inference"
 )
 
 // Formatting occurs when history projects the failed attempt, after the shared
@@ -47,14 +47,13 @@ func TestCancellationDuringFailedProcessingFinalization(t *testing.T) {
 	var release sync.Once
 	unblock := func() { release.Do(func() { close(failure.release) }) }
 	transcripts := history.NewStore(true, nil)
-	client := inference.New()
-	client.HTTP.Transport = processingTransport(func(r *http.Request) (*http.Response, error) {
+	client := inference.NewWithHTTPClient(&http.Client{Transport: processingTransport(func(r *http.Request) (*http.Response, error) {
 		if r.Body != nil {
 			_, _ = io.Copy(io.Discard, r.Body)
 			_ = r.Body.Close()
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"text":"raw transcript"}`)), Request: r}, nil
-	})
+	})})
 	service := NewService(settings.Source(func() config.Settings { return cfg }), settings.ProfileSource(func() (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }), client, failure, transcripts, nil, nil, nil, nil, nil, nil)
 	t.Cleanup(func() { unblock(); _ = service.ServiceShutdown() })
 	path := filepath.Join(t.TempDir(), "recording.wav")

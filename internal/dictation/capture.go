@@ -8,8 +8,8 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
-	"github.com/tnware/freehand-stt/internal/realtime"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/realtime"
 )
 
 type stoppedRecording struct {

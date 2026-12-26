@@ -1,9 +1,10 @@
 package storage
 
 import (
-	"github.com/tnware/freehand-stt/internal/managedruntime"
 	"reflect"
 	"testing"
+
+	"go.tnw.sh/freehand/managedruntime"
 )
 
 func TestManagedPreferencesRoundTripPreservesBYO(t *testing.T) {

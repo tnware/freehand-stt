@@ -2,12 +2,13 @@ package dictation
 
 import (
 	"context"
-	"github.com/tnware/freehand-stt/internal/insertion"
-	"github.com/tnware/freehand-stt/internal/realtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/insertion"
+	"go.tnw.sh/freehand/realtime"
 )
 
 type segmentFixture struct {
