@@ -121,7 +121,11 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	}
 	s.lifetime, s.cancel = context.WithCancel(ctx)
 	lifetime := s.lifetime
+	version := s.status.CurrentVersion
 	s.mu.Unlock()
+	if err := recordInstalledVersion(version); err != nil {
+		s.logger.Warn("installed version could not be recorded", "error_kind", diagnostics.ErrorKind(err))
+	}
 	s.wait.Go(func() { s.run(lifetime) })
 	return nil
 }
