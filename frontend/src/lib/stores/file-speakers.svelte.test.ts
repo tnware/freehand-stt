@@ -4,7 +4,11 @@ import type { SpeakerEdit, SpeakerResult } from "$bindings/filetranscription";
 import { FileTranscriptionPhase } from "$lib/state";
 import type { SessionServices } from "./session.svelte";
 import { createFiles, idle, serviceWithStatus } from "./session-fixtures";
-import { speakerTime, speakerTimeline } from "$lib/utils/speakerTimeline";
+import {
+  speakerClock,
+  speakerTime,
+  speakerTimeline,
+} from "$lib/utils/speakerTimeline";
 
 const first: SpeakerResult = {
   generation: 5,
@@ -301,5 +305,6 @@ describe("speaker timeline", () => {
     expect(speakerTime(9.05)).toBe("00:09.05");
     expect(speakerTime(59.9999)).toBe("01:00");
     expect(speakerTime(3607.125)).toBe("01:00:07.125");
+    expect(speakerClock(3607.925)).toBe("01:00:07");
   });
 });

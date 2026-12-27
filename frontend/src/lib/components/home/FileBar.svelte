@@ -88,6 +88,11 @@
   // Details keeps the exact error; this line is for deciding what to do next.
   const failure = $derived.by(() => {
     const code = /^http \((\d{3})\)/.exec(status.message ?? "")?.[1];
+    // Servers refuse an overlong or unreadable file with 400.
+    if (code === "400")
+      return status.diarizationRequested
+        ? "The server refused this file (400). It may be too long, or no speaker model is loaded."
+        : "The server refused this file (400). It may be too long or in a format the server can't read.";
     if (code) return `The server answered with an error (${code}).`;
     return status.message || "The endpoint did not return a transcript.";
   });

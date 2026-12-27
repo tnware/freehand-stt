@@ -16,6 +16,7 @@ recording shortcut, or completed Voice setup is required. Configure its
 | --- | --- |
 | File picker accepts | FLAC, MP3, MP4, MPEG, MPGA, M4A, OGG, WAV, or WebM |
 | File size | At most **2 GiB**; your server may accept less |
+| Recording length | Set by your server. NeMo-Speech.cpp accepts up to **one hour** per file |
 | Other recording work | Finish or cancel file transcription before using the microphone |
 
 Your server must decode the selected format; Freehand does not transcode it.
@@ -61,7 +62,8 @@ Choose **Words only** for the original text, **Who spoke when** for time
 ranges, or **Combined** for labelled turns. NeMo supplies word times in this
 request. The colored ranges span each turn's words and can include pauses.
 They do not measure continuous speech. Missing times stay unavailable.
-An **Unknown** turn has no reliable speaker label.
+An **Unknown** turn has no reliable speaker label. People who say little or
+sound alike can share one label.
 
 Edit a name beside its lane to update every turn for that speaker. Clear the
 name to restore its default. To fix one turn, use the speaker picker on its
@@ -116,6 +118,7 @@ Copy any useful partial text before starting again.
 
 | Symptom | Next action |
 | --- | --- |
+| Refused / `400` | Split a recording that is longer than your server accepts, or convert it to WAV |
 | Upload rejected / `413` | Choose a smaller file or adjust the server or proxy's upload limit |
 | Timed out | Review server load and the file request budget in **Request settings** |
 | Partial or interrupted stream | Review the partial result and deliberately retry after fixing the connection |
