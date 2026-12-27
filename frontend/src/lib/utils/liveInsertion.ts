@@ -14,11 +14,13 @@ export function liveInsertionUnavailableReason(settings: Settings): string {
     voice.compatibilityProfile === Backend.VLLMOmni
   )
     return "vLLM finalizes the transcript after Stop. Live previews are not typed.";
-  if (
-    voice.compatibilityProfile !== Backend.NeMoSpeechV1 ||
-    voice.modelProfile !== ModelProfile.Nemotron35
-  )
-    return "Requires NeMo-Speech.cpp with the Nemotron 3.5 streaming profile.";
+  const typeable =
+    (voice.compatibilityProfile === Backend.NeMoSpeechV1 &&
+      voice.modelProfile === ModelProfile.Nemotron35) ||
+    (voice.compatibilityProfile === Backend.LlamaCPP &&
+      voice.modelProfile === ModelProfile.VoxtralRealtime);
+  if (!typeable)
+    return "Requires Nemotron 3.5 on NeMo-Speech.cpp or Voxtral Mini Realtime on llama.cpp.";
   if (!voice.realtime)
     return "Enable Realtime transcription on the Transcription page first.";
   return "";

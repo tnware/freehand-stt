@@ -5,8 +5,8 @@ description: Generate local speech with MagpieTTS voices and language selection 
 
 import { Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
 
-Freehand's **MagpieTTS Multilingual 357M** profile supports the **v2602**
-checkpoint through **NeMo-Speech.cpp v0.1.0**. It generates spoken audio from
+Freehand's **MagpieTTS Multilingual 357M** profile supports the **v2607**
+checkpoint through **NeMo-Speech.cpp v0.4.0**. It generates spoken audio from
 text with a choice of voices and languages.
 
 ## Set up speech
@@ -40,7 +40,7 @@ request audio; opening settings and refreshing metadata do not.
 | --- | --- |
 | Voices | John, Sofia, Aria, Jason, Leo; each supports all checkpoint languages |
 | Default voice | `default` uses the server's configured speaker |
-| Languages | English, Spanish, German, French, Italian, Vietnamese, Hindi, Mandarin Chinese, Japanese |
+| Languages | English, Spanish, German, French, Italian, Vietnamese, Hindi, Korean, Portuguese (Brazil), Arabic, Mandarin Chinese, Japanese |
 | Server default language | Uses server configuration; does not request automatic detection |
 
 **Refresh voices** reads the loaded model's metadata. After a successful refresh,
@@ -50,7 +50,7 @@ Chinese require NeMo builds with their language frontends enabled.
 ## Available controls
 
 :::caution[Set speaking speed to 1.0 before switching]
-NeMo v0.1.0 accepts only normal speed. If your current speech setup uses another
+NeMo v0.4.0 accepts only normal speed. If your current speech setup uses another
 speed, set **Speaking speed** to **1.0** before choosing Magpie or its connection.
 Freehand keeps your previous selection until you correct it.
 :::
@@ -69,18 +69,18 @@ quits. You can explicitly save a WAV file from the player.
 ## Checkpoint version
 
 Managed setup downloads the versioned Magpie model, NanoCodec decoder, and
-tokenizer assets qualified with NeMo v0.1.0.
+tokenizer assets qualified with NeMo v0.4.0.
 
-:::note[The managed checkpoint is v2602]
-The [newer v2607 model card](https://huggingface.co/nvidia/magpie_tts_multilingual_357m)
-adds Arabic, Korean, and Portuguese for twelve languages. Those additions are
-outside Freehand's v2602 profile and managed download; installing or refreshing
-the catalog does not upgrade the checkpoint.
+:::note[Updating from v2602]
+Freehand 0.2 and earlier downloaded the v2602 checkpoint, which the current NeMo
+cannot load. It keeps working until you
+[update NeMo](../../guides/local-runtime/#update-an-engine), which downloads v2607
+in its place.
 :::
 
-See the [v2602 model card](https://huggingface.co/nvidia/magpie_tts_multilingual_357m/blob/v2602/README.md),
-[NeMo speech API](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.1.0/docs/api.md#post-v1audiospeech),
-and [language frontend requirements](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.1.0/docs/tts/configuration.md)
+See the [v2607 model card](https://huggingface.co/nvidia/magpie_tts_multilingual_357m),
+[NeMo speech API](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/docs/api.md#post-v1audiospeech),
+and [language frontend requirements](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/docs/tts/configuration.md)
 for the qualified server behavior.
 
 <LinkCard title="Generate and play speech" href="../../guides/text-to-speech/" description="Use the composer, listen to transcripts, control playback, or save a WAV." />

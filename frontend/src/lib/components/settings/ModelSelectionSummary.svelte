@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Role } from "$bindings/compatibility";
+  import { runtimeModelFor } from "$lib/utils/managedRuntime";
   import type { Settings } from "$lib/state";
   import { Purpose } from "$bindings/savedconnection";
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
@@ -43,9 +45,14 @@
   );
   const modelID = $derived(
     managed
-      ? ((purpose === Purpose.Speech
-          ? instance?.instance.speechModel
-          : instance?.instance.model) ?? "")
+      ? runtimeModelFor(
+          instance?.instance,
+          purpose === Purpose.Speech
+            ? Role.Speech
+            : purpose === Purpose.Cleanup
+              ? Role.PostProcessing
+              : Role.Transcription,
+        )
       : config.model,
   );
   const modelName = $derived(

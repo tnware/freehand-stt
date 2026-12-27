@@ -5,13 +5,72 @@ export function isSpeechRuntimeModel(model: Model): boolean {
   return !!model.contracts?.some((contract) => contract.role === Role.Speech);
 }
 
+export function isCleanupRuntimeModel(model: Model | undefined): boolean {
+  return !!model?.contracts?.some(
+    (contract) => contract.role === Role.PostProcessing,
+  );
+}
+
+type SelectedModels = Pick<Instance, "model" | "speechModel" | "cleanupModel">;
+
+/** Every model one local engine loads together. */
+export function selectedRuntimeModels(
+  selection: SelectedModels | undefined,
+): string[] {
+  return [
+    selection?.model,
+    selection?.speechModel,
+    selection?.cleanupModel,
+  ].filter((id): id is string => !!id);
+}
+
+/** Which of them does this task. */
+export function runtimeModelFor(
+  selection: SelectedModels | undefined,
+  role: Role,
+): string {
+  if (role === Role.Speech) return selection?.speechModel ?? "";
+  return (
+    (role === Role.PostProcessing && selection?.cleanupModel) ||
+    selection?.model ||
+    ""
+  );
+}
+
+/** Adds a model beside the others it can run with, and replaces its own kind. */
 export function runtimeModelSelection(
   instance: Instance,
   model: Model,
+  models: readonly Model[] = [],
 ): Instance {
-  return isSpeechRuntimeModel(model)
-    ? { ...instance, speechModel: model.id }
-    : { ...instance, model: model.id };
+  if (selectedRuntimeModels(instance).includes(model.id)) return instance;
+  if (isSpeechRuntimeModel(model))
+    return { ...instance, speechModel: model.id };
+  const cleanupOnly = isCleanupRuntimeModel(
+    models.find((entry) => entry.id === instance.model),
+  );
+  if (isCleanupRuntimeModel(model))
+    return instance.model && !cleanupOnly
+      ? { ...instance, cleanupModel: model.id }
+      : { ...instance, model: model.id, cleanupModel: "" };
+  return {
+    ...instance,
+    model: model.id,
+    ...(cleanupOnly ? { cleanupModel: instance.model } : {}),
+  };
+}
+
+/** The selection without this model, or nothing when it cannot be left out. */
+export function runtimeModelRemoval(
+  instance: Instance | undefined,
+  id: string,
+): Instance | null {
+  if (!instance || !id) return null;
+  if (instance.speechModel === id) return { ...instance, speechModel: "" };
+  if (instance.cleanupModel === id) return { ...instance, cleanupModel: "" };
+  return instance.model === id && instance.cleanupModel
+    ? { ...instance, model: instance.cleanupModel, cleanupModel: "" }
+    : null;
 }
 
 export function runtimeModelsDownloaded(
@@ -20,15 +79,16 @@ export function runtimeModelsDownloaded(
 ): boolean {
   return (
     !!instance.model &&
-    [instance.model, instance.speechModel]
-      .filter(Boolean)
-      .every((id) => models.some((model) => model.id === id && model.installed))
+    selectedRuntimeModels(instance).every((id) =>
+      models.some((model) => model.id === id && model.installed),
+    )
   );
 }
 
 export function backendLabel(backend: string): string {
   if (backend === "cpu") return "CPU";
   if (backend === "cuda") return "NVIDIA GPU (CUDA)";
+  if (backend === "vulkan") return "GPU (Vulkan)";
   if (backend === "metal") return "Apple GPU (Metal)";
   return backend.toUpperCase();
 }

@@ -20,6 +20,8 @@ describe("unavailable runtime model catalog", () => {
       sizeBytes: 1,
       installed: false,
       recommended: true,
+      updateAvailable: false,
+      requiresUpdate: false,
       realtime: false,
       profile: "generic",
       contracts: [],
@@ -47,7 +49,7 @@ describe("unavailable runtime model catalog", () => {
         onUse: action,
         onRemove: action,
         onCancel: action,
-        onDisableSpeech: action,
+        onTurnOff: action,
       },
     }).body;
     // Only disclosures remain: nothing here can download, choose or refresh.
@@ -87,6 +89,8 @@ it.each(["stopped", "running"])(
       sizeBytes: 1,
       installed: true,
       recommended: false,
+      updateAvailable: false,
+      requiresUpdate: false,
       realtime: false,
       profile: ID.MagpieTTS,
       contracts: [
@@ -120,6 +124,7 @@ it.each(["stopped", "running"])(
         backend: "cpu",
         version: "fixture",
         progress: 0,
+        updateAvailable: false,
         phase: "",
         error: "",
         models: [model],
@@ -147,11 +152,11 @@ it.each(["stopped", "running"])(
         onUse: action,
         onRemove: action,
         onCancel: action,
-        onDisableSpeech: action,
+        onTurnOff: action,
       },
     }).body;
     const disable = (html.match(/<button\b[^>]*>/g) ?? []).find((button) =>
-      button.includes('data-action="disable-speech"'),
+      button.includes('data-action="turn-off"'),
     );
     expect(disable).toBeDefined();
     expect(/\sdisabled(?:\s|=|>)/.test(disable!)).toBe(state === "running");

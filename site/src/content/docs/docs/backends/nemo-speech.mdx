@@ -5,7 +5,7 @@ description: Use NeMo-Speech.cpp for transcription and MagpieTTS speech generati
 
 import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-Freehand's **NeMo-Speech.cpp** backend profile supports the **v0.1.0** server API
+Freehand's **NeMo-Speech.cpp** backend profile supports the **v0.4.0** server API
 for microphone recordings, audio-file uploads, realtime microphone audio, and
 [MagpieTTS speech generation](../../models/magpie-tts/).
 
@@ -19,7 +19,7 @@ for microphone recordings, audio-file uploads, realtime microphone audio, and
 
 <CardGrid>
   <LinkCard title="Install inside Freehand" href="../../guides/local-runtime/" description="Managed Windows or macOS setup; download selected models with Get." />
-  <LinkCard title="Manage your own NeMo server" href="https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.1.0/docs/install.md" description="Install v0.1.0 and load transcription, MagpieTTS with its codec/tokenizer, or both." />
+  <LinkCard title="Manage your own NeMo server" href="https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/docs/install.md" description="Install v0.4.0 and load transcription, MagpieTTS with its codec/tokenizer, or both." />
 </CardGrid>
 
 The server owns model loading, GPU selection, and chunk latency. It can run on
@@ -37,8 +37,8 @@ the same process**.
 | Shared process | Starting, stopping, or restarting NeMo affects transcription and speech together |
 
 Managed setup lets you select Nemotron or Parakeet plus optional MagpieTTS.
-For a manual server, set the model paths in [YAML configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.1.0/config/server.example.yaml)
-and follow [engine and listener configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.1.0/docs/server.md#engine-and-listener-configuration).
+For a manual server, set the model paths in [YAML configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/config/server.example.yaml)
+and follow [engine and listener configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/docs/server.md#engine-and-listener-configuration).
 Your saved servers select how tasks use that server; they do not load extra
 models on a remote server.
 
@@ -57,7 +57,7 @@ models on a remote server.
 
 Connection checks read metadata only. They show advertised capabilities and
 device, plus the version when `/health` is available. The qualified version is
-**0.1.0**; metadata does not prove inference support or choose a model profile.
+**0.4.0**; metadata does not prove inference support or choose a model profile.
 
 <details>
 <summary>Which models appear in each workflow?</summary>
@@ -104,5 +104,5 @@ endpointing. Enabling a control supplies no missing assets, enables no server
 endpointing, and downloads nothing.
 :::
 
-These controls follow the pinned [NeMo server API](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.1.0/docs/api.md)
-and [ASR configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.1.0/docs/asr/configuration.md).
+These controls follow the pinned [NeMo server API](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/docs/api.md)
+and [ASR configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/docs/asr/configuration.md).

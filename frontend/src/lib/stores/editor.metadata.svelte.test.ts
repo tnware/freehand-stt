@@ -106,6 +106,7 @@ describe("shared metadata lifecycle", () => {
           backend: "cpu",
           version: "0.1.0",
           progress: -1,
+          updateAvailable: false,
           phase: "",
           error: "",
           models: [],

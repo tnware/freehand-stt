@@ -159,6 +159,7 @@
     current.modelProfiles = {
       transcription: [profile],
       voiceTranscription: [profile],
+      voiceLiveOnly: [],
       postProcessing: [profile],
       speech: [profile],
       realtime: [],

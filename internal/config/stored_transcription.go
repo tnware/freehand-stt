@@ -10,10 +10,14 @@ import (
 // managed model change. Executable request admission separately checks that the
 // selected model supports those preferences before making an inference request.
 func validateStoredTranscription(id modelprofile.ID, backend compatibility.ID, language string, options compatibility.TranscriptionOptions) error {
-	if err := options.NeMo.Validate(); err != nil {
+	if _, err := modelprofile.Resolve(id, backend, compatibility.Transcription); err != nil {
 		return err
 	}
-	if _, err := modelprofile.Resolve(id, backend, compatibility.Transcription); err != nil {
+	return validateTranscriptionPreferences(id, backend, language, options)
+}
+
+func validateTranscriptionPreferences(_ modelprofile.ID, _ compatibility.ID, language string, options compatibility.TranscriptionOptions) error {
+	if err := options.NeMo.Validate(); err != nil {
 		return err
 	}
 	if err := speechlanguage.Validate(language); err != nil {

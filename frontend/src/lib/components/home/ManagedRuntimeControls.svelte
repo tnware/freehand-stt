@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
   import {
+    runtimeModelFor,
     runtimeModelsDownloaded,
     runtimePresentation,
   } from "$lib/utils/managedRuntime";
@@ -39,8 +40,7 @@
   const operating = $derived(runtime.isBusy(instanceID));
   const running = $derived(status?.state === "running");
   const selectedID = $derived(
-    (role === Role.Speech ? row?.instance.speechModel : row?.instance.model) ??
-      "",
+    runtimeModelFor(row?.instance, role ?? Role.Transcription),
   );
   const model = $derived(
     [...(status?.models ?? []), ...runtime.providers.flatMap((p) => p.models ?? [])].find(

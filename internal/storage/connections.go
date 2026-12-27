@@ -271,7 +271,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 				case savedconnection.Cleanup:
 					v.PostProcessing.Enabled = previous.PostProcessing.Enabled
 				case savedconnection.Voice:
-					v.VoiceTranscription.Realtime = previous.VoiceTranscription.Realtime && config.VoiceRealtimeEligible(v.VoiceTranscription)
+					v.VoiceTranscription.Realtime = config.VoiceRealtime(v.VoiceTranscription, previous.VoiceTranscription.Realtime)
 				case savedconnection.Speech:
 					v.TextToSpeech.Enabled = previous.TextToSpeech.Enabled
 				}

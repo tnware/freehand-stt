@@ -55,8 +55,8 @@ loopback service.
 <summary>What happens during selected-model GPU warm-up?</summary>
 
 Starting a selected GPU runtime includes warm-up, including start-at-launch.
-llama.cpp and NeMo use built-in warm-up. CUDA whisper.cpp receives one second
-of synthetic silence on this computer, using only its selected loaded model;
+S1-mini and NeMo use built-in warm-up. On a GPU, whisper.cpp and the llama.cpp
+transcription model receive a short synthetic silence on this computer, using only the selected loaded model;
 Freehand discards the response.
 
 This captures no microphone audio, creates no history entry, invokes no other

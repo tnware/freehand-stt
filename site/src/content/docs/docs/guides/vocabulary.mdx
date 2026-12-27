@@ -40,7 +40,7 @@ phrases and both workflow switches before the next transcription.
 | --- | --- | --- |
 | Speaches with a compatible model | Recognition hotwords | 2,048 UTF-8 bytes |
 | Model/backend supporting context hints | Appended to existing transcription context | 8,192 bytes, including context |
-| NeMo-Speech.cpp v0.1.0 with explicit Nemotron 3.5 streaming profile | Vocabulary boosting in completed, file, and realtime requests | 32 phrases; 128 bytes per phrase; 2,048 bytes total |
+| NeMo-Speech.cpp v0.4.0 with explicit Nemotron 3.5 streaming profile | Vocabulary boosting in completed, file, and realtime requests | 32 phrases; 128 bytes per phrase; 2,048 bytes total |
 | Unsupported combination | Omitted; preference remains saved | No vocabulary sent |
 
 The saved list itself holds **16,384 UTF-8 bytes**. Model request limits can be
@@ -53,8 +53,14 @@ Terms are never silently truncated.
 :::
 
 For Nemotron, open **Vocabulary tuning → Vocabulary strength** (0–5). Start at
-**3** and review recognition. Stronger hints can produce incorrect matches;
-the server can cap or disable boosting. Voice and files share this strength.
+**2** and review recognition. Higher values can add your phrases where nobody
+said them; the server can cap or disable boosting. Voice and files share this strength.
+
+:::note[Older Nemotron downloads ignore vocabulary]
+If you downloaded Nemotron in Freehand 0.2 or earlier, open **Local models →
+NeMo-Speech.cpp** and choose **Update**. A server you run yourself needs the
+current Nemotron file, which includes its tokenizer.
+:::
 
 Generic compatibility does not prove every model uses context hints. Vocabulary
 is separate from cleanup instructions, S1-mini context categories, and speech

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Role } from "$bindings/compatibility";
   import ModelSelectionSummary from "$lib/components/settings/ModelSelectionSummary.svelte";
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
   import ManagedRuntimeControls from "./ManagedRuntimeControls.svelte";
@@ -466,6 +467,7 @@
           {#if runtime}<ManagedRuntimeControls
               workBusy={runtimeWorkBusy}
               {runtime}
+              role={Role.PostProcessing}
               instanceID={settings.postProcessing.managedInstanceID}
               disabled={disabled || pending.length > 0}
               onManage={onManageRuntime}

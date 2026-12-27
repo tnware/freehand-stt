@@ -67,7 +67,11 @@ export function manualVoiceAvailability(
 function startable(status: Status): boolean {
   return (
     ["installed", "stopped"].includes(status.state) &&
-    [status.selectedModel, status.selectedSpeechModel]
+    [
+      status.selectedModel,
+      status.selectedSpeechModel,
+      status.selectedCleanupModel,
+    ]
       .filter(Boolean)
       .every((id) =>
         status.models?.some((model) => model.id === id && model.installed),

@@ -19,6 +19,16 @@ func ManagedContract(s Settings, id string, role compatibility.Role) (managedrun
 	}
 	return managedruntime.Instance{}, managedruntime.Contract{}, errors.New("managed runtime reference is unavailable")
 }
+
+// ManagedVoiceContract falls back to the live contract of a model that has no
+// completed mode.
+func ManagedVoiceContract(s Settings, id string) (managedruntime.Instance, managedruntime.Contract, error) {
+	i, c, err := ManagedContract(s, id, compatibility.Transcription)
+	if err != nil {
+		return ManagedContract(s, id, compatibility.Realtime)
+	}
+	return i, c, nil
+}
 func validateManagedTransport(url string, insecure bool, auth AuthenticationMode, health string, headers map[string]string) error {
 	if url != "" || insecure || auth != AuthenticationModeNone || health != "" || len(headers) != 0 {
 		return errors.New("managed runtime cannot contain manual transport or credentials")
@@ -58,7 +68,11 @@ func validateManagedReferences(s Settings) error {
 		return e
 	}
 	v := s.VoiceTranscription
-	if e := check(v.ManagedInstanceID, compatibility.Transcription, v.Model, v.ModelProfile, v.CompatibilityProfile); e != nil {
+	voiceRole := compatibility.Transcription
+	if VoiceRealtimeOnly(v) {
+		voiceRole = compatibility.Realtime
+	}
+	if e := check(v.ManagedInstanceID, voiceRole, v.Model, v.ModelProfile, v.CompatibilityProfile); e != nil {
 		return e
 	}
 	if v.ManagedInstanceID != "" && v.Realtime {

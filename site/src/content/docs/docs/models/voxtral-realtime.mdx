@@ -1,14 +1,24 @@
 ---
 title: Voxtral Mini Realtime
-description: Follow live dictation with Mistral Voxtral Mini 4B Realtime through vLLM.
+description: Follow live dictation with Mistral Voxtral Mini 4B Realtime on your computer or through vLLM.
 ---
 
 import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 Use [mistralai/Voxtral-Mini-4B-Realtime-2602](https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602)
-with **vLLM v0.28.0** and Freehand's **Voxtral Mini Realtime** model profile.
+for dictation that shows words while you speak.
 
-## Connect Freehand
+## Run it on this computer
+
+Open **Local models → llama.cpp**, choose **Voxtral Mini Realtime 4B**, then
+**Download and set up**. Freehand installs llama.cpp, downloads 3.6 GB, and selects
+the model for Voice. A graphics card with about 6 GB of memory is a good match.
+
+On llama.cpp, Voxtral only transcribes while you speak: **Realtime transcription**
+stays on, a recording stops after 10 minutes, and audio files need another model.
+Words can be [typed as you speak](../../guides/live-transcription/#type-words-as-you-speak).
+
+## Connect to vLLM
 
 Set up [vLLM](../../backends/vllm/) on your inference machine with its audio
 dependencies, then serve the checkpoint:
@@ -32,7 +42,7 @@ starts microphone streaming; provisional words appear in Current result and,
 when enabled, the single-row overlay caption. Stop recording to receive the final
 text and apply your usual cleanup and focus-safe insertion.
 
-## Completed audio
+## Modes with vLLM
 
 | Mode or setting | Behavior |
 | --- | --- |

@@ -55,6 +55,7 @@ const runtime: Status = {
   backend: "cpu",
   version: "",
   progress: -1,
+  updateAvailable: false,
   phase: "",
   error: "",
   models: [],

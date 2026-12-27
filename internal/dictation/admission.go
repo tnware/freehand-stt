@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/audio"
+	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/insertion"
@@ -99,6 +100,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 		cfg.SilenceTrimming = false
 		cfg.AutoStopEnabled = false
 		cfg.SilenceSplitting = false
+		cfg.MaxDurationSeconds = config.VoiceRecordingLimit(cfg.VoiceTranscription, cfg.MaxDurationSeconds)
 	}
 	autoStopActive := cfg.AutoStopEnabled && mode == RecordingToggle
 	runCfg := cfg

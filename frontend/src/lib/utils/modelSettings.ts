@@ -105,6 +105,19 @@ export function applyModel(
   applyModelOptions(settings, purpose, model, options);
   return true;
 }
+/** Keeps the wanted mode if this model has it, otherwise its only mode. */
+export function voiceRealtime(
+  settings: Settings,
+  profile: ID,
+  wanted: boolean,
+): boolean {
+  if (settings.modelProfiles.voiceLiveOnly?.includes(profile)) return true;
+  return (
+    wanted &&
+    !!settings.modelProfiles.voiceTranscription?.find((p) => p.id === profile)
+      ?.capabilities.realtime
+  );
+}
 export function applyModelOptions(
   settings: Settings,
   purpose: Purpose,
@@ -128,11 +141,11 @@ export function applyModelOptions(
         ...settings.voiceTranscription.transcriptionOptions,
         ...o.transcription,
       },
-      realtime:
-        settings.voiceTranscription.realtime &&
-        !!settings.modelProfiles.voiceTranscription?.find(
-          (p) => p.id === o.profile,
-        )?.capabilities.realtime,
+      realtime: voiceRealtime(
+        settings,
+        o.profile,
+        settings.voiceTranscription.realtime,
+      ),
     });
   } else if (purpose === Purpose.Transcription) {
     settings.model = model;

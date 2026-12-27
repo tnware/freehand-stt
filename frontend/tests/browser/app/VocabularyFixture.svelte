@@ -16,7 +16,7 @@
     terms: scenario === "review" ? "Freehand\nFreehand\nA phrase to review" : "Freehand\nOpenAI",
     voice: true,
     files: false,
-    boost: 3,
+    boost: 2,
   };
   let attempts = 0;
   let saved = $state(false);

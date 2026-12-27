@@ -1,9 +1,8 @@
 <script lang="ts">
   import type { Catalog } from "$bindings/savedconnection";
   import { runtimeDeletionReferences } from "$lib/utils/runtimeDeletion";
-  import { onDestroy, type Snippet } from "svelte";
+  import { onDestroy, untrack, type Snippet } from "svelte";
   import {
-    ProviderID,
     type BinaryOptions,
     type InstanceStatus,
     type Model,
@@ -13,6 +12,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import { runtimeBinaryContext } from "$lib/utils/runtimeBinaryContext";
   import CpuIcon from "@lucide/svelte/icons/cpu";
+  import DownloadIcon from "@lucide/svelte/icons/download";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import PlayIcon from "@lucide/svelte/icons/play";
   import PackageIcon from "@lucide/svelte/icons/package";
@@ -35,11 +35,14 @@
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import {
     backendLabel,
+    runtimeModelRemoval,
     runtimePresentation,
   } from "$lib/utils/managedRuntime";
   import {
     localOptionID,
     localSetupPlan,
+    localUpdatePlan,
+    modelsInUse,
     planSize,
     taskPurposes,
     type LocalSetupTask,
@@ -136,6 +139,7 @@
     [
       { label: "Selected model ID", value: instance?.model },
       { label: "Selected speech model ID", value: instance?.speechModel },
+      { label: "Selected cleanup model ID", value: instance?.cleanupModel },
       {
         label: "Reported model ID",
         value:
@@ -150,10 +154,21 @@
             ? status?.selectedSpeechModel
             : "",
       },
+      {
+        label: "Reported cleanup model ID",
+        value:
+          (status?.selectedCleanupModel ?? "") !== (instance?.cleanupModel ?? "")
+            ? status?.selectedCleanupModel
+            : "",
+      },
       { label: "Active API model", value: row?.activeModel || "None" },
       {
         label: "Active speech API model",
         value: instance?.speechModel ? row?.activeSpeechModel || "None" : "",
+      },
+      {
+        label: "Active cleanup API model",
+        value: instance?.cleanupModel ? row?.activeCleanupModel || "None" : "",
       },
     ].filter((fact) => fact.value),
   );
@@ -204,9 +219,7 @@
   onDestroy(() => {
     alive = false;
   });
-  const switchable = $derived(
-    entry.id === ProviderID.LlamaCPP || entry.id === ProviderID.WhisperCPP,
-  );
+  const switchable = $derived((entry.backends?.length ?? 0) > 1);
   const sourceBackend = $derived(status?.backend ?? "");
   let installedOptions = $state<BinaryOptions | null>(null);
   const binary = $derived(runtimeBinaryContext(status, installedOptions));
@@ -232,6 +245,17 @@
   });
 
   const primaryModel = $derived(selectedSpeechModel ?? selectedModel);
+  const usedTasks = $derived.by(() => {
+    const catalog = session.editor.applied?.savedConnections;
+    const connections = catalog?.entries?.filter(
+      (item) => instance && item.details.managedInstanceID === instance.id,
+    );
+    return (Object.keys(taskPurposes) as LocalSetupTask[]).filter((task) =>
+      connections?.some(
+        (item) => item.id === catalog?.selected?.[taskPurposes[task]],
+      ),
+    );
+  });
   /** One action per model: whatever is missing, then running with it. */
   function useModel(model: Model) {
     if (!installed || !instance) {
@@ -256,6 +280,16 @@
         )
       : null,
   );
+  const updatePlan = $derived(
+    installed && !busy
+      ? localUpdatePlan(entry, row, setup.optionsFor(entry))
+      : null,
+  );
+  // Only to say how large the update is. Reads hardware metadata.
+  const updatable = $derived(!!updatePlan);
+  $effect(() => {
+    if (updatable) untrack(() => void setup.checkComputer());
+  });
   let top: HTMLDivElement | undefined = $state();
   function act(action: () => Promise<unknown>) {
     if (!actionLocked) void action();
@@ -481,6 +515,34 @@
         {onOpenTask}
       />
     {/if}
+    <!-- Whatever is missing comes first; one next step at a time. -->
+    {#if updatePlan && !firstSetup && !startPlan?.downloads.length}
+      <section class="runtime-card" aria-label="Update">
+        <div class="min-w-0 flex-1">
+          <p class="content-section-title">
+            {updatePlan.updateEngine
+              ? `${entry.name} ${entry.version} is available`
+              : `Newer ${updatePlan.downloads.map((model) => model.name).join(" and ")} available`}
+          </p>
+          <p class="content-meta mt-0.5">
+            {planSize(updatePlan)} to download{updatePlan.updateEngine &&
+            updatePlan.downloads.length
+              ? `, including ${updatePlan.downloads.map((model) => model.name).join(" and ")}`
+              : ""}.
+            {running
+              ? "It stops while updating, then starts again."
+              : "What you have keeps working until then."}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          disabled={actionLocked}
+          onclick={() => {
+            if (updatePlan) void setup.run(updatePlan);
+          }}><DownloadIcon />Update</Button
+        >
+      </section>
+    {/if}
     {#if firstSetup}
       <!-- The card above already offers the models most people want. -->
       {#if !settingUp}<Disclosure title="All models"
@@ -501,10 +563,12 @@
           act(() => runtime.run(instance.id, "RefreshCatalog"));
       }}
       {chosen}
+      inUse={modelsInUse(entry, instance, usedTasks)}
       onUse={useModel}
-      onDisableSpeech={() => {
-        if (instance && installed && !running)
-          act(() => runtime.saveInstance({ ...instance, speechModel: "" }));
+      onTurnOff={(model) => {
+        const next = runtimeModelRemoval(instance, model.id);
+        if (next && installed && !running)
+          act(() => runtime.saveInstance(next));
       }}
       onRemove={(model) => {
         if (instance && installed && !running && !actionLocked)
@@ -577,6 +641,9 @@
                 </dl>
                 {#if instance.speechModel}<p class="content-meta">
                     Start, Stop and Restart affect transcription and speech
+                    together.
+                  </p>{:else if instance.cleanupModel}<p class="content-meta">
+                    Start, Stop and Restart affect transcription and cleanup
                     together.
                   </p>{/if}
                 {#if switchable && installed}<fieldset

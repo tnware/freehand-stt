@@ -48,6 +48,7 @@ it("requires the selected Voice instance to be ready, independently of manual fi
       backend: "vulkan",
       version: "0.1.0",
       progress: 1,
+      updateAvailable: false,
       phase: "Ready",
       error: "",
       models: [],
@@ -95,7 +96,7 @@ const devices: Device[] = [
 
 const settings = (overrides: Partial<Settings> = {}): Settings => ({
   managedRuntimes: [],
-  vocabulary: { terms: "", voice: false, files: false, boost: 3 },
+  vocabulary: { terms: "", voice: false, files: false, boost: 2 },
   savedConnections: {
     entries: [
       {
@@ -137,6 +138,7 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
   rememberedModels: { entries: [], defaults: {} },
   modelProfiles: {
     voiceTranscription: [],
+    voiceLiveOnly: [],
     transcription: [],
     postProcessing: [],
     speech: [],

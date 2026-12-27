@@ -65,10 +65,10 @@ func SaveManagedInstances(s *Service, instances []managedruntime.Instance) error
 				if prev.ID == i.ID && prev.Provider != i.Provider {
 					return errors.New("runtime provider cannot change in place")
 				}
-				if prev.ID == i.ID && prev.SpeechModel != "" && i.SpeechModel == "" && old.TextToSpeech.ManagedInstanceID == i.ID {
-					return errors.New("Deselect this runtime in Text to speech before disabling its speech model.")
-				}
 			}
+		}
+		if err := managedTasksRemain(old, next); err != nil {
+			return err
 		}
 		if store, ok := s.store.(interface {
 			ConnectionCatalog() savedconnection.Catalog
@@ -76,7 +76,7 @@ func SaveManagedInstances(s *Service, instances []managedruntime.Instance) error
 			for _, c := range store.ConnectionCatalog().Entries {
 				if c.Details.ManagedInstanceID != "" && !c.BuiltIn {
 					for _, p := range c.Uses {
-						if _, _, err := config.ManagedContract(next, c.Details.ManagedInstanceID, savedconnection.Role(p)); err != nil {
+						if _, _, err := savedconnection.ManagedContract(next, c.Details.ManagedInstanceID, p); err != nil {
 							return err
 						}
 					}
@@ -91,7 +91,7 @@ func SaveManagedInstances(s *Service, instances []managedruntime.Instance) error
 		// A runtime model change also changes the selected Voice capabilities.
 		// Keep completed mode when switching back; realtime remains an explicit choice.
 		if next.VoiceTranscription.ManagedInstanceID != "" {
-			next.VoiceTranscription.Realtime = next.VoiceTranscription.Realtime && config.VoiceRealtimeEligible(next.VoiceTranscription)
+			next.VoiceTranscription.Realtime = config.VoiceRealtime(next.VoiceTranscription, next.VoiceTranscription.Realtime)
 		}
 		// Inventory changes preserve task language; request admission still requires
 		// a language supported by the newly selected model.
@@ -121,6 +121,28 @@ func SaveManagedInstances(s *Service, instances []managedruntime.Instance) error
 		s.settingsChanged(result)
 	}
 	return err
+}
+
+// managedTasksRemain rejects a model change that leaves a task without a model.
+func managedTasksRemain(old, next config.Settings) error {
+	for _, task := range []struct {
+		purpose savedconnection.Purpose
+		id      string
+		name    string
+	}{
+		{savedconnection.Voice, old.VoiceTranscription.ManagedInstanceID, "Voice"},
+		{savedconnection.Transcription, old.ManagedInstanceID, "Audio files"},
+		{savedconnection.Cleanup, old.PostProcessing.ManagedInstanceID, "Cleanup"},
+		{savedconnection.Speech, old.TextToSpeech.ManagedInstanceID, "Text to speech"},
+	} {
+		if task.id == "" || !slices.ContainsFunc(next.ManagedRuntimes, func(i managedruntime.Instance) bool { return i.ID == task.id }) {
+			continue
+		}
+		if _, _, err := savedconnection.ManagedContract(next, task.id, task.purpose); err != nil {
+			return errors.New(task.name + " uses this local model. Choose something else there first, then change it here.")
+		}
+	}
+	return nil
 }
 
 func (s *Service) resolveManaged(v config.Settings, id string, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
@@ -275,7 +297,11 @@ func (r *connectionResolver) ResolveSavedConnection(id string) (savedconnection.
 	if len(c.Uses) == 0 {
 		return savedconnection.Connection{}, "", ErrManagedUnavailable
 	}
-	e, err := s.resolveManaged(s.current(), c.Details.ManagedInstanceID, savedconnection.Role(c.Uses[0]))
+	_, contract, err := savedconnection.ManagedContract(s.current(), c.Details.ManagedInstanceID, c.Uses[0])
+	if err != nil {
+		return savedconnection.Connection{}, "", ErrManagedUnavailable
+	}
+	e, err := s.resolveManaged(s.current(), c.Details.ManagedInstanceID, contract.Role)
 	if err != nil {
 		return savedconnection.Connection{}, "", err
 	}

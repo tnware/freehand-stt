@@ -20,9 +20,9 @@ The families below also include models that require a service you manage yoursel
 | Whisper, Distil-Whisper | Speaches, whisper.cpp, compatible transcription servers | Generic |
 | Nemotron 3.5 streaming | NeMo-Speech.cpp | [Nemotron](../nemotron/) |
 | Parakeet TDT v3 | NeMo-Speech.cpp | [Parakeet TDT v3](../parakeet/) |
-| Qwen3-ASR | vLLM | [Qwen3-ASR](../qwen3-asr/) |
+| Qwen3-ASR | llama.cpp, vLLM | [Qwen3-ASR](../qwen3-asr/) |
 | Cohere Transcribe | vLLM | [Cohere Transcribe](../cohere-transcribe/) |
-| Voxtral Mini 4B Realtime | vLLM | [Voxtral Mini Realtime](../voxtral-realtime/) |
+| Voxtral Mini 4B Realtime | llama.cpp, vLLM | [Voxtral Mini Realtime](../voxtral-realtime/) |
 | Kokoro | Speaches, Kokoro-FastAPI | Generic |
 | MagpieTTS Multilingual 357M v2602 | NeMo-Speech.cpp | [MagpieTTS](../magpie-tts/) |
 | Qwen3-TTS 1.7B CustomVoice | vLLM-Omni | [Qwen3-TTS](../qwen3-tts/) |

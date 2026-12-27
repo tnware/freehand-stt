@@ -308,6 +308,7 @@ describe("shared session event composition", () => {
         backend: "cpu",
         version: "v0.1.0",
         progress: -1,
+        updateAvailable: false,
         phase: "",
         error: "",
         models: [],

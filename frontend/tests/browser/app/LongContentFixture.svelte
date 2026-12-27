@@ -60,7 +60,7 @@
       onUse={() => (action = "Model selected")}
       onRemove={noop}
       onCancel={noop}
-      onDisableSpeech={noop}
+      onTurnOff={noop}
     />
   </section>
   <section aria-label="Long filename">

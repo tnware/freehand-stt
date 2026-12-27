@@ -2,6 +2,7 @@
   import type { WorkflowPane } from "$lib/panes";
   import {
     localSetupOptions,
+    localUpdatePlan,
     providerTask,
     type LocalSetupTask,
   } from "$lib/utils/localSetupPlan";
@@ -71,6 +72,7 @@
         instance,
         view,
         problem: runtime.errorFor(id) || view.error,
+        update: !!localUpdatePlan(entry, instance, null),
         model: entry.models?.find(
           (model) => model.id === instance?.instance.model,
         )?.name,
@@ -220,6 +222,9 @@
                       ? "Not installed"
                       : "Unavailable"}
                 />
+                {#if row.update}<span class="block text-xs text-accent-text"
+                    >Update available</span
+                  >{/if}
               </span>
             </span>
           </button>

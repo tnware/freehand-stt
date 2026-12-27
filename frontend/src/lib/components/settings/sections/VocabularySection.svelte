@@ -273,7 +273,7 @@
   >
     <SettingRow
       title="Vocabulary strength"
-      description="Shared by Voice and audio files using Nemotron. 3 is a starting point; stronger hints can increase incorrect matches. The server may cap this value."
+      description="Shared by Voice and audio files using Nemotron. Start at 2. Higher values can add these phrases where nobody said them. The server may cap this value."
     >
       {#snippet control()}<Input
           aria-label="Vocabulary strength"

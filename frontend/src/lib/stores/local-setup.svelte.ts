@@ -7,7 +7,8 @@ import type {
 import type { ManagedRuntimeState } from "./managed-runtime.svelte";
 import type { SettingsEditor } from "./editor.svelte";
 import {
-  hasEngineChoice,
+  hasEngineBuilds,
+  servesTask,
   taskPurposes,
   type LocalSetupPlan,
   type LocalSetupTask,
@@ -37,6 +38,8 @@ export class LocalSetup {
   stopping = $state(false);
   #options = $state.raw<Record<string, BinaryOptions>>({});
   #checking = false;
+  /** The audio-file choice given up for a dictation-only model. */
+  #released = "";
   #run = 0;
   #disposed = false;
 
@@ -60,7 +63,7 @@ export class LocalSetup {
     if (this.#checking || this.#disposed) return;
     this.#checking = true;
     const providers = this.runtime.providers.filter(
-      (provider) => hasEngineChoice(provider) && !this.#options[provider.id],
+      (provider) => hasEngineBuilds(provider) && !this.#options[provider.id],
     );
     for (const provider of providers) {
       const options = await this.runtime.binaryOptions(provider.id);
@@ -82,6 +85,7 @@ export class LocalSetup {
     this.steps = setupSteps(plan);
     this.current = 0;
     this.error = "";
+    this.#released = "";
     this.phase = "running";
     try {
       for (const [index, step] of this.steps.entries()) {
@@ -130,12 +134,15 @@ export class LocalSetup {
     if (
       row.instance.model !== saved.model ||
       (row.instance.speechModel ?? "") !== (saved.speechModel ?? "") ||
+      (row.instance.cleanupModel ?? "") !== (saved.cleanupModel ?? "") ||
       row.instance.autoStart !== saved.autoStart
     ) {
       if (!(await this.runtime.saveInstance({ ...saved }))) return;
       await this.runtime.settled(saved.id);
     }
     if (this.#disposed) return;
+    if (this.#released) await this.#select(Purpose.Transcription, this.#released);
+    this.#released = "";
     await this.runtime.run(saved.id, "Start");
     await this.runtime.settled(saved.id);
   }
@@ -181,6 +188,7 @@ export class LocalSetup {
       return row;
     };
     if (step.id === "engine") {
+      await this.#releaseFiles(plan, id);
       await this.#saveSelection(plan, id, operate);
       if (plan.installEngine)
         await operate(() =>
@@ -195,6 +203,34 @@ export class LocalSetup {
       if (row?.status.state !== "running")
         throw new SetupStopped("The local engine did not start. Try again.");
     } else await this.#use(plan, id);
+  }
+
+  #select(purpose: Purpose, id: string) {
+    return this.editor.changeConnection({
+      action: Action.Select,
+      purpose,
+      id,
+      name: "",
+    });
+  }
+
+  /** Audio files cannot follow this engine to a dictation-only model. */
+  async #releaseFiles(plan: LocalSetupPlan, id: string) {
+    const model = plan.provider.models?.find((entry) => entry.id === plan.model);
+    if (!model || servesTask(model, "file")) return;
+    const catalog = this.editor.applied?.savedConnections;
+    const selected = catalog?.selected?.[Purpose.Transcription];
+    if (
+      !selected ||
+      catalog?.entries?.find((entry) => entry.id === selected)?.details
+        .managedInstanceID !== id
+    )
+      return;
+    if (!(await this.#select(Purpose.Transcription, "")))
+      throw new SetupStopped(
+        "Audio files use this engine. Save or discard any settings edits, then try again.",
+      );
+    this.#released = selected;
   }
 
   async #saveSelection(
@@ -212,12 +248,14 @@ export class LocalSetup {
       }),
       model: plan.model,
       ...(plan.speechModel ? { speechModel: plan.speechModel } : {}),
+      cleanupModel: plan.cleanupModel,
       autoStart: plan.autoStart,
     };
     if (
       !saved ||
       saved.model !== next.model ||
       (saved.speechModel ?? "") !== (next.speechModel ?? "") ||
+      (saved.cleanupModel ?? "") !== plan.cleanupModel ||
       saved.autoStart !== next.autoStart
     )
       await operate(() => this.runtime.saveInstance(next));
@@ -227,11 +265,17 @@ export class LocalSetup {
     if (!plan.task) return;
     const main = taskPurposes[plan.task];
     const targets = [main];
+    const model = plan.provider.models?.find(
+      (entry) => entry.id === plan.model,
+    );
     // One speech-to-text model covers both; never replace an existing choice.
     if (main === Purpose.Voice || main === Purpose.Transcription) {
       const other =
         main === Purpose.Voice ? Purpose.Transcription : Purpose.Voice;
-      if (!this.editor.applied?.savedConnections.selected?.[other])
+      if (
+        !this.editor.applied?.savedConnections.selected?.[other] &&
+        (other === Purpose.Voice || (model && servesTask(model, "file")))
+      )
         targets.push(other);
     }
     for (const purpose of targets) {
@@ -245,20 +289,12 @@ export class LocalSetup {
       const selected =
         !!connection &&
         (catalog?.selected?.[purpose] === connection.id ||
-          (await this.editor.changeConnection({
-            action: Action.Select,
-            purpose,
-            id: connection.id,
-            name: "",
-          })));
+          (await this.#select(purpose, connection.id)));
       if (!selected)
         throw new SetupStopped(
           "The model is running, but it could not be selected. Save or discard any settings edits, then try again.",
         );
     }
-    const model = plan.provider.models?.find(
-      (entry) => entry.id === plan.model,
-    );
     if (
       targets.includes(Purpose.Voice) &&
       model?.realtime &&
@@ -309,9 +345,7 @@ export function setupSteps(plan: LocalSetupPlan): LocalSetupStep[] {
   return [
     {
       id: "engine",
-      label: plan.installEngine
-        ? `Install ${plan.provider.name}`
-        : `Prepare ${plan.provider.name}`,
+      label: `${plan.updateEngine ? "Update" : plan.installEngine ? "Install" : "Prepare"} ${plan.provider.name}`,
     },
     ...plan.downloads.map((model) => ({
       id: "model" as const,

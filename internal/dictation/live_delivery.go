@@ -50,7 +50,21 @@ type liveDeliveryResult struct {
 }
 
 func liveInsertEnabled(cfg config.Settings) bool {
-	return cfg.LiveInsert && cfg.AutoInsert && !cfg.PostProcessing.Enabled && cfg.VoiceTranscription.Realtime && cfg.VoiceTranscription.CompatibilityProfile == compatibility.NeMoSpeechV1 && cfg.VoiceTranscription.ModelProfile == modelprofile.Nemotron35
+	return cfg.LiveInsert && cfg.AutoInsert && !cfg.PostProcessing.Enabled && cfg.VoiceTranscription.Realtime && streamsTypeableWords(cfg.VoiceTranscription)
+}
+
+// streamsTypeableWords lists the pairs whose streamed words may be typed. NeMo
+// identifies its completed turns, and llama.cpp only ever adds text. vLLM
+// previews can change until the recording ends.
+func streamsTypeableWords(v config.VoiceTranscriptionSettings) bool {
+	switch v.CompatibilityProfile {
+	case compatibility.NeMoSpeechV1:
+		return v.ModelProfile == modelprofile.Nemotron35
+	case compatibility.LlamaCPP:
+		return v.ModelProfile == modelprofile.VoxtralRealtime
+	default:
+		return false
+	}
 }
 func newLiveDelivery(ctx context.Context, policy insertion.Policy, target insertion.Target, notify func(string)) *liveDelivery {
 	ctx, cancel := context.WithCancel(ctx)
@@ -71,6 +85,9 @@ func (d *liveDelivery) offer(update realtime.Update) {
 		}
 		d.partial = ""
 		d.want = update.Final
+	} else if update.Partial == "" && update.Final != "" && strings.HasPrefix(update.Final, d.want) {
+		// llama.cpp ends a recording with the complete text and no event identity.
+		d.final, d.partial, d.want = update.Final, "", update.Final
 	} else {
 		safe = !restarted(d.partial, update.Partial)
 		d.partial = update.Partial

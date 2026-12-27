@@ -205,7 +205,14 @@ export function appReadiness(
                         model.installed,
                     )
                   ? "Download the selected speech model before starting."
-                  : "Start it to continue.";
+                  : runtime.selectedCleanupModel &&
+                      !runtime.models?.some(
+                        (model) =>
+                          model.id === runtime.selectedCleanupModel &&
+                          model.installed,
+                      )
+                    ? "Download the selected cleanup model before starting."
+                    : "Start it to continue.";
     allSteps[0] = {
       id: "server",
       label: "Local model",

@@ -201,3 +201,32 @@ func TestManagedConnectionsCommitReloadAndMetadata(t *testing.T) {
 		t.Fatalf("stopped metadata fallback: %v", err)
 	}
 }
+
+func TestManagedModelChangeKeepsEveryTaskServed(t *testing.T) {
+	llama := func(model, cleanup string) managedruntime.Instance {
+		return managedruntime.Instance{ID: "llama", Name: "llama.cpp", Provider: managedruntime.LlamaCPP, Model: model, CleanupModel: cleanup}
+	}
+	for _, tc := range []struct {
+		name string
+		use  func(*config.Settings)
+		next managedruntime.Instance
+		ok   bool
+	}{
+		{"cleanup removed while used", func(s *config.Settings) { s.PostProcessing.ManagedInstanceID = "llama" }, llama("qwen3-asr-0.6b", ""), false},
+		{"cleanup removed while unused", func(s *config.Settings) { s.VoiceTranscription.ManagedInstanceID = "llama" }, llama("qwen3-asr-0.6b", ""), true},
+		{"live-only model for voice", func(s *config.Settings) { s.VoiceTranscription.ManagedInstanceID = "llama" }, llama("voxtral-mini-realtime", "s1-mini"), true},
+		{"live-only model for files", func(s *config.Settings) { s.ManagedInstanceID = "llama" }, llama("voxtral-mini-realtime", "s1-mini"), false},
+		{"voice model removed while used", func(s *config.Settings) { s.VoiceTranscription.ManagedInstanceID = "llama" }, llama("s1-mini", ""), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			old := config.Default()
+			old.ManagedRuntimes = []managedruntime.Instance{llama("qwen3-asr-0.6b", "s1-mini")}
+			tc.use(&old)
+			next := old
+			next.ManagedRuntimes = []managedruntime.Instance{tc.next}
+			if err := managedTasksRemain(old, next); (err == nil) != tc.ok {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}

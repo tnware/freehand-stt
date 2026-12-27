@@ -17,9 +17,9 @@ An engine is the program that runs a model. Freehand installs the right one.
 
 | Engine | Use it for | Supported computers |
 | --- | --- | --- |
-| **NeMo-Speech.cpp** | Nemotron live/completed transcription, Parakeet completed transcription, optional MagpieTTS speech | Windows 11 x64; macOS 13+ on Apple Silicon or Intel |
+| **NeMo-Speech.cpp** | Nemotron live/completed transcription, Parakeet completed transcription, optional MagpieTTS speech | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
 | **whisper.cpp** | Whisper completed transcription | Windows 11 x64 |
-| **llama.cpp** | S1-mini English transcript cleanup | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
+| **llama.cpp** | Qwen3-ASR completed transcription, Voxtral live dictation, S1-mini English transcript cleanup | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
 
 :::note[Downloads are explicit]
 Runtime binaries and models are **not bundled with Freehand**. Nothing is
@@ -30,6 +30,7 @@ serving belong in a [manually managed service](../connect-a-server/).
 
 Different runtimes can run together, with one installation and one process per
 runtime. NeMo can load one transcription model and optional MagpieTTS together.
+llama.cpp can load one transcription model and S1-mini together.
 Each task makes its own choice; your servers stay saved, and a local
 failure never silently sends work to a remote server.
 
@@ -39,7 +40,7 @@ failure never silently sends work to a remote server.
   models need memory. Catalog sizes are shown when available; larger models can
   take longer to load and process.
 - **Allow internet access** for the explicit binary and model downloads.
-- **Use the platform's `curl` for NeMo downloads.** Freehand uses the copy supplied
+- **Use the platform's `curl` for MagpieTTS downloads.** Freehand uses the copy supplied
   with Windows or macOS; it does not install Python, Docker, WSL, or a toolchain.
 
 Files stay in Freehand's per-user application-data directory, without a global
@@ -51,13 +52,12 @@ because upstream publishes no macOS server executable; use NeMo or a
 
 | Runtime | Binary source | Model source |
 | --- | --- | --- |
-| NeMo-Speech.cpp | `NVIDIA/NeMo-Speech.cpp` official GitHub releases | NeMo's model manager and installed model index |
-| llama.cpp | `ggml-org/llama.cpp` official GitHub releases | `superwhisper/s1-mini-GGUF` on Hugging Face |
+| NeMo-Speech.cpp | `NVIDIA/NeMo-Speech.cpp` official GitHub releases | `nvidia` model repositories on Hugging Face |
+| llama.cpp | `ggml-org/llama.cpp` official GitHub releases | `ggml-org` Qwen3-ASR and Voxtral repositories and `superwhisper/s1-mini-GGUF` on Hugging Face |
 | whisper.cpp | `ggml-org/whisper.cpp` official GitHub releases | `ggerganov/whisper.cpp` on Hugging Face |
 
 Freehand uses pinned versions. Review **Binary download details** or **Model
-download details** for filenames, source links, and available checksums. NeMo
-model details come from its index and its model manager handles acquisition.
+download details** for filenames, source links, and available checksums.
 Viewing these details downloads nothing.
 
 ## Set up local transcription
@@ -75,9 +75,9 @@ Viewing these details downloads nothing.
 
 </Steps>
 
-Choosing Nemotron also turns on **Realtime transcription**, so words appear while
-you speak. Turn it off under **Voice → Transcription** if you prefer text only
-when you stop.
+Choosing Nemotron or Voxtral also turns on **Realtime transcription**, so words appear while
+you speak. With Nemotron, turn it off under **Voice → Transcription** if you
+prefer text only when you stop. Voxtral only works live.
 
 Start recording with the destination focused. Setup also turns on
 **Type words as you speak**, so words are typed as they are recognized. See
@@ -153,13 +153,33 @@ The catalog includes all 33 standard GGML variants in the
 Use `.en` only for English. Quantized variants reduce disk and memory needs;
 speed and quality depend on the model, quantization, audio, and computer.
 
+### llama.cpp transcription
+
+Open **Local models → llama.cpp**, pick a model, review **Run it on**, and choose
+**Download and set up**.
+
+| Model | Use it for | Download |
+| --- | --- | --- |
+| **Qwen3-ASR 0.6B** | Dictation and audio files. Detects the language and follows your [vocabulary](../vocabulary/) | 1.0 GB |
+| **Qwen3-ASR 1.7B** | The same, larger and more accurate | 2.5 GB |
+| **Voxtral Mini Realtime 4B** | Live dictation only. Words appear while you speak | 3.6 GB |
+
+Qwen3-ASR accepts about 15 minutes of audio in one request. A Voxtral recording
+stops after 10 minutes. Voxtral cannot transcribe audio files, so if Audio file
+uses llama.cpp when you choose Voxtral, it needs another model afterwards.
+
+S1-mini can run beside any of these models. **Turn off** stops loading one of them
+and keeps its files. It appears for models that no workflow uses, and works while
+the engine is stopped.
+
 ### Local cleanup with S1-mini
 
 Open **Cleanup** in Voice or Audio file and choose **Download and set up**. Freehand
 installs llama.cpp, downloads **S1-mini by Superwhisper v1 Q4_K_M**, starts it, and
 turns on cleanup.
 NeMo can continue transcribing while llama.cpp cleans up its final text. CPU
-execution can leave GPU memory available for NeMo.
+execution can leave GPU memory available for NeMo. If llama.cpp already runs a
+transcription model, S1-mini is added beside it.
 
 S1-mini is **English-only**, with reasoning disabled. Explicit non-English input
 skips it; unknown language assumes English. Failed cleanup preserves raw text.
@@ -177,7 +197,7 @@ memory with other apps and NeMo; a recommendation does not reserve memory.
 
 ### Use NVIDIA GPU acceleration
 
-On Windows, llama.cpp and whisper.cpp in **Local models** show **Run it on** with
+On Windows, each engine in **Local models** shows **Run it on** with
 a recommendation for this computer. Keep it or choose **CPU** / **NVIDIA GPU
 (CUDA)**, then **Download and set up**. Unknown or unsupported hardware/driver
 information produces a CPU recommendation.
@@ -188,7 +208,6 @@ information produces a CPU recommendation.
 | NVIDIA GPU | Compute capability 5.0 or newer |
 | Driver | 551.78 or newer, and new enough to support your GPU |
 | Download includes | Required CUDA libraries; no toolkit or driver installation |
-| Other GPUs | AMD/Intel acceleration is not offered by these managed adapters |
 
 <Steps>
 
@@ -205,11 +224,23 @@ files** is not a binary switch: it also deletes models. Existing installations
 never change automatically. Recommendations check compatibility, not free memory;
 CUDA labels identify the binary, not measured GPU offload.
 
+### Use AMD or Intel graphics
+
+On Windows, NeMo and llama.cpp also offer **GPU (Vulkan)**, which works with AMD,
+Intel, and NVIDIA graphics and needs only an up-to-date graphics driver. Freehand
+recommends it for a card with about 4 GB of its own memory when CUDA is not
+available. You can still choose it on other computers with a Vulkan driver.
+whisper.cpp does not offer it.
+
+:::note[Tested on NVIDIA only]
+Vulkan has been tested on an NVIDIA card. AMD and Intel graphics should work but
+have not been tested yet. If an engine does not start or is slow, choose **CPU**.
+:::
+
 ### NeMo models
 
-NeMo's catalog includes models from its installed index that match Freehand's
-supported profiles. Live mode requires a qualified streaming selection. Its
-optional speech model is selected separately from transcription.
+Live mode requires a qualified streaming selection. The optional speech model
+is selected separately from transcription.
 
 Downloads show bytes/percent when the total is known, then verification. A full
 transfer is not finished until verification succeeds. The setup area and model
@@ -217,10 +248,29 @@ row show progress, cancellation, and completion/failure. Cancelled downloads can
 be retried. Stop active work and the runtime before changing or removing models;
 removing one frees its managed cache and using it again requires another download.
 
+## Update an engine
+
+A new Freehand version can bring a newer engine or newer model files. **Local
+models** then shows **Update available**. Nothing changes until you choose
+**Update**, which shows the download size first. What you have keeps working until
+then. NeMo models you have not downloaded yet need the current engine, so
+choosing one updates it first.
+
+Freehand stops the engine, replaces it, downloads newer files for the models you
+have, and starts it again if it was running. Your choices and settings stay. If the
+engine download fails or you cancel it, the earlier engine is kept.
+
+:::note[Updating NeMo from 0.1.0]
+NeMo 0.4.0 for NVIDIA GPUs is a 544 MB download. The current Nemotron file makes
+[vocabulary](../vocabulary/) work, and the current MagpieTTS file adds languages.
+:::
+
 ## Startup and process output
 
-Start verifies installed files, loads selected models, and waits for readiness.
+Start checks installed files, loads selected models, and waits for readiness.
 Status shows the current phase and elapsed time; GPU startup includes warm-up.
+Files that have not changed since the last check are not read again, so a first
+start takes longer than later ones; **Refresh** in the model list checks everything.
 Wait for **Running**. Tasks show **Starting the local model** and refresh
 once ready, so there is no need to retry while loading.
 
@@ -232,8 +282,9 @@ other control. You can change pages while work continues.
 <summary>What happens during GPU warm-up?</summary>
 
 Only selected installed models are warmed, including when start-at-launch is
-enabled. NeMo and llama.cpp use built-in warm-up. CUDA whisper.cpp receives one
-second of synthetic silence after readiness; Freehand discards the response.
+enabled. NeMo and S1-mini use built-in warm-up. On a GPU, whisper.cpp and the
+llama.cpp transcription model receive a short synthetic silence after readiness;
+Freehand discards the response.
 This never records your microphone, runs other catalog models, or targets a
 remote server. Catalog browsing and connection checks remain metadata-only.
 
@@ -301,7 +352,7 @@ independent connections. See [managed local recognition](../privacy-and-safety/#
 | Failure | Recovery |
 | --- | --- |
 | Installation/download | Read the reported stage, check disk/network, and retry; never bypass an integrity failure |
-| MagpieTTS fails while unpacking on Windows | NeMo cannot unpack files whose full path is longer than 259 characters. A long Windows account name can cause this; transcription models are unaffected. Use a [manual speech server](../connect-a-server/) instead |
+| MagpieTTS fails while unpacking on Windows | NeMo cannot open files whose full path is longer than 259 characters. Freehand avoids this with Windows short folder names, which some computers have turned off. Transcription models are unaffected. Use a [manual speech server](../connect-a-server/) instead |
 | Startup takes too long or fails | Cancel, check local resources, and retry; select a manual endpoint explicitly if needed |
 | Realtime disconnects | Start a new recording; captured audio is not replayed |
 

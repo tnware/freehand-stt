@@ -33,6 +33,10 @@ func realtimeOptions(cfg config.VoiceTranscriptionSettings) (realtime.Options, e
 	if err != nil {
 		return realtime.Options{}, err
 	}
+	var controls compatibility.TranscriptionOptions
+	if contract.Backend.ID == compatibility.NeMoSpeechV1 {
+		controls.NeMo = cfg.TranscriptionOptions.NeMo
+	}
 	language := ""
 	if contract.Profile.RealtimeLanguageHint {
 		language = cfg.Language
@@ -42,7 +46,7 @@ func realtimeOptions(cfg config.VoiceTranscriptionSettings) (realtime.Options, e
 		BaseURL: cfg.BaseURL, AllowInsecureHTTP: cfg.AllowInsecureHTTP,
 		AuthenticationMode: realtime.AuthenticationMode(cfg.AuthenticationMode),
 		Model:              cfg.Model, Language: language, Headers: cfg.Headers,
-		TranscriptionOptions: compatibility.TranscriptionOptions{NeMo: cfg.TranscriptionOptions.NeMo},
+		TranscriptionOptions: controls,
 		Nemotron:             cfg.RealtimeOptions(),
 	}, nil
 }

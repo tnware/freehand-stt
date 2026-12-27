@@ -28,12 +28,13 @@ type CredentialGc struct {
 }
 
 type ManagedRuntimeInstance struct {
-	ID          string
-	Name        string
-	Provider    string
-	Model       string
-	AutoStart   int64
-	SpeechModel string
+	ID           string
+	Name         string
+	Provider     string
+	Model        string
+	AutoStart    int64
+	SpeechModel  string
+	CleanupModel string
 }
 
 type PreferencesSetting struct {

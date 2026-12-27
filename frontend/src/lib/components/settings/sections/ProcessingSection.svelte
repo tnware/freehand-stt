@@ -3,7 +3,7 @@
   import ManagedRuntimeControls from "$lib/components/home/ManagedRuntimeControls.svelte";
   import { Purpose } from "$bindings/savedconnection";
   import { rememberedModels } from "$lib/utils/modelSettings";
-  import { ID } from "$bindings/compatibility";
+  import { ID, Role } from "$bindings/compatibility";
   import RuntimeModelPicker from "$lib/components/settings/RuntimeModelPicker.svelte";
   import CleanupControls from "$lib/components/settings/CleanupControls.svelte";
   import CustomInstructionEditor from "$lib/components/settings/CustomInstructionEditor.svelte";
@@ -85,6 +85,7 @@
       {#if runtime}
         <ManagedRuntimeControls
           {runtime}
+          role={Role.PostProcessing}
           instanceID={processor.managedInstanceID}
           disabled={busy}
           onManage={onManageRuntime}
