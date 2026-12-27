@@ -10,6 +10,7 @@
     connectionSection,
     connectionWorkflows,
   } from "$lib/utils/connectionChoices";
+  import ServerSetupCard from "$lib/components/settings/ServerSetupCard.svelte";
   import ConnectionList from "$lib/components/settings/ConnectionList.svelte";
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
   import ConnectionSaveActions from "$lib/components/settings/ConnectionSaveActions.svelte";
@@ -56,6 +57,11 @@
   let selectedID = $state("");
   let activateFor = $state<Purpose | undefined>();
   let deleteOpen = $state(false);
+  // A new server is checked before anything is saved, by the same card first
+  // run uses. Entering every detail by hand remains for servers that are off.
+  let adding = $state(false);
+  let addingFor = $state<Purpose | null>(null);
+  let addCard = $state<ServerSetupCard>();
   const inlineError = $derived(
     discardOpen || deleteOpen ? "" : session.messages.error,
   );
@@ -73,13 +79,26 @@
     ),
   );
   let revision = 0;
-  const showingDetails = $derived(!!editor.connectionDraft);
+  const showingDetails = $derived(!!editor.connectionDraft || adding);
+  const servers = $derived(
+    (editor.applied?.savedConnections.entries ?? []).filter(
+      (entry) => !entry.builtIn,
+    ),
+  );
+  /** A check made anywhere for a feature using this server is about it too. */
+  const checkResult = $derived(
+    editor.savedConnectionChecks[selectedID] ??
+      activeUses
+        .map((role) => editor.connectionMetadataResult(role.id))
+        .find(Boolean) ??
+      null,
+  );
 
   async function prepare() {
     request = initialRequest;
     visible = true;
-    activateFor = request.create ? request.purpose || undefined : undefined;
-    if (request.create) editor.beginConnection(undefined, activateFor);
+    activateFor = undefined;
+    if (request.create) startAdding(request.purpose || null);
     else if (request.id) {
       selectedID = request.id;
       const connection = editor.applied?.savedConnections.entries?.find(
@@ -91,17 +110,35 @@
           "This server is no longer saved.",
         );
     } else {
-      const entries = (
-        editor.applied?.savedConnections.entries ?? []
-      ).filter((entry) => !entry.builtIn);
-      if (entries.length === 1) {
-        selectedID = entries[0].id;
-        editor.beginConnection(entries[0]);
-      }
+      if (servers.length === 1) {
+        selectedID = servers[0].id;
+        editor.beginConnection(servers[0]);
+      } else if (!servers.length) startAdding(Purpose.Voice);
     }
+  }
+  function startAdding(purpose: Purpose | null) {
+    selectedID = "";
+    activateFor = undefined;
+    addingFor = purpose;
+    adding = true;
+  }
+  function enterManually() {
+    adding = false;
+    activateFor = addingFor ?? undefined;
+    editor.beginConnection(undefined, activateFor);
+  }
+  function added(id: string) {
+    adding = false;
+    if (addingFor) void openWorkflow(addingFor);
+    else showSaved(id);
+  }
+  function showSaved(id: string) {
+    selectedID = id;
+    if (selected) editor.beginConnection(selected);
   }
   function clear() {
     revision++;
+    adding = false;
     loading = false;
     visible = false;
     request = null;
@@ -119,10 +156,11 @@
   }
   function navigate(action: () => void) {
     if (busy) return;
-    if (editor.connectionDirty) {
+    if (editor.connectionDirty || (adding && addCard?.touched())) {
       pendingAction = action;
       discardOpen = true;
     } else {
+      adding = false;
       editor.cancelConnectionEdit();
       action();
     }
@@ -130,6 +168,7 @@
   export function blocksReentry() {
     return (
       !!editor.connectionDraft ||
+      adding ||
       busy ||
       loading ||
       discardOpen ||
@@ -148,21 +187,15 @@
       if (closeWindow) void close();
     });
   }
+  // Cancel already says to drop the edits, so it does not ask again.
   function cancelEdit() {
-    if (editor.connectionDraft?.creating || !selected) {
-      leave(false);
-      return;
-    }
-    const id = selected.id;
-    navigate(() => {
-      request = null;
-      activateFor = undefined;
-      const saved = editor.applied?.savedConnections.entries?.find(
-        (connection) => connection.id === id,
-      );
-      selectedID = saved?.id ?? "";
-      if (saved) editor.beginConnection(saved);
-    });
+    if (busy) return;
+    session.messages.clear();
+    editor.cancelConnectionEdit();
+    request = null;
+    activateFor = undefined;
+    if (selected) editor.beginConnection(selected);
+    else selectedID = "";
   }
   function select(connection: Connection) {
     if (connection.id === selectedID && editor.connectionDraft) {
@@ -179,12 +212,18 @@
     });
   }
   function add() {
+    if (adding) return void closeCatalog();
+    // Opened from a feature, a new server is most likely meant for it.
+    const wanted = initialRequest.purpose || Purpose.Voice;
     navigate(() => {
       request = null;
-      selectedID = "";
-      activateFor = undefined;
-      editor.beginConnection();
-      if (editor.connectionDraft?.creating) void closeCatalog();
+      startAdding(
+        initialRequest.purpose ||
+          !editor.applied?.savedConnections.selected?.[wanted]
+          ? wanted
+          : null,
+      );
+      void closeCatalog();
     });
   }
   async function closeCatalog() {
@@ -199,6 +238,8 @@
     const action = pendingAction;
     pendingAction = null;
     discardOpen = false;
+    adding = false;
+    session.messages.clear();
     editor.cancelConnectionEdit();
     action?.();
   }
@@ -232,12 +273,12 @@
     });
   }
   function saved(purpose?: Purpose, id?: string) {
-    if (id) selectedID = id;
     if (purpose) void openWorkflow(purpose);
-    else if (initialRequest.purpose) {
+    // Back to the feature this server was opened from, unless it is another one.
+    else if (initialRequest.purpose && id && id === initialRequest.id) {
       clear();
       onReturn();
-    } else if (selected) editor.beginConnection(selected);
+    } else if (id) showSaved(id);
   }
   function duplicate() {
     if (!selected || selected.builtIn) return;
@@ -344,7 +385,7 @@
           disabled={busy}
           onclick={() => leave(false)}><ArrowLeftIcon />All servers</Button
         >{/if}
-      {#if !editor.connectionDraft?.creating}<Button
+      {#if !editor.connectionDraft?.creating && !adding}<Button
           variant="outline"
           size="xs"
           disabled={busy}
@@ -393,7 +434,30 @@
           />
         </aside>
       {/if}
-      {#if showingDetails}<section
+      {#if adding}<section
+          aria-label="Add a server"
+          class="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-5"
+        >
+          <h2 class="content-section-title">Add a server</h2>
+          <p class="content-meta max-w-lg">
+            Your own server or an online provider. Freehand checks that it
+            answers before saving anything, without running a model.
+          </p>
+          <div class="max-w-xl">
+            <ServerSetupCard
+              bind:this={addCard}
+              {session}
+              purpose={addingFor}
+              onChoosePurpose={(purpose) => (addingFor = purpose)}
+              onBack={servers.length || initialRequest.create
+                ? () => leave(!!initialRequest.create)
+                : undefined}
+              onManual={enterManually}
+              onDone={added}
+            />
+          </div>
+        </section>
+      {:else if showingDetails}<section
           aria-label="Server editor"
           class="flex min-h-0 min-w-0 flex-1 flex-col"
         >
@@ -501,12 +565,11 @@
                 chooseWorkflow={!request?.purpose || !request.create}
                 formID="connection-editor"
                 externalActions
-                error={inlineError}
                 onBack={cancelEdit}
                 onSaved={saved}
               />
             {#if selected}<Disclosure
-                title={`Server check · ${connectionStatusLabel(editor.savedConnectionChecks[selected.id] ?? null)}`}
+                title={`Server check · ${connectionStatusLabel(checkResult)}`}
                 icon={ActivityIcon}
                 class="border-t border-hairline"
               >
@@ -529,8 +592,8 @@
                     >
                       {editor.savedConnectionCheckErrors[selected.id]}
                     </p>{/if}
-                  {#if editor.savedConnectionChecks[selected.id]}<ConnectionDiagnostics
-                      result={editor.savedConnectionChecks[selected.id]}
+                  {#if checkResult}<ConnectionDiagnostics
+                      result={checkResult}
                     />{/if}
                 </div>
               </Disclosure>{/if}
@@ -538,6 +601,12 @@
           <footer
               class="shrink-0 border-t border-hairline px-5 py-2"
             >
+              {#if inlineError}<p
+                  role="alert"
+                  class="pb-2 text-[13px] text-destructive"
+                >
+                  {inlineError}
+                </p>{/if}
               <ConnectionSaveActions
                 {editor}
                 {activateFor}
@@ -556,12 +625,9 @@
             a server
           </h2>
           <p class="content-meta mt-2 max-w-lg">
-            Pick one from the sidebar to change it, check it, or choose what uses
+            Pick one from the list to change it, check it, or choose what uses
             it. Models that run on this computer are under Local models.
           </p>
-          <Button class="mt-4" variant="outline" disabled={busy} onclick={add}
-            >Add server</Button
-          >
         </section>
       {/if}
     </div>
@@ -576,8 +642,10 @@
 <PendingChangesDialog
   open={discardOpen}
   {busy}
-  title="Save server changes?"
-  description="Your edits will be kept until you save or discard them."
+  title={adding ? "Stop adding this server?" : "Save server changes?"}
+  description={adding
+    ? "The address and key you typed are not saved yet."
+    : "Your edits will be kept until you save or discard them."}
   error={session.messages.error}
   errorClass="text-sm text-destructive"
   onKeepEditing={() => {
@@ -586,7 +654,7 @@
     onCancelClose();
   }}
   onDiscard={discard}
-  onSave={saveAndContinue}
+  onSave={adding ? undefined : saveAndContinue}
 />
 <ActionDialog
   open={deleteOpen}

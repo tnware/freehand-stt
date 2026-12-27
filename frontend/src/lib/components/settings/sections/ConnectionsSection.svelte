@@ -56,7 +56,7 @@
     chooseWorkflow = false,
     formID,
     externalActions = false,
-    error,
+    error = "",
     onBack,
     onSaved,
   }: {
@@ -66,7 +66,8 @@
     chooseWorkflow?: boolean;
     formID?: string;
     externalActions?: boolean;
-    error: string;
+    /** Shown here only when the actions are too; otherwise the footer has it. */
+    error?: string;
     onBack: () => void;
     onSaved: (purpose?: Purpose, id?: string) => void;
   } = $props();
@@ -132,14 +133,33 @@
     if (activateFor && form && !form.uses.includes(activateFor))
       form.uses = [...form.uses, activateFor];
   }
+  const roleLabel = (p: Purpose) =>
+    roles.find((r) => r.id === p)?.label ?? "Connection";
   const usesTitle = $derived.by(() => {
     const names = roles
       .filter((role) => form?.uses.includes(role.id))
       .map((role) => role.label);
-    return names.length ? `Used for ${names.join(", ")}` : "Choose what it is used for";
+    return names.length
+      ? `Available for ${names.join(", ")}`
+      : "Choose what it can be used for";
   });
-  const roleLabel = (p: Purpose) =>
-    roles.find((r) => r.id === p)?.label ?? "Connection";
+  const activeUses = $derived(
+    form?.creating
+      ? []
+      : roles
+          .filter((role) => catalog?.selected?.[role.id] === form?.id)
+          .map((role) => role.id),
+  );
+  const released = $derived(
+    activeUses.filter((purpose) => !form?.uses.includes(purpose)),
+  );
+  const activeSummary = $derived(
+    form?.creating
+      ? "Each feature keeps its own model and options"
+      : activeUses.length
+        ? `In use for ${activeUses.map(roleLabel).join(", ")}`
+        : "Not in use",
+  );
   const profiles = $derived.by(() => {
     const catalog = editor.applied?.compatibilityProfiles;
     const all =
@@ -186,7 +206,10 @@
   function setProfile(profile: ID) {
     if (!form || busy) return;
     form.details.compatibilityProfile = profile;
-    form.uses = form.uses.filter((p) => supports(p, profile));
+    // Uses in effect come back when a type that supports them is chosen again.
+    form.uses = [...new Set([...form.uses, ...activeUses])].filter((p) =>
+      supports(p, profile),
+    );
     if (form.creating && !form.uses.length) {
       const first = roles.find((role) => supports(role.id, profile));
       if (first) form.uses = [first.id];
@@ -538,14 +561,19 @@
               placeholder={suggestedName || "For example, Office speech server"}
             />{/snippet}
         </ValueRow>
-        {#if forgetsModels}<p class="form-note" role="status">
+        {#if forgetsModels}<p
+            class={["form-note", { "text-warning": released.length }]}
+            role="status"
+          >
             Saving this change clears the models chosen for this server.
-            You’ll pick them again afterwards.
+            You’ll pick them again afterwards.{#if released.length}{" "}This
+              server type can’t do {released.map(roleLabel).join(" or ")}, so
+              that will be left without a server.{/if}
           </p>{/if}
       </SettingsCard>
       <SettingsDisclosure
         title={usesTitle}
-        description="Each workflow keeps its own model and options"
+        description={activeSummary}
         open={!form.uses.length}
       >
         {@render supportedUses()}

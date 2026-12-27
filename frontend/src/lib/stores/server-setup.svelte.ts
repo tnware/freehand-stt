@@ -7,6 +7,8 @@ import {
   type ConnectionResult,
 } from "$lib/state";
 import type { SettingsEditor } from "./editor.svelte";
+import { connectionWorkflows } from "$lib/utils/connectionChoices";
+import { savedConnectionID } from "$lib/utils/connectionEditor";
 import {
   completeServerURL,
   connectionCanServe,
@@ -20,6 +22,7 @@ type Editor = Pick<
   SettingsEditor,
   | "applied"
   | "probeServer"
+  | "savedConnectionChecks"
   | "changeConnection"
   | "reuseConnection"
   | "updateQuickSettings"
@@ -81,13 +84,39 @@ export class ServerSetup {
   /** Null when the server answered without a list, so the name is typed. */
   models = $state.raw<string[] | null>(null);
   model = $state("");
+  /** The server just saved, for whatever wants to show it next. */
+  savedID = $state("");
   #baseURL = "";
+  #answer: ConnectionResult | null = null;
   #run = 0;
 
   constructor(
     private readonly editor: Editor,
-    private readonly purpose: () => Purpose,
+    /** The feature that will use it, or null to only add it to the list. */
+    private readonly use: () => Purpose | null,
   ) {}
+
+  /** Checks speak the language of one task even when nothing uses the server. */
+  private purpose(): Purpose {
+    return (
+      this.use() ??
+      connectionWorkflows.find((task) => this.#can(task.id))?.id ??
+      Purpose.Voice
+    );
+  }
+  #profilesFor(purpose: Purpose) {
+    const catalog = this.editor.applied?.compatibilityProfiles;
+    const list =
+      purpose === Purpose.Cleanup
+        ? catalog?.postProcessing
+        : purpose === Purpose.Speech
+          ? catalog?.speech
+          : catalog?.transcription;
+    return (list ?? []).filter((profile) => profile.available);
+  }
+  #can(purpose: Purpose) {
+    return this.#profilesFor(purpose).some(({ id }) => id === this.profile);
+  }
 
   get busy() {
     return this.phase === "checking" || this.phase === "saving";
@@ -96,15 +125,16 @@ export class ServerSetup {
     return plainHTTPReach(completeServerURL(this.address));
   }
   get profiles() {
-    const catalog = this.editor.applied?.compatibilityProfiles;
-    const purpose = this.purpose();
-    const list =
-      purpose === Purpose.Cleanup
-        ? catalog?.postProcessing
-        : purpose === Purpose.Speech
-          ? catalog?.speech
-          : catalog?.transcription;
-    return (list ?? []).filter((profile) => profile.available);
+    const use = this.use();
+    const all = (use ? [use] : connectionWorkflows.map(({ id }) => id)).flatMap(
+      (purpose) => this.#profilesFor(purpose),
+    );
+    return [...new Map(all.map((profile) => [profile.id, profile])).values()];
+  }
+  /** A type picked for one task may not exist for the next. */
+  useChanged() {
+    if (!this.profiles.some(({ id }) => id === this.profile))
+      this.profile = ID.Generic;
   }
   /** The server decides its model, so there is nothing to choose here. */
   get serverLoaded() {
@@ -141,6 +171,7 @@ export class ServerSetup {
     const run = ++this.#run;
     this.phase = "checking";
     this.error = "";
+    this.#answer = null;
     this.address = completeServerURL(this.address);
     let first: ConnectionResult | null = null;
     try {
@@ -153,6 +184,7 @@ export class ServerSetup {
         if (run !== this.#run) return false;
         if (result.errorKind === ConnectionErrorKind.$zero) {
           this.#baseURL = this.address = baseURL;
+          this.#answer = result;
           return this.#answered(result.modelIDs ?? []);
         }
         // The address as typed explains the failure better than a guess does.
@@ -180,35 +212,46 @@ export class ServerSetup {
   }
 
   back() {
-    if (this.busy) return;
+    if (this.busy || this.savedID) return;
     this.#run++;
     this.phase = "address";
     this.error = "";
   }
 
   /** Saves the server with its model, then turns the feature on. */
-  async finish(): Promise<boolean> {
+  async finish(onSaved?: (id: string) => void): Promise<boolean> {
     const applied = this.editor.applied;
-    const purpose = this.purpose();
+    const use = this.use();
     const model = this.model.trim();
-    if (this.phase !== "model" || !applied || (!model && !this.serverLoaded))
+    if (
+      this.phase !== "model" ||
+      !applied ||
+      (use && !model && !this.serverLoaded)
+    )
       return false;
     const run = this.#run;
     this.phase = "saving";
     this.error = "";
     const details = this.#details(this.#baseURL);
     const candidate = { id: "", name: "", builtIn: false, uses: [], details };
-    const saved =
-      (await this.editor.changeConnection(
+    const known = new Set(
+      applied.savedConnections.entries?.map((connection) => connection.id),
+    );
+    // A retry after the model step failed must not add the server twice.
+    if (!this.savedID) {
+      const created = await this.editor.changeConnection(
         {
           action: Action.Create,
-          activateFor: purpose,
+          ...(use ? { activateFor: use } : {}),
           id: "",
-          uses: defaultConnectionUses(purpose).filter((use) =>
+          uses: (use
+            ? defaultConnectionUses(use)
+            : connectionWorkflows.map(({ id }) => id)
+          ).filter((purpose) =>
             connectionCanServe(
               applied,
               { ...candidate, hasCredential: false },
-              use,
+              purpose,
             ),
           ),
           name: suggestedConnectionName(
@@ -218,9 +261,19 @@ export class ServerSetup {
           details,
         },
         this.apiKey.trim(),
-      )) && (await this.#choose(purpose, model));
+      );
+      if (created)
+        this.savedID =
+          savedConnectionID(
+            this.editor.applied?.savedConnections.entries ?? [],
+            undefined,
+            known,
+          ) ?? "saved";
+    }
+    const saved =
+      !!this.savedID && (!use || (await this.#choose(use, model)));
     // The key belongs to the native credential store from here on.
-    if (saved) this.apiKey = "";
+    if (this.savedID) this.apiKey = "";
     if (run !== this.#run) return saved;
     if (!saved) {
       this.error = "The server could not be saved. Try again.";
@@ -228,11 +281,18 @@ export class ServerSetup {
       return false;
     }
     // One server normally does both; an existing choice is never replaced.
-    if (purpose === Purpose.Voice)
+    if (use === Purpose.Voice)
       await this.editor.reuseConnection(Purpose.Transcription);
-    else if (purpose === Purpose.Transcription)
+    else if (use === Purpose.Transcription)
       await this.editor.reuseConnection(Purpose.Voice);
+    const id = this.savedID;
+    if (this.#answer)
+      this.editor.savedConnectionChecks = {
+        ...this.editor.savedConnectionChecks,
+        [id]: this.#answer,
+      };
     this.clear();
+    onSaved?.(id);
     return true;
   }
 
@@ -279,6 +339,8 @@ export class ServerSetup {
   clear() {
     this.#run++;
     this.apiKey = "";
+    this.savedID = "";
+    this.#answer = null;
     this.address = "";
     this.#baseURL = "";
     this.profile = ID.Generic;

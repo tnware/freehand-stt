@@ -865,9 +865,9 @@ export class SettingsEditor {
       this.#invalidateTTSConnection();
       // Choosing a connection shows its own result on the page.
       if (change.action === Action.Delete)
-        this.#announceSettingsSaved(saved, "Connection deleted.");
+        this.#announceSettingsSaved(saved, "Server deleted.");
       else if (change.action !== Action.Select && !change.activateFor)
-        this.#announceSettingsSaved(saved, "Connection saved.");
+        this.#announceSettingsSaved(saved, "Server saved.");
       return true;
     } catch (cause) {
       if (!this.#disposed) this.#messages.fail(cause);

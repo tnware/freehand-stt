@@ -195,8 +195,8 @@ export const connectionStatusLabel = (
   if (!result) return "Not checked";
   if (connectionSucceeded(result)) {
     return result.probe === ConnectionProbe.ConnectionProbeHealth
-      ? "Server reachable"
-      : "Model list received";
+      ? "Reachable"
+      : "Reachable, lists its models";
   }
   switch (result.errorKind) {
     case ConnectionErrorKind.ConnectionErrorCredentialMissing:

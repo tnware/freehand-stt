@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { Events } from "@wailsio/runtime";
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
@@ -14,19 +14,27 @@
   import { ServerSetup } from "$lib/stores/server-setup.svelte";
   import { platformPresentation } from "$lib/platform";
   import { endpointHost } from "$lib/utils/endpoint";
+  import { connectionWorkflows } from "$lib/utils/connectionChoices";
 
   let {
     session,
     purpose,
     disabled = false,
+    onChoosePurpose,
     onBack,
+    onManual,
     onDone,
   }: {
     session: Session;
-    purpose: Purpose;
+    /** The feature that will use the server, or null to only save it. */
+    purpose: Purpose | null;
     disabled?: boolean;
+    /** Offers the choice of feature here, where no page decides it. */
+    onChoosePurpose?: (purpose: Purpose | null) => void;
     onBack?: () => void;
-    onDone?: () => void;
+    /** Leaves the check out, for a server that is off or needs headers. */
+    onManual?: () => void;
+    onDone?: (id: string) => void;
   } = $props();
 
   const uid = $props.id();
@@ -39,6 +47,11 @@
   const profile = $derived(
     setup.profiles.find((entry) => entry.id === setup.profile),
   );
+  const replaces = $derived.by(() => {
+    const catalog = session.editor.applied?.savedConnections;
+    const id = purpose && catalog?.selected?.[purpose];
+    return catalog?.entries?.find((entry) => entry.id === id)?.name ?? "";
+  });
   let query = $state("");
   const matches = $derived(
     (setup.models ?? []).filter((model) =>
@@ -52,25 +65,63 @@
         ? "Turn on text to speech"
         : "Use this server",
   );
+  const useLabel = $derived(
+    connectionWorkflows.find((task) => task.id === purpose)?.label ??
+      "Nothing yet, just save it",
+  );
+  export function touched() {
+    return !!setup.address.trim() || !!setup.apiKey || setup.busy;
+  }
   // A typed key lives only while this card is on screen.
   onMount(() => Events.On("shell:hidden", () => (setup.apiKey = "")));
   onDestroy(() => setup.clear());
 
   async function finish() {
-    if (await setup.finish()) onDone?.();
+    await setup.finish(onDone);
   }
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (locked) return;
     if (setup.phase === "model") return finish();
     query = "";
-    // A server with its own model has nothing left to ask.
-    if ((await setup.connect()) && setup.serverLoaded) await finish();
+    // A server with its own model, or with nothing to run yet, has no more to ask.
+    if ((await setup.connect()) && (!purpose || setup.serverLoaded))
+      await finish();
   }
 </script>
 
 <form class="server-card" aria-label="Connect to a server" onsubmit={submit}>
   {#if setup.phase === "address" || setup.phase === "checking"}
+    {#if onChoosePurpose}<div class="server-field">
+        <label for={`${uid}-use`} class="content-value">Use it for</label>
+        <Select.Root
+          type="single"
+          value={purpose ?? "none"}
+          onValueChange={(value) => {
+            onChoosePurpose(
+              connectionWorkflows.find((task) => task.id === value)?.id ?? null,
+            );
+            void tick().then(() => setup.useChanged());
+          }}
+          disabled={locked}
+        >
+          <Select.Trigger id={`${uid}-use`} class="w-full"
+            >{useLabel}</Select.Trigger
+          >
+          <Select.Content>
+            {#each connectionWorkflows as task (task.id)}<Select.Item
+                value={task.id}
+                label={task.label}>{task.label}</Select.Item
+              >{/each}
+            <Select.Separator /><Select.Item value="none"
+              >Nothing yet, just save it</Select.Item
+            >
+          </Select.Content>
+        </Select.Root>
+        {#if replaces}<p class="content-meta">
+            {useLabel} uses {replaces} now and will switch to this server.
+          </p>{/if}
+      </div>{/if}
     <div class="server-field">
       <label for={`${uid}-address`} class="content-value">Server address</label>
       <Input
@@ -205,10 +256,15 @@
         disabled={locked}
         onclick={() => setup.back()}><ArrowLeftIcon />Change server</Button
       >
-    {:else if onBack}
-      <Button variant="ghost" disabled={setup.busy} onclick={onBack}
-        ><ArrowLeftIcon />Back</Button
-      >
+    {:else}
+      {#if onBack}<Button variant="ghost" disabled={setup.busy} onclick={onBack}
+          ><ArrowLeftIcon />Back</Button
+        >{/if}
+      {#if onManual}<Button
+          variant="ghost"
+          disabled={setup.busy}
+          onclick={onManual}>Enter details without checking</Button
+        >{/if}
     {/if}
     <Button
       type="submit"
@@ -225,7 +281,9 @@
           ? "Saving…"
           : setup.phase === "model"
             ? finishLabel
-            : "Connect"}
+            : purpose
+              ? "Connect"
+              : "Connect and save"}
     </Button>
   </div>
 </form>

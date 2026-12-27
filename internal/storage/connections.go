@@ -241,7 +241,15 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 		for role, id := range state.selected {
 			if id == current.ID {
 				if !current.Supports(role) {
-					return v, errors.New("deselect this connection from the feature before removing its use")
+					if !modelIdentityChanged {
+						return v, errors.New("choose another server for this feature before turning it off here")
+					}
+					// The server became something that cannot do this task, so
+					// the task is left without a server instead of with one
+					// that would fail. The editor says so before saving.
+					delete(state.selected, role)
+					v = savedconnection.Apply(savedconnection.ClearModel(v, role), role, savedconnection.Extract(config.Default(), role))
+					continue
 				}
 				v = savedconnection.Apply(v, role, current.Details)
 				if modelIdentityChanged {

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/compatibility"
 )
 
 func TestSaveRejectsUnownedTransport(t *testing.T) {
@@ -69,5 +70,37 @@ func TestSaveRejectsConflictingSharedTransport(t *testing.T) {
 	}
 	if got := loadStore(t, reopen(t, s)); !reflect.DeepEqual(got, old) {
 		t.Fatal("conflicting save changed committed settings")
+	}
+}
+
+// Changing what a server is can leave it unable to do a task that uses it.
+func TestServerTypeChangeReleasesUnsupportedUse(t *testing.T) {
+	s := testStore(t)
+	v := loadStore(t, s)
+	d := savedconnection.Extract(v, savedconnection.Transcription)
+	d.BaseURL = "https://owned.example.test/v1"
+	v = createSelectedConnection(t, s, v, "Shared", savedconnection.Transcription, d, savedconnection.Transcription, savedconnection.Speech)
+	id := s.ConnectionCatalog().Selected[savedconnection.Transcription]
+	v = selectConnection(t, s, v, savedconnection.Speech, id)
+	change := savedconnection.Change{Action: savedconnection.Update, ID: id, Name: "Shared", Uses: []savedconnection.Purpose{savedconnection.Transcription}, Details: &d}
+	if _, err := s.BeginConnectionChange(change, v); err == nil {
+		t.Fatal("an active use was removed without the server changing")
+	}
+	d.CompatibilityProfile = compatibility.WhisperCPP
+	next, err := s.BeginConnectionChange(change, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(next); err != nil {
+		t.Fatal(err)
+	}
+	s = reopen(t, s)
+	got := loadStore(t, s)
+	selected := s.ConnectionCatalog().Selected
+	if selected[savedconnection.Transcription] != id || selected[savedconnection.Speech] != "" {
+		t.Fatalf("selected = %v", selected)
+	}
+	if got.CompatibilityProfile != compatibility.WhisperCPP || got.TextToSpeech.BaseURL != "" || got.TextToSpeech.Enabled {
+		t.Fatalf("speech kept its old server: %+v", got.TextToSpeech)
 	}
 }
