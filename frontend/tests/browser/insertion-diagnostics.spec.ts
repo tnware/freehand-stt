@@ -7,11 +7,6 @@ for (const scenario of ["capture", "dispatch", "unknown", "manual"]) {
       `/tests/browser/app/?view=workspace&copy-outcome=${scenario}`,
     );
     await expect(
-      page
-        .getByRole("region", { name: "Voice capture" })
-        .getByText("Ready to copy", { exact: true }),
-    ).toBeVisible();
-    await expect(
       page.getByText("Focus moved before insertion.", { exact: true }),
     ).toHaveCount(0);
     await expect(page.getByText(/nothing was typed/i)).toHaveCount(0);
@@ -20,10 +15,11 @@ for (const scenario of ["capture", "dispatch", "unknown", "manual"]) {
       exact: true,
     });
     await expect(
+      result.getByText("Ready to copy", { exact: true }),
+    ).toBeVisible();
+    await expect(
       result.getByRole("button", { name: "Copy", exact: true }),
     ).toBeEnabled();
-    if (scenario === "manual")
-      await expect(result).toContainText("Transcript ready to copy");
     if (scenario === "capture")
       await expect(result).toContainText("capture: value_not_settable");
     if (scenario === "dispatch")

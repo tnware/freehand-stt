@@ -147,6 +147,27 @@ func TestRealtimeNeverDeliversPreviewAndCancellationDiscardsIt(t *testing.T) {
 	}
 }
 
+// The microphone never opened, so it must not take the blame for the server.
+func TestRealtimeRefusalIsNotAMicrophoneFailure(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	cfg := config.Default()
+	cfg.VoiceTranscription.AllowInsecureHTTP = true
+	cfg.VoiceTranscription.Realtime = true
+	cfg.VoiceTranscription.CompatibilityProfile = "nemo-speech-v1"
+	cfg.VoiceTranscription.ModelProfile = "nemotron-3.5-streaming"
+	cfg.VoiceTranscription.BaseURL = server.URL + "/v1"
+	cfg.VoiceTranscription.Model = "fixture"
+	c := New(&liveCaptureFixture{}, &platFake{}, nil, nil, liveSettingsFixture{cfg}, nil)
+	defer c.Cancel()
+	if err := c.Start(); err == nil {
+		t.Fatal("recording started without its server")
+	}
+	if s := c.Status(); s.State != Failed || !strings.HasPrefix(s.Message, liveFailure) {
+		t.Fatalf("status = %+v", s)
+	}
+}
+
 // Voice keeps its completed-transcription preferences when live mode is on.
 // They must neither block a live session nor reach the server.
 func TestRealtimeStartsWithSavedCompletedPreferences(t *testing.T) {

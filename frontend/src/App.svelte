@@ -48,7 +48,7 @@
     configurationRealm,
   } from "$lib/configuration-realms";
   import { shortcutText } from "$lib/utils/shortcuts";
-  import { canToggleRecording, isRecording } from "$lib/utils/status";
+  import { canToggleRecording, isFailure, isRecording } from "$lib/utils/status";
   import { managedVoiceAvailability } from "$lib/utils/voiceCaptureAvailability";
   import { ShellNavigation } from "$lib/shell-navigation.svelte";
   import ConfigurationRecoveryDialog from "$lib/components/settings/ConfigurationRecoveryDialog.svelte";
@@ -70,6 +70,7 @@
   import {
     taskConnectionStatus,
     taskConnectionDetails,
+    withRequestFailure,
   } from "$lib/utils/connection";
 
   let { session = defaultSession }: { session?: Session } = $props();
@@ -99,8 +100,28 @@
   const footerConnection = $derived(
     taskConnectionDetails(inputMode, session.editor),
   );
+  const lastRequestFailure = $derived.by(() => {
+    if (inputMode === "voice") {
+      const status = session.dictation.status;
+      return isFailure(status) && !status.startRejected
+        ? (status.message ?? null)
+        : null;
+    }
+    if (inputMode === "file")
+      return session.files.status.phase ===
+        FileTranscriptionPhase.FileTranscriptionFailed
+        ? (session.files.status.message ?? null)
+        : null;
+    return session.speech.status.phase === TTSPhase.Failed
+      ? (session.speech.status.message ?? null)
+      : null;
+  });
   const footerStatus = $derived(
-    taskConnectionStatus(inputMode, session.editor, now),
+    withRequestFailure(
+      taskConnectionStatus(inputMode, session.editor, now),
+      footerConnection,
+      lastRequestFailure,
+    ),
   );
   /** The shortcut cannot record until Voice's own local model is running. */
   const voiceUnavailable = $derived.by(() => {
@@ -472,6 +493,15 @@
   $effect(() => {
     if (inputMode === "voice")
       void session.editor.ensureConnectionMetadata(Purpose.Voice);
+  });
+  $effect(() => {
+    const settings = session.editor.applied;
+    if (
+      settings?.setupCompleted &&
+      settings.textToSpeech.enabled &&
+      inputMode === "tts"
+    )
+      void session.editor.ensureConnectionMetadata(Purpose.Speech);
   });
 
   onMount(() => {

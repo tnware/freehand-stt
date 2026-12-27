@@ -6,6 +6,7 @@ import {
   type Settings,
 } from "$lib/state";
 
+import { explainFailure, isServerFailure } from "$lib/utils/failure";
 import { platformPresentation } from "$lib/platform";
 import { endpointHost } from "$lib/utils/endpoint";
 import { Purpose } from "$bindings/savedconnection";
@@ -17,6 +18,32 @@ export interface TaskConnectionStatus {
   detail: string;
   title: string;
   dot: string;
+  /** The last real request failed, whatever the metadata check says. */
+  failed?: boolean;
+}
+
+/**
+ * A metadata check cannot prove that requests work. When the task's own last
+ * request failed because of the server, that is what the footer reports until
+ * another request succeeds.
+ */
+export function withRequestFailure(
+  status: TaskConnectionStatus,
+  details: Pick<TaskConnectionDetails, "busy" | "runtime">,
+  message: string | null,
+): TaskConnectionStatus {
+  if (message === null || details.busy || details.runtime?.ready === false)
+    return status;
+  const failure = explainFailure(message);
+  if (!isServerFailure(failure)) return status;
+  return {
+    ...status,
+    label: "Last request failed",
+    detail: "",
+    title: `${status.scope}: ${failure.text}`,
+    dot: "bg-destructive",
+    failed: true,
+  };
 }
 
 type TaskConnectionSource = Pick<

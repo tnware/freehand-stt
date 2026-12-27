@@ -57,7 +57,7 @@ export const railPhase = (status: Status): RailPhase => {
  */
 export const statusMessage = (status: Status): string => {
   if (isCopyRequired(status)) {
-    if (status.copyExpected) return "";
+    if (status.copyExpected) return status.attention ? (status.message ?? "") : "";
     return (
       status.message ||
       "Copy the transcript and paste it where you want it. Check the target for any text already inserted before pasting."
@@ -68,6 +68,17 @@ export const statusMessage = (status: Status): string => {
   }
   return "";
 };
+
+/**
+ * A run that ended normally but not as the user might expect: nothing was
+ * heard, or the text was not cleaned up. "" when there is nothing to add.
+ */
+export const outcomeNote = (status: Status): string =>
+  status.state === State.Idle && status.attention ? (status.message ?? "") : "";
+
+/** The note is about a run that left no transcript of its own to read. */
+export const emptyOutcomeNote = (status: Status): string =>
+  !status.transcript || status.transcriptKept ? outcomeNote(status) : "";
 
 /** Shortcut guidance describes how to begin, so it belongs only to idle. */
 export const showIdleShortcutGuidance = (

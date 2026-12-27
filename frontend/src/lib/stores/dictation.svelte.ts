@@ -30,11 +30,16 @@ export class DictationState {
     this.#messages = messages;
   }
   status = $state<Status>(IDLE);
+  /** The transcript already on screen, kept readable while a new run works. */
+  previous = $state("");
   #statusRevision = 0;
 
   applyStatus(status: Status): boolean {
     if (status.generation < this.status.generation) return false;
     this.#statusRevision++;
+    if (status.state === State.Idle || status.state === State.Failed)
+      this.previous = "";
+    else if (this.status.transcript) this.previous = this.status.transcript;
     this.status = status;
     return true;
   }

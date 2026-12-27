@@ -87,6 +87,7 @@ html:root {
   }
   .task-main > section > .workbench-toolbar,
   .result-body,
+  .result-note,
   .composer-bar,
   .task-main > .border-t,
   .readiness > .px-3,
@@ -436,12 +437,30 @@ html:root {
   .transport[data-stage] .transport-row {
     gap: 24px;
   }
-  .transport[data-stage] .transport-actions {
-    order: -1;
-    flex-direction: row-reverse;
+  /* One centered column with a fixed place for each part, in every state. The
+     space reserved under the text needs a counterweight to look centered. */
+  .transport[aria-label="Voice capture"][data-stage] {
+    padding-top: clamp(24px, 12vh, 112px);
   }
-  .transport[data-stage] .transport-actions:has(.transport-primary) {
-    min-height: 96px;
+  .transport[aria-label="Voice capture"][data-stage] .transport-actions {
+    display: contents;
+  }
+  .transport[aria-label="Voice capture"][data-stage] .transport-primary {
+    order: -1;
+  }
+  .transport[aria-label="Voice capture"][data-stage] .transport-meta {
+    min-height: 24px;
+  }
+  .transport[aria-label="Voice capture"][data-stage] .transport-secondary {
+    display: flex;
+    min-height: 32px;
+    order: 1;
+    justify-content: center;
+  }
+  /* Nothing is being drawn while idle, so follow-up actions sit by the message. */
+  .transport[aria-label="Voice capture"][data-stage][data-state="idle"]
+    .transport-wave {
+    order: 2;
   }
   .transport[aria-label="Voice capture"][data-stage] .transport-primary {
     width: 96px;
@@ -462,16 +481,8 @@ html:root {
     background: var(--record);
     box-shadow: 0 0 0 10px var(--record-wash);
   }
-  .transport[aria-label="Audio file"][data-stage] {
-    margin: 0 var(--l-inset) 8px;
-    border: 1px dashed var(--border);
-    border-radius: 10px;
-    background: var(--layer-fill);
-  }
-  .transport[aria-label="Audio file"][data-stage] .transport-actions {
-    order: 0;
-  }
   .result-body,
+  .result-note,
   .result-toolbar {
     width: 100%;
     max-width: calc(76ch + var(--l-inset) * 2);

@@ -64,7 +64,8 @@
       !(unavailable && connectionDetails.purpose === Purpose.Voice),
   );
   const healthy = $derived(
-    !!connectionDetails.result &&
+    !connectionState.failed &&
+      !!connectionDetails.result &&
       !connectionDetails.busy &&
       !connectionDetails.stale &&
       connectionDetails.runtime?.ready !== false &&
@@ -153,6 +154,7 @@
 
     <Popover.Root bind:open>
       <Popover.Trigger
+        title={connectionState.failed ? connectionState.title : undefined}
         aria-label={`${connectionState.scope} connection status: ${connectionState.label}`}
         class="flex h-6 min-w-0 items-center gap-2 rounded-sm px-1.5 text-left transition-colors hover:bg-subtle-fill-hover aria-expanded:bg-subtle-fill-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
@@ -181,6 +183,7 @@
         {#key `${connectionDetails.purpose}:${connectionDetails.selected?.id ?? ""}`}
           <TaskConnectionPanel
             details={connectionDetails}
+            requestFailure={connectionState.failed ? connectionState.title : ""}
             {disabled}
             {onCheck}
             onEdit={() => void navigate(onEdit)}

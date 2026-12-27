@@ -26,6 +26,7 @@
     resultKey,
     mode,
     text,
+    earlier = false,
     working,
     canCopy,
     recovery = false,
@@ -45,6 +46,8 @@
     resultKey: string;
     mode: "voice" | "file";
     text: string;
+    /** The text is from before the run now working or just ended without any. */
+    earlier?: boolean;
     working: boolean;
     canCopy: boolean;
     recovery?: boolean;
@@ -87,9 +90,11 @@
   aria-label="Current result"
 >
   <div class="workbench-toolbar result-toolbar">
-    <h2 class="content-section-title">Transcript</h2>
+    <h2 class="content-section-title">
+      {earlier && !live ? "Previous transcript" : "Transcript"}
+    </h2>
     <div
-      class={text && !live && !working && !recovery && !failed
+      class={text && !live && !recovery && (earlier || (!working && !failed))
         ? "sr-only"
         : "mr-auto min-w-0"}
       role="status"
@@ -176,13 +181,14 @@
     >
       <div class="flex min-h-full flex-col">
         {#if message || (recovery && !copyExpected)}
-          <p
-            class={["border-b border-hairline bg-layer-fill px-3 py-2 text-xs leading-relaxed", { "text-warning": recovery, "text-destructive": failed && !recovery }]}
-            role="status"
-          >
-            {message ||
-              "Freehand kept this result because it could not insert it. Copy it when you’re ready."}
-          </p>
+          <div class="result-note" role="status">
+            <p
+              class={["text-xs leading-relaxed text-secondary-foreground", { "text-warning": recovery && !copyExpected, "text-destructive": failed && !recovery }]}
+            >
+              {message ||
+                "Freehand kept this result because it could not insert it. Copy it when you’re ready."}
+            </p>
+          </div>
         {/if}
         {#if speakers?.result}
           {#key speakers.generation}
@@ -218,7 +224,9 @@
                   : undefined,
               }}
               label={live ? "Live transcript" : "Current transcript"}
-              class="reading-text"
+              class={earlier && working
+                ? "reading-text text-muted-foreground"
+                : "reading-text"}
             />
           </div>
         {:else if !message}
@@ -239,7 +247,7 @@
             description={failed
               ? mode === "file"
                 ? "Use Retry above, or choose another file."
-                : "Use Record again above when you’re ready."
+                : "Start another recording when you’re ready."
               : working
                 ? "You can keep working while Freehand finishes."
                 : mode === "file"

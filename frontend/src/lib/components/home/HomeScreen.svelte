@@ -33,7 +33,7 @@
   import { Skeleton } from "$lib/components/ui/skeleton";
   import type { Session } from "$lib/stores/session.svelte";
   import type { Message } from "$lib/utils/messages";
-  import { isFailure, statusMessage } from "$lib/utils/status";
+  import { isFailure, outcomeNote, statusMessage } from "$lib/utils/status";
   import { reusableConnection } from "$lib/utils/connectionSetup";
   import { runtimeWorkflowTargets } from "$lib/utils/runtimeWorkflowUse";
   import { appReadiness, readinessVisible } from "$lib/utils/readiness";
@@ -266,6 +266,7 @@
       !showReadiness &&
       (inputMode === "voice"
         ? !session.dictation.status.transcript &&
+          !session.dictation.previous &&
           !voiceLive &&
           (isFailure(session.dictation.status) ||
             !statusMessage(session.dictation.status))
@@ -298,10 +299,10 @@
 
   const microphoneLabel = $derived.by(() => {
     const selectedID = runtimeSettings?.microphoneID ?? "";
-    if (!selectedID) return "system default";
+    if (!selectedID) return "System default";
     return (
       session.editor.devices.find((device) => device.id === selectedID)?.name ??
-      "selected"
+      "Selected microphone"
     );
   });
 
@@ -467,6 +468,7 @@
             onCancel={() => session.dictation.cancel()}
             onOpenOptions={() => onOpenSettingsSection("voice-transcription")}
             optionsDisabled={session.editor.saving}
+            onOpenMicrophone={onOpenAudioSettings}
             onOpenSettings={() =>
               managed
                 ? openLocalRuntime()
@@ -608,7 +610,10 @@
                   message={inputMode === "voice"
                     ? isFailure(session.dictation.status)
                       ? ""
-                      : (statusMessage(session.dictation.status) ?? "")
+                      : statusMessage(session.dictation.status) ||
+                        (session.dictation.status.transcriptKept
+                          ? ""
+                          : outcomeNote(session.dictation.status))
                     : session.files.status.phase ===
                         FileTranscriptionPhase.FileTranscriptionFailed
                       ? session.files.status.transcript
@@ -627,7 +632,11 @@
                   mode={inputMode === "file" ? "file" : "voice"}
                   text={inputMode === "file"
                     ? (session.files.status.transcript ?? "")
-                    : (session.dictation.status.transcript ?? "")}
+                    : (session.dictation.status.transcript ||
+                      session.dictation.previous)}
+                  earlier={inputMode === "voice" &&
+                    (!!session.dictation.status.transcriptKept ||
+                      !!session.dictation.previous)}
                   working={inputMode === "file" ? fileWorking : voiceActive}
                   canCopy={inputMode === "file"
                     ? session.files.status.canCopy

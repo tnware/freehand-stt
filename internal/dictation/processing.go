@@ -117,7 +117,11 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 	}
 	if e != nil {
 		c.logger.Error("dictation transcription failed", "generation", gen, "error_kind", diagnostics.ErrorKind(e))
-		c.fail(gen, e.Error())
+		message := e.Error()
+		if work.realtime != nil {
+			message = liveFailure + message
+		}
+		c.fail(gen, message)
 		return e
 	}
 	if text == "" {
@@ -243,6 +247,10 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 		e = target.rejection
 	}
 	outcome := history.HistoryInserted
+	cleanupNote := ""
+	if processingFallback {
+		cleanupNote = cleanupFallbackMessage(processingFallbackKind)
+	}
 	if errors.Is(e, insertion.ErrCopyRequired) {
 		c.pending = text
 		message := insertion.CopyRequiredMessage(e)
@@ -253,22 +261,33 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 			message = "Transcript ready to copy"
 			e = nil
 		}
-		c.status = Status{State: Failed, Generation: gen, Message: message, CanCopy: true, CopyExpected: deliveryMode == insertion.ManualCopy}
+		// Recording without anywhere to type is an ordinary way to use Copy, so
+		// it gets an explanation, not a warning. Nothing was sent, so there is
+		// also nothing to check for in another window.
+		expected := deliveryMode == insertion.ManualCopy
+		noTarget := false
+		if !expected && !liveResult.attempted && target.rejection != nil {
+			var explanation string
+			if explanation, noTarget = insertion.NoFieldMessage(target.rejection); noTarget {
+				message = explanation
+			}
+		}
+		c.status = Status{State: Failed, Generation: gen, Message: message, CanCopy: true, CopyExpected: expected || noTarget, Attention: noTarget}
+		if cleanupNote != "" {
+			// Say both things; a manual-copy result needs only this one.
+			c.status.Message = cleanupNote
+			if !expected {
+				c.status.Message += " " + message
+			}
+			c.status.Attention = true
+		}
 		outcome = history.HistoryCopyRequired
 	} else if e != nil {
 		c.pending = text
 		c.status = Status{State: Failed, Generation: gen, Message: insertion.CopyRequiredMessage(e), CanCopy: true}
 		outcome = history.HistoryFailed
 	} else if processingFallback {
-		message := CleanupUnavailableMessage
-		if processingFallbackKind == "unsupported_language" {
-			message = "S1-mini cleans up English only. Original text used."
-		} else if processingFallbackKind == "timeout" {
-			message = "Cleanup took too long. Original text used."
-		} else if processingFallbackKind == "incomplete_response" {
-			message = "Cleanup reached its output limit. Original text used."
-		}
-		c.status = Status{State: Idle, Generation: gen, Message: message, Attention: true}
+		c.status = Status{State: Idle, Generation: gen, Message: cleanupNote, Attention: true}
 	} else if automatic {
 		c.status = Status{State: Idle, Generation: gen, Message: "Silence detected; dictation completed"}
 	} else if limit {
@@ -313,4 +332,18 @@ func boundedLabel(value string, maximum int) string {
 		return value
 	}
 	return value[:maximum]
+}
+
+// cleanupFallbackMessage says why the original words were used.
+func cleanupFallbackMessage(kind string) string {
+	switch kind {
+	case "unsupported_language":
+		return "S1-mini cleans up English only. Original text used."
+	case "timeout":
+		return "Cleanup took too long. Original text used."
+	case "incomplete_response":
+		return "Cleanup reached its output limit. Original text used."
+	default:
+		return CleanupUnavailableMessage
+	}
 }

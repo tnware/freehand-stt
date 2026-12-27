@@ -84,6 +84,22 @@ func CopyRequired(err error) error {
 	return ErrCopyRequired
 }
 
+// NoFieldMessage explains a recording that began without anywhere to type.
+// Nothing was sent, so unlike a failed insertion there is nothing to check for
+// in another window. ok is false for a reason that points at a real field.
+func NoFieldMessage(captureErr error) (message string, ok bool) {
+	const guidance = " Copy the transcript and paste it where you want it."
+	r, explained := CopyRequired(captureErr).(*rejection)
+	switch {
+	case !explained:
+		return "Freehand found no text field to type into when you started recording." + guidance, true
+	case r.reason == "self_target":
+		return "Freehand was the active window, so there was nowhere to type." + guidance, true
+	default:
+		return "", false
+	}
+}
+
 // CopyRequiredMessage describes a focus change only for a confirmed mismatch.
 // It never claims no text was typed: native event posting has no delivery
 // acknowledgement and may be partial.
