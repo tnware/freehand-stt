@@ -196,11 +196,11 @@ func validate(s Settings, stored bool) error {
 	if stored && s.ManagedInstanceID != "" {
 		validateTranscription = validateStoredTranscription
 	}
-	if err := validateTranscription(s.ModelProfile, s.CompatibilityProfile, s.Language, s.TranscriptionOptions.Inference()); err != nil {
-		return fieldError("modelProfile", "Choose a compatible transcription model profile, language, and options.", err)
-	}
 	if err := speechlanguage.Validate(s.Language); err != nil {
 		return fieldError("language", "Choose a supported transcription language.", err)
+	}
+	if err := validateTranscription(s.ModelProfile, s.CompatibilityProfile, s.Language, s.TranscriptionOptions.Inference()); err != nil {
+		return fieldError("modelProfile", "Choose a compatible transcription model profile, language, and options.", err)
 	}
 	maximumDuration := 262
 	if s.SilenceSplitting {

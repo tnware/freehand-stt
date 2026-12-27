@@ -12,6 +12,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/modelprofile"
 	"go.tnw.sh/freehand/realtime"
 )
 
@@ -139,6 +141,52 @@ func TestRealtimeNeverDeliversPreviewAndCancellationDiscardsIt(t *testing.T) {
 				if target.inserts != 1 || target.lastInsert != "Correct final." {
 					t.Fatal("final did not replace provisional text for delivery")
 				}
+			}
+		})
+	}
+}
+
+// Voice keeps its completed-transcription preferences when live mode is on.
+// They must neither block a live session nor reach the server.
+func TestRealtimeStartsWithSavedCompletedPreferences(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		backend       compatibility.ID
+		profile       modelprofile.ID
+		savedLanguage string
+		wantLanguage  string
+	}{
+		{"Qwen on vLLM", compatibility.VLLM, modelprofile.Qwen3ASR, "en", ""},
+		{"Voxtral on vLLM", compatibility.VLLM, modelprofile.VoxtralRealtime, "auto", ""},
+		{"Nemotron on NeMo", compatibility.NeMoSpeechV1, modelprofile.Nemotron35, "en-US", "en-US"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			voice := config.Default().VoiceTranscription
+			voice.Realtime = true
+			voice.CompatibilityProfile, voice.ModelProfile = tc.backend, tc.profile
+			voice.BaseURL, voice.Model = "https://speech.example/v1", "fixture"
+			voice.AuthenticationMode = config.AuthenticationModeNone
+			voice.Language = tc.savedLanguage
+			switch tc.profile {
+			case modelprofile.Qwen3ASR:
+				voice.TranscriptionOptions.Prompt = "Saved context"
+				voice.TranscriptionOptions.TemperatureOverride = true
+				voice.TranscriptionOptions.Temperature = 0.4
+			case modelprofile.Nemotron35:
+				voice.TranscriptionOptions.NeMo.ProfanityFilter = true
+			}
+			if err := config.ValidateVoiceRecording(voice); err != nil {
+				t.Fatalf("fixture is not a recordable Voice selection: %v", err)
+			}
+			options, err := realtimeOptions(voice)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := options.Validate(""); err != nil {
+				t.Fatalf("live session refused: %v", err)
+			}
+			if options.Language != tc.wantLanguage || options.TranscriptionOptions.NeMo != voice.TranscriptionOptions.NeMo {
+				t.Fatalf("live settings changed: language %q, NeMo %+v", options.Language, options.TranscriptionOptions.NeMo)
 			}
 		})
 	}

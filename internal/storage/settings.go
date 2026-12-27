@@ -224,7 +224,7 @@ func projectSelectedConnections(ctx context.Context, q *dbgen.Queries, v config.
 	for _, row := range rows {
 		d := savedconnection.Details{ManagedInstanceID: row.ManagedInstanceID.String, CompatibilityProfile: compatibility.ID(row.CompatibilityProfile), BaseURL: row.BaseUrl, AllowInsecureHTTP: row.AllowInsecureHttp != 0, AuthenticationMode: config.AuthenticationMode(row.AuthenticationMode), HealthPath: row.HealthPath, Headers: map[string]string{}}
 		for _, h := range headers {
-			if h.ConnectionID == row.ID {
+			if h.ConnectionID == row.ID && !config.RequestOwnedHeader(h.Name) {
 				d.Headers[h.Name] = h.Value
 			}
 		}

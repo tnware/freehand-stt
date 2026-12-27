@@ -120,6 +120,34 @@ func TestFreshDatabaseAndRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A header the client now owns must not stop saved settings from opening.
+func TestSavedRequestOwnedHeadersAreIgnored(t *testing.T) {
+	s := testStore(t)
+	v := selectStorageConnection(t, s, loadStore(t, s))
+	v.Headers = map[string]string{"X-Gateway": "speech"}
+	if err := s.Save(v); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Accept", "content-type"} {
+		if _, err := s.db.Exec(`INSERT INTO saved_connection_headers(connection_id,name,value) SELECT connection_id,?,'text/plain' FROM saved_connection_headers WHERE name='X-Gateway'`, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s = reopen(t, s)
+	got := loadStore(t, s)
+	if !reflect.DeepEqual(got.Headers, v.Headers) {
+		t.Fatalf("headers = %v, want %v", got.Headers, v.Headers)
+	}
+	if err := s.Save(got); err != nil {
+		t.Fatalf("settings can no longer be saved: %v", err)
+	}
+	got.Headers["Accept"] = "text/plain"
+	if err := s.Save(got); err == nil {
+		t.Fatal("a header the client owns was saved")
+	}
+}
+
 func TestFailedSaveIsAtomic(t *testing.T) {
 	s := testStore(t)
 	old := loadStore(t, s)
