@@ -7,6 +7,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 // Opt-in hardware acceptance. Capture is RAM-only and immediately discarded;
@@ -24,7 +26,7 @@ func TestNativeAudioShutdown(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-		case <-time.After(3 * time.Second):
+		case <-time.After(testwait.Limit):
 			t.Fatal("native audio teardown exceeded three seconds")
 		}
 	}

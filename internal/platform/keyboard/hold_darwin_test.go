@@ -5,6 +5,7 @@ package keyboard
 import (
 	"errors"
 	"github.com/tnware/freehand-stt/internal/hotkey"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"strings"
 	"sync"
 	"testing"
@@ -40,7 +41,7 @@ func expectKeyboardSignal(t *testing.T, c <-chan string, want string) {
 		if got != want {
 			t.Fatalf("got %q want %q", got, want)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("missing " + want)
 	}
 }
@@ -110,7 +111,7 @@ func TestDarwinHoldIdleLossFailsAndStopsWithoutCanceling(t *testing.T) {
 	f.send(keyboardEvent{code: 105, down: true})
 	select {
 	case <-h.run.done:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("idle tap loss did not stop the consumer")
 	}
 	if ok, _ := h.Available(); ok {
@@ -172,7 +173,7 @@ func TestDarwinHoldDoesNotRecordShortcutCapture(t *testing.T) {
 	defer shortcutCaptureActive.Store(false)
 	f.send(keyboardEvent{code: 105, down: true})
 	f.send(keyboardEvent{code: 105, down: false})
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(testwait.Limit)
 	for {
 		f.mu.Lock()
 		empty := len(f.events) == 0

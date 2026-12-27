@@ -18,6 +18,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"go.tnw.sh/freehand/inference"
 )
@@ -29,7 +30,7 @@ func awaitFileBoundary(t *testing.T, signal <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-signal:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("file boundary not reached")
 	}
 }
@@ -40,7 +41,7 @@ func awaitFileShutdown(t *testing.T, done <-chan error) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("shutdown = %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("file shutdown ignored its wait deadline")
 	}
 }

@@ -33,7 +33,7 @@ func (s *Store) backup(ctx context.Context, db *sql.DB) (string, error) {
 	if err = temp.Close(); err != nil {
 		return "", err
 	}
-	if err = backupDatabase(ctx, db, tempPath); err != nil {
+	if err = s.backupDatabase(ctx, db, tempPath); err != nil {
 		return "", err
 	}
 	// Interrupted work must never be offered or counted as a completed backup.
@@ -69,7 +69,7 @@ func (s *Store) backup(ctx context.Context, db *sql.DB) (string, error) {
 	}
 	return path, nil
 }
-func backupDatabase(ctx context.Context, db *sql.DB, path string) error {
+func (s *Store) backupDatabase(ctx context.Context, db *sql.DB, path string) error {
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return err
@@ -82,7 +82,7 @@ func backupDatabase(ctx context.Context, db *sql.DB, path string) error {
 		if !ok {
 			return errors.New("backup API unavailable")
 		}
-		backup, err := driver.NewBackup(databaseURI(path, "rw"))
+		backup, err := driver.NewBackup(databaseURI(path, "rw", s.synchronous))
 		if err != nil {
 			return err
 		}
@@ -127,7 +127,7 @@ func (s *Store) Reset(v config.Settings) error {
 		}
 		s.lock = lock
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, operationTimeout)
+	ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 	defer cancel()
 	temp, err := os.CreateTemp(filepath.Dir(s.path), "freehand-reset-*.db")
 	if err != nil {
@@ -136,7 +136,7 @@ func (s *Store) Reset(v config.Settings) error {
 	tempPath := temp.Name()
 	temp.Close()
 	defer os.Remove(tempPath)
-	replacement, err := openDatabase(tempPath, "rw")
+	replacement, err := s.openDatabase(tempPath, "rw")
 	if err != nil {
 		return failure("write_failed", err)
 	}
@@ -232,9 +232,9 @@ func (s *Store) RestoreBackup(path string) error {
 	if s.closed {
 		return failure("closed", nil)
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, operationTimeout)
+	ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 	defer cancel()
-	source, err := openDatabase(path, "ro")
+	source, err := s.openDatabase(path, "ro")
 	if err != nil {
 		return failure("unreadable", err)
 	}
@@ -252,11 +252,11 @@ func (s *Store) RestoreBackup(path string) error {
 	tempPath := temp.Name()
 	temp.Close()
 	defer os.Remove(tempPath)
-	if err = backupDatabase(ctx, source, tempPath); err != nil {
+	if err = s.backupDatabase(ctx, source, tempPath); err != nil {
 		return failure("backup_failed", err)
 	}
 	// Upgrade and validate the private candidate before replacing any live files.
-	candidate, err := openDatabase(tempPath, "rw")
+	candidate, err := s.openDatabase(tempPath, "rw")
 	if err != nil {
 		return failure("unreadable", err)
 	}

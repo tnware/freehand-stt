@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 type segmentFake struct {
@@ -108,7 +110,7 @@ func TestSessionCloseCancelsInFlightSend(t *testing.T) {
 		if err == nil {
 			t.Fatal("canceled send succeeded")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("send did not cancel")
 	}
 	if len(f.releases) != 1 {

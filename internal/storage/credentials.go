@@ -90,7 +90,7 @@ func (s *Store) stageCredential(purpose, value string) (string, error) {
 	if len(value) == 0 || len(value) > 16*1024 || s.db == nil || s.closed {
 		return "", errors.New("invalid credential transaction")
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, operationTimeout)
+	ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 	defer cancel()
 	count, err := dbgen.New(s.db).CountCredentialGC(ctx)
 	if err != nil || count >= maxPendingCredentials {
@@ -140,7 +140,7 @@ func (s *Store) DiscardCredentialChanges() {
 	s.pendingConnections = nil
 	s.pendingConnectionTarget = ""
 	if s.db != nil && !s.uncertain {
-		ctx, cancel := context.WithTimeout(s.ctx, operationTimeout)
+		ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 		defer cancel()
 		s.collectCredentials(ctx)
 	}
