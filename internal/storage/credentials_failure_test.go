@@ -169,6 +169,17 @@ func TestCredentialCleanupBackpressureRecoversAfterVaultDeletion(t *testing.T) {
 	if got := loadStore(t, s); !reflect.DeepEqual(got, before) {
 		t.Fatal("cleanup backpressure changed durable settings")
 	}
+	// One load cleans up within a time limit and leaves the rest queued, so a slow
+	// disk needs more than one. Every load must still make progress.
+	for pending := pendingCredentialCount(t, s); pending != 0; {
+		s = reopen(t, s)
+		loadStore(t, s)
+		remaining := pendingCredentialCount(t, s)
+		if remaining >= pending {
+			t.Fatal("reopen made no progress on the recovered cleanup backlog")
+		}
+		pending = remaining
+	}
 	if pendingCredentialCount(t, s) != 0 || len(vault.values) != 1 {
 		t.Fatal("reopen did not clear the recovered cleanup backlog")
 	}
