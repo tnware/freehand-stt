@@ -8,13 +8,15 @@ test("the speaker model cannot replace transcription during first setup", async 
   );
   await page.getByRole("button", { name: "Local models", exact: true }).click();
   await page.getByText("All models", { exact: true }).click();
-  const speakers = page.getByRole("article", {
-    name: "Streaming Sortformer v2",
-  });
-  await expect(speakers).toContainText("Set up compatible transcription first");
-  await expect(
-    speakers.getByRole("button", { name: /^Choose|^Download|^Use/ }),
-  ).toHaveCount(0);
+  for (const name of ["Nemotron 3 Diarization", "Streaming Sortformer v2"]) {
+    const speakers = page.getByRole("article", { name });
+    await expect(speakers).toContainText(
+      "Set up compatible transcription first",
+    );
+    await expect(
+      speakers.getByRole("button", { name: /^Choose|^Download|^Use/ }),
+    ).toHaveCount(0);
+  }
   expect(await page.evaluate(() => window.testRuntime.snapshot())).toEqual([]);
   expect(
     await page.evaluate(() =>
@@ -33,29 +35,32 @@ test("speaker labels require an explicit companion download and can be turned of
   );
   await page.getByRole("button", { name: "Local models", exact: true }).click();
   const speakers = page.getByRole("article", {
-    name: "Streaming Sortformer v2",
+    name: "Nemotron 3 Diarization",
   });
+  await expect(speakers).toContainText("Recommended");
+  await expect(speakers).toContainText("up to eight speakers");
+  await expect(speakers).toContainText("108 MB");
   const snapshot = () => page.evaluate(() => window.testRuntime.snapshot()[0]);
   const download = speakers.getByRole("button", { name: /^Download and use / });
   await expect(download).toBeEnabled();
   const before = await snapshot();
   expect(before.instance.diarizationModel).toBeFalsy();
   expect(await page.evaluate(() => window.testRuntime.calls)).not.toContain(
-    "DownloadModel:nemo-default:sortformer",
+    "DownloadModel:nemo-default:nemotron-3-diarization",
   );
   await download.click();
   await expect
     .poll(async () => (await snapshot()).status.operation)
     .toMatchObject({
       kind: "download",
-      model: "sortformer",
+      model: "nemotron-3-diarization",
       outcome: "running",
     });
   await page.evaluate(() => window.testRuntime.finishDownload("nemo-default"));
   await expect(speakers).toContainText("Running");
   expect((await snapshot()).instance).toMatchObject({
     ...before.instance,
-    diarizationModel: "sortformer",
+    diarizationModel: "nemotron-3-diarization",
   });
   const turnOff = speakers.getByRole("button", {
     name: "Turn off",
@@ -69,6 +74,41 @@ test("speaker labels require an explicit companion download and can be turned of
   expect(after.instance.diarizationModel).toBeFalsy();
   expect(after.instance.model).toEqual(before.instance.model);
   expect(
-    after.status.models?.find((model) => model.id === "sortformer")?.installed,
+    after.status.models?.find((model) => model.id === "nemotron-3-diarization")
+      ?.installed,
   ).toBe(true);
+});
+
+test("an existing speaker model stays selected until another replaces it", async ({
+  page,
+}) => {
+  await page.goto(
+    "/tests/browser/app/?main&setup-ready&runtime&runtime-ready&runtime-diarization",
+  );
+  await page.getByRole("button", { name: "Local models", exact: true }).click();
+  const older = page.getByRole("article", { name: "Streaming Sortformer v2" });
+  const newer = page.getByRole("article", { name: "Nemotron 3 Diarization" });
+  const snapshot = () => page.evaluate(() => window.testRuntime.snapshot()[0]);
+  const finish = () =>
+    page.evaluate(() => window.testRuntime.finishDownload("nemo-default"));
+  const downloading = (model: string) =>
+    expect
+      .poll(async () => (await snapshot()).status.operation)
+      .toMatchObject({ kind: "download", model, outcome: "running" });
+  await expect(older).toContainText("up to four speakers");
+  await older.getByRole("button", { name: /^Download and use / }).click();
+  await downloading("sortformer");
+  await finish();
+  await expect(older).toContainText("Running");
+  await expect(newer).not.toContainText("Running");
+  await newer.getByRole("button", { name: /^Download and use / }).click();
+  await downloading("nemotron-3-diarization");
+  await finish();
+  await expect(newer).toContainText("Running");
+  await expect(older).toContainText("Downloaded");
+  expect((await snapshot()).instance).toMatchObject({
+    model: "nemotron-3.5",
+    diarizationModel: "nemotron-3-diarization",
+  });
+  await expect(older.getByRole("button", { name: /^Use / })).toBeEnabled();
 });

@@ -120,29 +120,55 @@ export function createRuntimeFixture(
           contract.behavior.capabilities.fileDiarization = true;
       }
     }
-    const behavior = {
-      ...parakeet,
-      id: ID.Sortformer,
-      name: "Streaming Sortformer v2",
-      description: "Optional speaker labels for audio files.",
-    };
-    models.push({
-      ...models[1],
-      id: "sortformer",
-      name: behavior.name,
-      description: behavior.description,
-      sizeBytes: 147_075_776,
-      profile: behavior.id,
-      behavior,
-      contracts: [
-        {
-          role: Role.Diarization,
-          compatibilityProfile: CompatibilityID.NeMoSpeechV1,
-          modelProfile: behavior.id,
-          behavior,
-        },
-      ],
-    });
+    const base = models[1];
+    for (const speaker of [
+      {
+        id: "nemotron-3-diarization",
+        profile: ID.Nemotron3Diarization,
+        name: "Nemotron 3 Diarization",
+        description:
+          "Optional speaker labels for up to eight speakers on audio files.",
+        sizeBytes: 107_012_128,
+        maxSpeakers: 8,
+      },
+      {
+        id: "sortformer",
+        profile: ID.Sortformer,
+        name: "Streaming Sortformer v2",
+        description:
+          "Optional speaker labels for up to four speakers on audio files.",
+        sizeBytes: 147_075_776,
+        maxSpeakers: 4,
+      },
+    ]) {
+      const { id, profile, name, description, sizeBytes, maxSpeakers } =
+        speaker;
+      const behavior = {
+        ...parakeet,
+        id: profile,
+        name,
+        description,
+        maxSpeakers,
+      };
+      models.push({
+        ...base,
+        id,
+        name,
+        description,
+        sizeBytes,
+        recommended: maxSpeakers === 8,
+        profile,
+        behavior,
+        contracts: [
+          {
+            role: Role.Diarization,
+            compatibilityProfile: CompatibilityID.NeMoSpeechV1,
+            modelProfile: profile,
+            behavior,
+          },
+        ],
+      });
+    }
   }
   if (combined) {
     const magpie: Profile = {
@@ -312,7 +338,7 @@ export function createRuntimeFixture(
         models: models.map((m) => ({
           ...m,
           installed:
-            !(combined && m.id === "magpie-tts") && m.id !== "sortformer",
+            !(combined && m.id === "magpie-tts") && !m.behavior?.maxSpeakers,
         })),
       },
     };

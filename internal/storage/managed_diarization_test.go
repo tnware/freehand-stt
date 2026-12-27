@@ -22,7 +22,7 @@ func TestManagedSpeakerModelSelectionRoundTrip(t *testing.T) {
 	v = selectConnection(t, s, v, savedconnection.Transcription, id)
 	v = selectConnection(t, s, v, savedconnection.Voice, id)
 	v = selectConnection(t, s, v, savedconnection.Speech, id)
-	for _, selection := range []string{"sortformer", ""} {
+	for _, selection := range []string{"sortformer", "nemotron-3-diarization", ""} {
 		instance.DiarizationModel = selection
 		v.ManagedRuntimes[0] = instance
 		if err := s.SaveManagedInventory(v); err != nil {

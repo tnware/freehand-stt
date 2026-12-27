@@ -46,9 +46,12 @@ models on a remote server.
 
 For [labelled audio files](../../guides/audio-files/#label-speakers-in-a-recording),
 load an ASR model and a compatible diarizer **on the same server**. With
-v0.4.0, add `--diar-model /path/to/sortformer.gguf` to the existing
+v0.4.0, add `--diar-model nemotron-3-diarization` to the existing
 `serve --asr-model …` command or set `asr.diar.model_path` in the
 [server configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/docs/server.md).
+The server downloads that model if it is missing. You can also give the path of
+a downloaded GGUF file. Nemotron 3 Diarization separates up to eight speakers.
+`sortformer` selects the older model for up to four.
 The transcription entry in `/v1/models` should advertise both
 `word_timestamps` and `speaker_diarization`. Select the corresponding
 Nemotron or Parakeet profile in Audio file. These settings work over a

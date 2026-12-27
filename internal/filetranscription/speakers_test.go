@@ -3,6 +3,7 @@ package filetranscription
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -258,6 +259,36 @@ func TestSpeakerFileAdmissionUsesCapturedContract(t *testing.T) {
 	f.cfg.BaseURL = ""
 	if f.service.CurrentFileTranscription().DiarizationAvailable || f.calls.Load() != 0 {
 		t.Fatal("stopped runtime advertised speaker labels or made a discovery request")
+	}
+}
+
+func TestSpeakerFileKeepsEightSpeakers(t *testing.T) {
+	words := make([]string, 8)
+	for n := range words {
+		words[n] = fmt.Sprintf(`{"word":"w%d","start":%d,"end":%d,"speaker":%d}`, n+1, n, n+1, n+1)
+	}
+	f := newSpeakerFixture(t, true, `{"text":"w1 w2 w3 w4 w5 w6 w7 w8","words":[`+strings.Join(words, ",")+`]}`)
+	status := f.start(t)
+	view, err := f.service.CurrentFileSpeakers(status.Generation)
+	if err != nil || len(view.Speakers) != 8 || len(view.Turns) != 8 {
+		t.Fatalf("speakers = %+v, %v", view, err)
+	}
+	for _, edit := range []SpeakerEdit{
+		{Action: "rename", SpeakerID: "8", Name: "Zoë"},
+		{Action: "assign", SpeakerID: "7", TurnIndex: 0},
+	} {
+		edit.Generation, edit.Revision = status.Generation, view.Revision
+		if view, err = f.service.EditFileSpeakers(edit); err != nil {
+			t.Fatal(err)
+		}
+	}
+	format := SpeakerFormat{Generation: status.Generation, Revision: view.Revision, View: diarization.Combined}
+	if err := f.service.CopyFileSpeakers(format); err != nil ||
+		!strings.HasPrefix(f.input.text, "Speaker 7: w1\n") || !strings.HasSuffix(f.input.text, "\nZoë: w8") {
+		t.Fatalf("export = %q, %v", f.input.text, err)
+	}
+	if entries := f.store.Entries(); len(entries) != 1 || entries[0].Text != f.input.text {
+		t.Fatal("history lost a high-numbered speaker")
 	}
 }
 

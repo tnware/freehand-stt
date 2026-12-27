@@ -174,6 +174,9 @@ func TestSpeakerLabelsFollowTheSelectedRuntime(t *testing.T) {
 		"speaker model removed": func(t *testing.T, f *availabilityFixture) {
 			f.edit(t, "speech", func(i *managedruntime.Instance) { i.DiarizationModel = "" })
 		},
+		"speaker model replaced": func(t *testing.T, f *availabilityFixture) {
+			f.edit(t, "speech", func(i *managedruntime.Instance) { i.DiarizationModel = "nemotron-3-diarization" })
+		},
 		"speech model changed": func(t *testing.T, f *availabilityFixture) {
 			f.edit(t, "speech", func(i *managedruntime.Instance) { i.Model = "parakeet-tdt" })
 		},
@@ -194,6 +197,14 @@ func TestSpeakerLabelsFollowTheSelectedRuntime(t *testing.T) {
 			}
 		})
 	}
+	t.Run("replacement loaded", func(t *testing.T) {
+		f := newAvailabilityFixture(t)
+		f.edit(t, "speech", func(i *managedruntime.Instance) { i.DiarizationModel = "nemotron-3-diarization" })
+		f.loaded.DiarizationModel = "nemotron-3-diarization"
+		if !f.files.CurrentFileTranscription().DiarizationAvailable {
+			t.Fatal("replacement speaker model was not offered once loaded")
+		}
+	})
 	t.Run("stopped", func(t *testing.T) {
 		f := newAvailabilityFixture(t)
 		f.running = false

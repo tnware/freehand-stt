@@ -410,20 +410,31 @@ describe("optional speaker labels", () => {
       },
     ],
   });
-  const speakers = model("sortformer", {
-    contracts: [
-      {
-        role: Role.Diarization,
-        compatibilityProfile: CompatibilityID.NeMoSpeechV1,
-        modelProfile: ID.Sortformer,
-        behavior: { ...behavior, id: ID.Sortformer },
-      },
-    ],
-  });
+  const diarizer = (id: string, profile: ID, extra: Partial<Model> = {}) =>
+    model(id, {
+      ...extra,
+      contracts: [
+        {
+          role: Role.Diarization,
+          compatibilityProfile: CompatibilityID.NeMoSpeechV1,
+          modelProfile: profile,
+          behavior: { ...behavior, id: profile },
+        },
+      ],
+    });
+  const speakers = diarizer("sortformer", ID.Sortformer);
+  const preferred = diarizer(
+    "nemotron-3-diarization",
+    ID.Nemotron3Diarization,
+    {
+      recommended: true,
+      sizeBytes: 107_012_128,
+    },
+  );
   const engine: ProviderDescriptor = {
     ...provider,
     id: ProviderID.NeMoSpeechCPP,
-    models: [speakers, recognition],
+    models: [preferred, speakers, recognition],
   };
   async function installed() {
     const app = computer("", engine);
@@ -476,6 +487,83 @@ describe("optional speaker labels", () => {
       diarizationModel: "",
     });
   });
+
+  it("never offers a recommended speaker model as a task or as transcription", () => {
+    for (const task of ["voice", "file", "cleanup", "speech"] as const)
+      expect(
+        localSetupOptions([engine], task).map((item) => item.model.id),
+      ).not.toContain(preferred.id);
+    const voice = model("magpie-tts", {
+      contracts: [
+        {
+          role: Role.Speech,
+          compatibilityProfile: CompatibilityID.NeMoSpeechV1,
+          modelProfile: ID.MagpieTTS,
+          behavior,
+        },
+      ],
+    });
+    const plan = localSetupPlan(
+      {
+        provider: { ...engine, models: [preferred, voice, recognition] },
+        model: voice,
+      },
+      [],
+      null,
+    );
+    expect(plan).toMatchObject({
+      model: recognition.id,
+      speechModel: voice.id,
+      diarizationModel: "",
+    });
+  });
+
+  it("switches one speaker model for the other and downloads only the new one", async () => {
+    const { calls, state, plan, setup } = await installed();
+    expect(await setup.run(plan(speakers))).toBe(true);
+    const before = state.instances[0].instance;
+    calls.length = 0;
+    const change = plan(preferred);
+    expect(change).toMatchObject({
+      model: recognition.id,
+      diarizationModel: preferred.id,
+      downloads: [preferred],
+      totalBytes: preferred.sizeBytes,
+      stopFirst: true,
+      task: null,
+    });
+    expect(await setup.run(change)).toBe(true);
+    expect(calls).toEqual(["stop", "save nemotron-3.5", "download", "start"]);
+    expect(state.instances[0].instance).toEqual({
+      ...before,
+      diarizationModel: preferred.id,
+    });
+    // The replaced files stay, so going back needs no download.
+    expect(plan(speakers)).toMatchObject({ downloads: [], stopFirst: true });
+  });
+
+  it.each(["download", "cancel"])(
+    "returns to the earlier speaker model after a %s stops the switch",
+    async (reason) => {
+      const { calls, state, plan, setup, fail, hold } = await installed();
+      expect(await setup.run(plan(speakers))).toBe(true);
+      const before = state.instances[0].instance;
+      calls.length = 0;
+      if (reason === "download") {
+        fail("download");
+        expect(await setup.run(plan(preferred))).toBe(false);
+      } else {
+        hold("download");
+        const running = setup.run(plan(preferred));
+        await vi.waitFor(() => expect(calls).toContain("download"));
+        await setup.cancel();
+        expect(await running).toBe(false);
+      }
+      expect(state.instances[0].instance).toEqual(before);
+      expect(state.instances[0].status.state).toBe("running");
+      expect(calls.at(-1)).toBe("start");
+    },
+  );
 
   it.each(["running", "stopped"])(
     "restores a %s engine when the companion download fails",

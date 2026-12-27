@@ -89,7 +89,9 @@ test("copy commits a focused name and confirms the edited revision", async ({
   await transcribe(page);
   await editor(page, 1).fill("Jo");
   await button(page, "Copy").click();
-  await expect(page.getByLabel("Fixture clipboard")).toContainText("Jo: Can we");
+  await expect(page.getByLabel("Fixture clipboard")).toContainText(
+    "Jo: Can we",
+  );
   await expect(button(page, "Copied")).toBeVisible();
 });
 
@@ -142,6 +144,26 @@ test("activity shows independent, overlapping measurements and history keeps cor
   await expect
     .poll(() => result.evaluate((node) => node.scrollWidth - node.clientWidth))
     .toBe(0);
+});
+
+test("eight speakers can be renamed, reassigned and copied", async ({
+  page,
+}) => {
+  await selectFile(page, "eight");
+  await transcribe(page);
+  await expect(editor(page, 8)).toBeVisible();
+  await editor(page, 8).fill("Zoë");
+  await editor(page, 8).press("Enter");
+  await turn(page, 1).selectOption({ label: "Speaker 7" });
+  await page.setViewportSize({ width: 540, height: 700 });
+  const result = page.getByRole("region", { name: "Current result" });
+  await expect
+    .poll(() => result.evaluate((node) => node.scrollWidth - node.clientWidth))
+    .toBe(0);
+  await button(page, "Copy").click();
+  const clipboard = page.getByLabel("Fixture clipboard");
+  await expect(clipboard).toContainText("Speaker 7: Turn 1");
+  await expect(clipboard).toContainText("Zoë: Turn 8");
 });
 
 test("unsupported profiles keep plain transcription only", async ({ page }) => {

@@ -42,14 +42,22 @@ export function speakerFixture(
       timing: { start: 16, end: 19.6 },
     },
   ].map((turn) => ({ ...turn, originalSpeakerId: turn.speakerId }));
+  const roster = scenario === "eight" ? [..."abcdefgh"] : ["a", "b", "c"];
   const turns =
-    scenario === "untimed"
-      ? Array.from({ length: 65 }, (_, index) => ({
-          ...sample[index % sample.length],
-          timing: null,
+    scenario === "eight"
+      ? roster.map((id, index) => ({
+          speakerId: id,
+          originalSpeakerId: id,
           text: "Turn " + (index + 1),
+          timing: { start: index * 2, end: index * 2 + 1.5 },
         }))
-      : sample;
+      : scenario === "untimed"
+        ? Array.from({ length: 65 }, (_, index) => ({
+            ...sample[index % sample.length],
+            timing: null,
+            text: "Turn " + (index + 1),
+          }))
+        : sample;
   const raw = turns.map((turn) => turn.text).join(" ");
   let result: SpeakerResult;
   function format({
@@ -140,7 +148,7 @@ export function speakerFixture(
       result = {
         generation: getSession().files.status.generation + 1,
         revision: 1,
-        speakers: ["a", "b", "c"].map((id, index) => ({
+        speakers: roster.map((id, index) => ({
           id,
           name: "",
           label: "Speaker " + (index + 1),

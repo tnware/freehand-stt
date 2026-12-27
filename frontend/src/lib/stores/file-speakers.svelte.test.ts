@@ -255,6 +255,30 @@ describe("speaker timeline", () => {
     );
   });
 
+  it("gives each of eight speakers its own labelled lane", () => {
+    const ids = Array.from({ length: 8 }, (_, index) => String(index + 1));
+    const timeline = speakerTimeline(
+      {
+        ...first,
+        activity: null,
+        speakers: ids.map((id) => ({ id, name: "", label: `Speaker ${id}` })),
+        turns: ids.map((id, index) => ({
+          text: id,
+          timing: { start: index, end: index + 1 },
+          speakerId: id,
+          originalSpeakerId: id,
+        })),
+      },
+      false,
+    );
+    expect(timeline.lanes.map((lane) => lane.id)).toEqual(ids);
+    expect(new Set(timeline.lanes.map((lane) => lane.color)).size).toBe(8);
+    expect(timeline.lanes.every((lane) => lane.count === 1 && lane.path)).toBe(
+      true,
+    );
+    expect(timeline.byId.get("8")?.label).toBe("Speaker 8");
+  });
+
   it("renders exact start, sub-second and multi-hour timestamps", () => {
     expect(speakerTime(0)).toBe("00:00");
     expect(speakerTime(9.05)).toBe("00:09.05");

@@ -122,10 +122,14 @@
     entry.unavailableReason || "This engine cannot run on this computer",
   );
   const controlsLocked = $derived(!supported || locked || running);
+  // The current speaker model is about to be replaced, so it may be missing.
   const canAddSpeakers = $derived(
     installed &&
       row &&
-      runtimeModelsDownloaded(row.instance, models) &&
+      runtimeModelsDownloaded(
+        { ...row.instance, diarizationModel: "" },
+        models,
+      ) &&
       supportsSpeakerLabels(
         entry.models?.find((model) => model.id === row.instance.model),
       ),
@@ -239,7 +243,7 @@
     {!supported
       ? "This engine cannot run on this computer. You can still look through its models."
       : entry.models?.some(isDiarizationRuntimeModel)
-        ? "One transcription model runs at a time. Speaker labels and text to speech are optional."
+        ? "One transcription model runs at a time. One speaker model and text to speech are optional."
         : entry.models?.some(isSpeechRuntimeModel)
           ? "One speech-to-text model runs at a time. A text-to-speech model can run beside it."
           : entry.models?.some(isCleanupRuntimeModel) &&
@@ -452,9 +456,12 @@
                               size="xs"
                               aria-label={`${model.installed ? "Use" : "Download and use"} ${model.name}`}
                               disabled={locked}
-                              title={running && replaces
-                                ? "Replaces the running model"
-                                : undefined}
+                              title={isDiarizationRuntimeModel(model) &&
+                              row?.instance.diarizationModel
+                                ? "Replaces the current speaker model"
+                                : running && replaces
+                                  ? "Replaces the running model"
+                                  : undefined}
                               onclick={() => onUse(model)}
                               >{#if !model.installed}<DownloadIcon
                                   class="size-3"
