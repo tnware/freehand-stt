@@ -21,6 +21,7 @@
     resources,
     now,
     toggleShortcut = "",
+    setupCompleted = true,
     connectionState,
     connectionDetails,
     disabled = false,
@@ -38,6 +39,7 @@
     resources?: ResourceState;
     now: number;
     toggleShortcut?: string;
+    setupCompleted?: boolean;
     connectionState: TaskConnectionStatus;
     connectionDetails: TaskConnectionDetails;
     disabled?: boolean;
@@ -89,7 +91,11 @@
       case State.Failed:
         return { label: "Dictation failed", live: false, tone: "bad" };
       default:
-        return { label: "Ready", live: false, tone: "idle" };
+        return {
+          label: setupCompleted ? "Ready" : "Not set up yet",
+          live: false,
+          tone: "idle",
+        };
     }
   });
 </script>
@@ -125,7 +131,7 @@
           >{clock}</span
         >
       {/if}
-      {#if !capture.live && toggleShortcut}
+      {#if !capture.live && toggleShortcut && setupCompleted}
         <span class="hidden min-[760px]:inline">
           <ShortcutKeys value={toggleShortcut} label="Recording shortcut" />
         </span>

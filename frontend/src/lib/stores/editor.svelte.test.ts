@@ -619,12 +619,12 @@ describe("SettingsEditor connection metadata", () => {
     const session = createEditor(serviceWithStatus(() => CancellablePromise.resolve(idle)));
     await session.editor.load();
     await session.editor.refreshDevices();
-    session.messages.notice = "Settings saved and active.";
+    session.messages.notice = "Settings saved.";
 
     await session.editor.testConnection(session.editor.applied, "", false);
 
     expect(session.editor.connection).toEqual(connectionResult);
-    expect(session.messages.notice).toBe("Settings saved and active.");
+    expect(session.messages.notice).toBe("Settings saved.");
   });
 
   it("sends focused post-processing metadata and local option checks", async () => {

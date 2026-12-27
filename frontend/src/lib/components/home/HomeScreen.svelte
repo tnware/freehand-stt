@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { setContext } from "svelte";
+  import { setContext, untrack } from "svelte";
   import MicIcon from "@lucide/svelte/icons/mic";
   import FileAudioIcon from "@lucide/svelte/icons/file-audio";
   import Volume2Icon from "@lucide/svelte/icons/volume-2";
@@ -31,6 +31,8 @@
   import type { Session } from "$lib/stores/session.svelte";
   import type { Message } from "$lib/utils/messages";
   import { isFailure, statusMessage } from "$lib/utils/status";
+  import { reusableConnection } from "$lib/utils/connectionSetup";
+  import { runtimeWorkflowTargets } from "$lib/utils/runtimeWorkflowUse";
   import { appReadiness, readinessVisible } from "$lib/utils/readiness";
   import { runtimePresentation } from "$lib/utils/managedRuntime";
   import { taskConnectionDetails } from "$lib/utils/connection";
@@ -173,6 +175,41 @@
         )
       : null,
   );
+  const reusePurpose = $derived(
+    inputMode === "file" ? Purpose.Transcription : Purpose.Voice,
+  );
+  const reuse = $derived.by(() => {
+    const offer =
+      runtimeSettings && reusableConnection(runtimeSettings, reusePurpose);
+    return offer
+      ? {
+          name: offer.connection.name,
+          model: offer.model,
+          from: runtimeWorkflowTargets[
+            offer.from === Purpose.Voice ? "voice" : "file"
+          ].label,
+        }
+      : null;
+  });
+  // Setup is over once every check passes; a page with only "Finish" on it
+  // would be one more click with nothing to decide. The button stays as the
+  // way forward if this save fails.
+  let setupFinishTried = false;
+  $effect(() => {
+    if (
+      !active ||
+      openSection ||
+      inputMode !== "voice" ||
+      !readiness?.canComplete ||
+      setupFinishTried ||
+      session.editor.dirty ||
+      session.editor.saving ||
+      session.editor.connectionDraft !== null
+    )
+      return;
+    setupFinishTried = true;
+    untrack(() => void session.editor.completeSetup());
+  });
   let dismissedRecoveryKey = $state("");
   function addConnection(purpose: Purpose) {
     if (quickSettingsDisabled) return;
@@ -339,7 +376,7 @@
         aria-label="Close task settings"
         onclick={() => (taskSettingsOpen = false)}
       ></button>{/if}
-    {#if session.editor.draft && (workbench || !compact.current || taskSettingsOpen) && (inputMode === "tts" || !readiness?.initialSetup)}
+    {#if session.editor.draft && (workbench || !compact.current || taskSettingsOpen) && (inputMode === "tts" || openSection || !readiness?.initialSetup)}
       {@const workflowSection =
         inputMode === "file"
           ? "server"
@@ -620,6 +657,11 @@
                           : Purpose.Voice,
                       )}
                     embedded
+                    {reuse}
+                    onReuse={() =>
+                      void session.editor.reuseConnection(reusePurpose)}
+                    hasConnections={!!runtimeSettings?.savedConnections.entries
+                      ?.length}
                     {readiness}
                     task={inputMode === "file" ? "file" : "voice"}
                     saving={session.editor.saving ||

@@ -22,7 +22,7 @@ describe("compatibility profile picker options", () => {
     const { body } = render(CompatibilityProfilePicker, { props });
     expect(body).toContain("LocalAI");
     expect(body).toContain("Dedicated support is not implemented.");
-    expect(body).toContain("This saved profile is unavailable");
+    expect(body).toContain("This saved server type is unavailable");
     expect(props.value).toBe(ID.LocalAI);
   });
 });

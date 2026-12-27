@@ -2,11 +2,28 @@ import type {
   InstanceStatus,
   ProviderDescriptor,
 } from "$bindings/managedruntime";
+import { Role } from "$bindings/compatibility";
 import {
   backendLabel,
   isSpeechRuntimeModel,
   runtimePresentation,
 } from "./managedRuntime";
+
+/** What an engine is for, in the words the workflows use. */
+export function runtimePurpose(entry: ProviderDescriptor): string {
+  const roles = new Set(
+    entry.models?.flatMap(
+      (model) => model.contracts?.map((contract) => contract.role) ?? [],
+    ),
+  );
+  return [
+    roles.has(Role.Transcription) && "Speech to text",
+    roles.has(Role.PostProcessing) && "Cleanup",
+    roles.has(Role.Speech) && "Text to speech",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 /** Read-only setup guidance. A recommendation never becomes a saved selection. */
 export function runtimeSidebarContext(

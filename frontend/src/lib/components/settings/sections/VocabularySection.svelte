@@ -142,7 +142,7 @@
       maxlength={16384}
       aria-describedby="vocabulary-help vocabulary-size"
       aria-invalid={bytes > 16384}
-      placeholder="One name or phrase per line"
+      placeholder={"Okonkwo\nKubernetes\nSan Luis Obispo"}
     />
     <div
       class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"

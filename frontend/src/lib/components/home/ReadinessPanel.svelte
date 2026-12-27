@@ -22,6 +22,9 @@
   let {
     readiness,
     serverControls,
+    reuse,
+    onReuse,
+    hasConnections = true,
     providers = [],
     instances = [],
     onManageRuntime,
@@ -38,6 +41,11 @@
   }: {
     readiness: Readiness;
     serverControls?: Snippet;
+    /** The other workflow's server, offered before starting from nothing. */
+    reuse?: { name: string; model: string; from: string } | null;
+    onReuse?: () => void;
+    /** Without a saved connection there is nothing to pick from. */
+    hasConnections?: boolean;
     providers?: ProviderDescriptor[];
     instances?: InstanceStatus[];
     onManageRuntime?: (providerID?: string, instanceID?: string) => void;
@@ -110,6 +118,12 @@
         : "Set up dictation"
       : recoveryTitle,
   );
+  const hasOptions = $derived(
+    !!configuredServer ||
+      !!existingSetup ||
+      (!!serverControls && hasConnections) ||
+      !readiness.initialSetup,
+  );
   function proceed() {
     if (busy) return;
     if (action.kind === "complete") onComplete();
@@ -154,8 +168,10 @@
                     ? "Check your connection and recording settings."
                     : "Check your connection before transcribing audio files."
                   : task === "voice"
-                    ? "Install a local speech model or connect to a transcription service."
-                    : "Choose a model for transcribing audio files."}
+                    ? "Freehand needs a speech model to turn your voice into text. Run one on this computer, or connect to a server you already use."
+                    : reuse
+                      ? `Use the same server as ${reuse.from}, or choose another.`
+                      : "Choose where audio files are transcribed."}
           </p>
         </div>
       </header>
@@ -231,6 +247,19 @@
           </Button>
         </section>
       {/if}
+      {#if reuse && onReuse && !configuredServer}
+        <section class="local-choice" aria-label="Use an existing connection">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <h3 class="content-section-title">Same as {reuse.from}</h3>
+              <p class="content-meta mt-1 break-words">
+                {[reuse.name, reuse.model].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            <Button disabled={busy} onclick={onReuse}>Use {reuse.name}</Button>
+          </div>
+        </section>
+      {/if}
       {#if onManageRuntime && !configuredServer && !existingSetup}
         <section class="local-choice" aria-label="Local speech setup">
           <div class="local-heading">
@@ -239,7 +268,8 @@
                 ? "Connect to a speech server"
                 : "Run on this computer"}
             </h3>
-            {#if localRecommendation}<span class="recommendation-label"
+            {#if localRecommendation && !reuse}<span
+                class="recommendation-label"
                 >Recommended</span
               >{/if}
           </div>
@@ -282,7 +312,8 @@
                 onclick={onChooseServer}>Use a server</Button
               >{/if}
             <Button
-              variant={localSetup.availability === "available" &&
+              variant={!reuse &&
+              localSetup.availability === "available" &&
               action.kind === "settings" &&
               action.step === "server"
                 ? "default"
@@ -317,7 +348,7 @@
           >
         </div>
       {/if}
-      <div class="welcome-options">
+      <div class="welcome-options" class:divided={hasOptions}>
         {#if (configuredServer || existingSetup) && (onManageRuntime || onChooseServer)}
           <Disclosure title="Other connection options">
             <div class="flex flex-wrap gap-2 py-2">
@@ -335,7 +366,7 @@
             </div>
           </Disclosure>
         {/if}
-        {#if serverControls}
+        {#if serverControls && hasConnections && !reuse}
           <Disclosure
             title="Connection and model"
             description="On your computer, your server, or a provider."
@@ -352,17 +383,17 @@
             onclick={onDismiss}>Back to workspace</Button
           >
         {/if}
-        <Disclosure title="Setup details">
-          <p class="content-meta py-2">
-            Connection checks read server metadata only. Your first
-            transcription confirms that the selected model can run.
-          </p>
-          <div class="divide-y divide-hairline">
-            {#each readiness.steps as step (step.id)}{@render readyStep(
-                step,
-              )}{/each}
-          </div>
-        </Disclosure>
+        {#if configuredServer}<Disclosure title="Setup details">
+            <p class="content-meta py-2">
+              Connection checks read server metadata only. Your first
+              transcription confirms that the selected model can run.
+            </p>
+            <div class="divide-y divide-hairline">
+              {#each readiness.steps as step (step.id)}{@render readyStep(
+                  step,
+                )}{/each}
+            </div>
+          </Disclosure>{/if}
       </div>
     </div>
   {:else}
@@ -570,7 +601,7 @@
   .welcome-action {
     margin-block: 1.25rem;
   }
-  .welcome-options {
+  .welcome-options.divided {
     margin-top: 0.75rem;
     border-top: 1px solid var(--hairline);
   }

@@ -11,7 +11,6 @@
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Separator } from "$lib/components/ui/separator";
-  import SidebarHeader from "$lib/components/shell/SidebarHeader.svelte";
   import {
     HistoryProcessingStatus,
     HistoryResponseMode,
@@ -40,9 +39,16 @@
     if (milliseconds < 1000) return `${milliseconds.toLocaleString()} ms`;
     const seconds = milliseconds / 1000;
     if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)} s`;
-    const minutes = Math.floor(seconds / 60);
-    const remainder = Math.round(seconds % 60);
-    return `${minutes}m ${remainder}s`;
+    const total = Math.round(seconds);
+    const parts = [
+      [Math.floor(total / 3600), "h"],
+      [Math.floor((total % 3600) / 60), "m"],
+      [total % 60, "s"],
+    ] as const;
+    return parts
+      .filter(([value]) => value)
+      .map(([value, unit]) => `${value}${unit}`)
+      .join(" ");
   };
 
   const bytes = (value?: number): string => {
@@ -170,9 +176,7 @@
   <div
     class="history-details flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
   >
-    {#if embedded}
-      <SidebarHeader title="Transcription details" heading />
-    {:else}
+    {#if !embedded}
       <header class="shrink-0 border-b border-hairline bg-layer-fill px-3 py-3">
         <div class="flex items-start justify-between gap-4">
           <div class="min-w-0">

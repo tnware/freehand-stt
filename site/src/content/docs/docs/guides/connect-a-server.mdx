@@ -15,8 +15,8 @@ Have these details ready before opening the connection editor:
 
 | Detail | What to enter |
 | --- | --- |
-| Base URL | The API prefix, usually `https://speech.example.com/v1`; **not** the full operation URL |
-| Backend profile | The server software, such as Speaches or vLLM |
+| Server address | The API prefix, usually `https://speech.example.com/v1`; **not** the full operation URL |
+| Server type | The server software, such as Speaches or vLLM |
 | Model ID | The exact ID expected by the server; whisper.cpp uses its already-loaded model |
 | Authentication | **None** or **API key**, according to the server |
 | Gateway requirements | Any additional non-secret transcription headers or custom health path |
@@ -33,8 +33,8 @@ API prefix and append `/audio/transcriptions`.
 
 1. **Open the task's Transcription page.** Use **Voice and speed** for speech, or
    **Cleanup** for cleanup.
-2. **Choose Add connection…** in its connection picker. Enter a name, backend
-   profile, base URL, and any required authentication.
+2. **Choose Add connection…** in its connection picker. Choose the server
+   type, then enter its address and any required authentication.
 3. **Choose Save and return.** The saved connection is selected for this task.
 4. **Choose the model and model profile**, review task options, and choose
    **Save**.
@@ -54,7 +54,7 @@ for reuse, switching, and editing shared server details.
 
 ## Choose a compatibility profile
 
-**Backend** describes the server's API. **Model profile**, chosen separately in
+**Server type** describes the server's API. **Model profile**, chosen separately in
 task settings, describes model behavior and exposes supported controls. Neither
 choice is inferred from a model name or URL.
 
@@ -128,9 +128,10 @@ or copying.
 
 ## Local and LAN servers
 
-For `http://127.0.0.1:8000/v1` or a private address such as
-`http://192.168.1.50:8000/v1`, explicitly enable **Allow HTTP for this connection**.
-Freehand otherwise rejects plaintext requests.
+A server on this computer, such as `http://127.0.0.1:8000/v1`, works without
+extra steps. For an `http://` address on another computer, such as
+`http://192.168.1.50:8000/v1`, turn on **Allow an unencrypted connection**. Freehand
+otherwise refuses to connect.
 
 :::caution[HTTP is unencrypted]
 Only allow HTTP on a network you trust. Audio, transcript text, and credentials
@@ -165,7 +166,7 @@ model-list metadata for other backends.
 
 </details>
 
-Initial **Voice** setup requires **Check connection** before **Finish setup**.
+Initial **Voice** setup finishes by itself after a successful **Check connection**.
 Afterward, the saved Voice connection is checked on launch and when relevant
 connection settings change. Correct a failed check and retry.
 

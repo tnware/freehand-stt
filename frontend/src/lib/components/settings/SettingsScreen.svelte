@@ -31,7 +31,7 @@
   import { sectionByID } from "$lib/navigation";
   import type { SettingsSectionID } from "$lib/navigation";
   import type { Session } from "$lib/stores/session.svelte";
-  import { State, FileTranscriptionPhase } from "$lib/state";
+  import { State, FileTranscriptionPhase, type Settings } from "$lib/state";
   import type { Message } from "$lib/utils/messages";
   import { shortcutCapture } from "$lib/stores/shortcutCapture.svelte";
 
@@ -72,7 +72,8 @@
     onClose: () => void;
     /** Leaves configuration for the runtime pane on the rail. */
     onOpenRuntimes?: () => void;
-    onSaved?: () => void;
+    /** `finished` is true when this save gave the workflow its first model. */
+    onSaved?: (finished: boolean) => void;
     saveReturnsToTask?: boolean;
     decisionOpen?: boolean;
     onNavigate?: (section: SettingsSectionID) => void;
@@ -145,6 +146,50 @@
             ? Purpose.Speech
             : null,
   );
+  // A selected server without a model cannot run anything, so the page says so
+  // instead of reporting that everything is saved.
+  function modelMissing(settings: Settings | null) {
+    if (!settings || !workflowPurpose) return false;
+    if (!settings.savedConnections.selected?.[workflowPurpose]) return false;
+    const target =
+      workflowPurpose === Purpose.Voice
+        ? settings.voiceTranscription
+        : workflowPurpose === Purpose.Cleanup
+          ? settings.postProcessing
+          : workflowPurpose === Purpose.Speech
+            ? settings.textToSpeech
+            : settings;
+    if (target.managedInstanceID || target.model.trim()) return false;
+    const profiles =
+      workflowPurpose === Purpose.Cleanup
+        ? settings.compatibilityProfiles.postProcessing
+        : workflowPurpose === Purpose.Speech
+          ? settings.compatibilityProfiles.speech
+          : settings.compatibilityProfiles.transcription;
+    return !profiles?.find((p) => p.id === target.compatibilityProfile)
+      ?.capabilities.serverLoadedModel;
+  }
+  const needsModel = $derived(modelMissing(session.editor.draft));
+  const modelFieldID = $derived(
+    active === "voice-transcription"
+      ? "voice-model"
+      : active === "server"
+        ? "model"
+        : "",
+  );
+  $effect(() => {
+    if (!visible || !modelFieldID || editingDisabled) return;
+    if (!untrack(() => modelMissing(session.editor.applied))) return;
+    const id = modelFieldID;
+    void tick().then(() => {
+      // Never take focus from something the user is already using.
+      if (document.activeElement && document.activeElement !== document.body)
+        return;
+      contentPane
+        ?.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
+        ?.focus({ preventScroll: true });
+    });
+  });
   $effect(() => {
     const purpose = workflowPurpose;
     const id =
@@ -274,9 +319,10 @@
   }
   async function saveSettings() {
     if (editingDisabled) return;
+    const finished = modelMissing(session.editor.applied) && !needsModel;
     if (await session.editor.save()) {
       shortcutCapture.markSaved();
-      onSaved();
+      onSaved(finished);
     } else await revealValidationIssue();
   }
 
@@ -318,11 +364,10 @@
 <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
   {#if !inspector}<SettingsNav
       {searchAllSettings}
-      onOpenChain={onClose}
       counts={{
         connections:
           session.editor.draft?.savedConnections.entries?.length ?? 0,
-        vocabulary: vocabularyTermCount,
+        ...(vocabularyTermCount ? { vocabulary: vocabularyTermCount } : {}),
       }}
       {active}
       {sections}
@@ -674,7 +719,9 @@
         >
           <span
             class="save-dot"
-            data-pending={dirty || editingDisabled ? "" : undefined}
+            data-pending={dirty || editingDisabled || needsModel
+              ? ""
+              : undefined}
             aria-hidden="true"
           ></span>
           <span>
@@ -682,9 +729,11 @@
               ? "Applying quick settings…"
               : session.editor.saving
                 ? "Saving changes…"
-                : dirty
-                  ? "Unsaved changes"
-                  : "All changes saved"}
+                : needsModel
+                  ? "Choose a model to finish setting this up"
+                  : dirty
+                    ? "Unsaved changes"
+                    : "All changes saved"}
           </span>
         </span>
         {#if session.editor.runtimeDirty && active !== "connections"}

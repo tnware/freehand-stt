@@ -72,13 +72,13 @@
 <div class="settings-stack">
   <SettingsCard>
     <SettingRow
-      title="Post-process completed transcripts"
+      title="Clean up transcripts"
       controlID="cleanup-enabled"
-      description="Clean raw transcripts with the selected connection and model. Failures preserve the raw transcript."
+      description="Fix punctuation, filler words and formatting with a language model. If cleanup fails, you still get the original."
       >{#snippet control()}<Switch
           id="cleanup-enabled"
           bind:checked={settings.postProcessing.enabled}
-          aria-label="Post-process completed transcripts"
+          aria-label="Clean up transcripts"
         />{/snippet}</SettingRow
     >
     {#if processor.managedInstanceID}

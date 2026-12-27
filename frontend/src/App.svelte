@@ -733,7 +733,7 @@
 <ConfigurationRecoveryDialog {session} />
 
 <div
-  class="fixed inset-0 flex flex-col overflow-hidden bg-transparent text-foreground"
+  class="app-shell fixed inset-0 flex flex-col overflow-hidden text-foreground"
 >
   <TitleBar
     platform={session.editor.applied?.platform}
@@ -892,6 +892,7 @@
     {now}
     toggleShortcut={(session.editor.applied ?? session.editor.draft)
       ?.toggleShortcut ?? ""}
+    setupCompleted={session.editor.applied?.setupCompleted ?? true}
     connectionState={footerStatus}
     connectionDetails={footerConnection}
     disabled={session.editor.saving ||

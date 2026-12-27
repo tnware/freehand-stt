@@ -361,12 +361,12 @@
           disabled={busy}
           onclick={() => leave(false)}><ArrowLeftIcon />All connections</Button
         >{/if}
-      <Button
-        variant="outline"
-        size="xs"
-        disabled={busy}
-        onclick={() => leave(true)}>Done</Button
-      >
+      {#if !editor.connectionDraft?.creating}<Button
+          variant="outline"
+          size="xs"
+          disabled={busy}
+          onclick={() => leave(true)}>Done</Button
+        >{/if}
     {/snippet}
   </PaneHeader>
   {#if loading}<p class="px-5 py-3 text-[13px] text-muted-foreground">

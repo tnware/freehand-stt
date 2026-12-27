@@ -3,6 +3,7 @@
   import { SETTINGS_NAVIGATION, type SettingsSectionID } from "$lib/navigation";
   import { Service as WindowingService } from "$bindings/windowing";
   import type { Settings } from "$lib/state";
+  import SettingsCard from "./SettingsCard.svelte";
   import { Button } from "$lib/components/ui/button";
   let { settings, voice = false }: { settings: Settings; voice?: boolean } =
     $props();
@@ -26,20 +27,21 @@
   }
 </script>
 
-<div class="form-row" data-shape="inline">
-  <div class="form-caption min-w-0">
-    <p class="form-label">Shared vocabulary</p>
-    <p class="form-help">
-      {enabled ? "On for supported models" : "Off for this workflow"}
-    </p>
-    {#if error}<p class="form-error" role="alert">{error}</p>{/if}
+<SettingsCard>
+  <div class="form-row" data-shape="inline">
+    <div class="form-caption min-w-0">
+      <p class="form-label">Vocabulary</p>
+      <p class="form-help">
+        {enabled
+          ? "On. Helps with names and unusual words."
+          : "Off. Add names and unusual words to listen for."}
+      </p>
+      {#if error}<p class="form-error" role="alert">{error}</p>{/if}
+    </div>
+    <div class="form-control">
+      <Button variant="outline" size="sm" aria-label="Vocabulary" onclick={open}
+        >Edit list</Button
+      >
+    </div>
   </div>
-  <div class="form-control">
-    <Button
-      variant="outline"
-      size="sm"
-      aria-label="Vocabulary"
-      onclick={open}>Edit list</Button
-    >
-  </div>
-</div>
+</SettingsCard>

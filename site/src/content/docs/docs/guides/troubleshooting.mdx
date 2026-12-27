@@ -23,7 +23,7 @@ charges, so Freehand does not automatically resubmit ordinary inference failures
 
 ## Setup does not complete
 
-**Voice** readiness and **Finish setup** apply to dictation. You can use Audio
+**Voice** readiness applies to dictation. You can use Audio
 file or Text to speech without completing Voice setup.
 
 | Task | Must be ready |
@@ -38,11 +38,11 @@ file or Text to speech without completing Voice setup.
    at the bottom of the page. First-run controls apply valid changes immediately.
 2. **Check the URL, model, and authentication.** Most base URLs include `/v1`;
    whisper.cpp uses the root and server-loaded model. Enter a required key in
-   **Connections**, and allow HTTP only for a trusted plaintext service.
+   **Connections**, and allow an unencrypted connection only on a network you trust.
 3. **Select an available microphone** or **System default** if the saved device
    is missing.
-4. **Return to Voice → Check connection / Check again**, then **Finish setup**
-   when ready.
+4. **Return to Voice → Check connection**. Setup finishes by itself
+   when everything is ready.
 
 </Steps>
 

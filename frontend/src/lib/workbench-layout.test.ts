@@ -25,7 +25,7 @@ describe("workbench layout preferences", () => {
     const layout = new WorkbenchLayout();
     layout.restore();
     expect(layout.primaryOpen).toBe(false);
-    expect(layout.bottomOpen).toBe(true);
+    expect(layout.bottomOpen).toBe(false);
     expect(layout.tab).toBe("recent");
     expect(layout.bottomSize).toBe(55);
     expect(layout.outputInstanceID).toBe("");
@@ -52,7 +52,7 @@ describe("workbench layout preferences", () => {
     layout.save();
     expect(JSON.parse(setItem.mock.calls[0][1])).toEqual({
       primaryOpen: true,
-      bottomOpen: true,
+      bottomOpen: false,
       tab: "output",
       bottomSize: 30,
     });
@@ -71,7 +71,7 @@ describe("workbench layout preferences", () => {
       layout.save();
     }).not.toThrow();
     expect(layout.tab).toBe("recent");
-    expect(layout.bottomOpen).toBe(true);
+    expect(layout.bottomOpen).toBe(false);
   });
 });
 
@@ -120,6 +120,7 @@ describe("temporary setup panel suppression", () => {
     const setItem = vi.fn();
     vi.stubGlobal("localStorage", { setItem });
     const layout = new WorkbenchLayout();
+    layout.bottomOpen = true;
     layout.tab = "diagnostics";
     layout.bottomSize = 42;
     const releaseFirst = layout.suppressBottomPanel();

@@ -255,7 +255,7 @@ html:root {
 }
 
 html:root {
-  &:not([data-material="mica"]) #app {
+  .app-shell {
     background: var(--chrome);
   }
   .title-bar,

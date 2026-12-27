@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import {
-    runtimeSetupGuidance,
     type RuntimeSetupIntent,
   } from "$lib/utils/runtimeSetupIntent";
   import type { WorkflowPane } from "$lib/panes";
@@ -22,7 +21,7 @@
   import RuntimeDetail from "./RuntimeDetail.svelte";
   import { Button } from "$lib/components/ui/button";
   import { runtimePresentation } from "$lib/utils/managedRuntime";
-  import { runtimeSidebarContext } from "$lib/utils/runtimeSidebar";
+  import { runtimePurpose, runtimeSidebarContext } from "$lib/utils/runtimeSidebar";
   import type { Session } from "$lib/stores/session.svelte";
 
   let {
@@ -50,8 +49,19 @@
   let recoveryID = $state("");
   let setupIntent = $state<RuntimeSetupIntent | null>(null);
 
+  const recommended = $derived(
+    localSpeechSetup(runtime.providers, runtime.instances).recommendation
+      ?.provider.id,
+  );
+  // The engine to start with leads; the rest keep their catalog order.
+  const providers = $derived(
+    runtime.providers.toSorted(
+      (a, b) =>
+        Number(b.id === recommended) - Number(a.id === recommended),
+    ),
+  );
   const rows = $derived(
-    runtime.providers.map((entry) => {
+    providers.map((entry) => {
       const installations = runtime.instances
         .filter((item) => item.instance.provider === entry.id)
         .toSorted((a, b) => a.instance.id.localeCompare(b.instance.id));
@@ -76,10 +86,6 @@
 
   // Land on something real: a running runtime first, then anything installed,
   // then the engine recommended for speech on this computer.
-  const recommended = $derived(
-    localSpeechSetup(runtime.providers, runtime.instances).recommendation
-      ?.provider.id,
-  );
   const active = $derived(
     rows.find((row) => row.entry.id === selected)?.entry.id ||
       rows.find((row) => row.instance?.status.state === "running")?.entry.id ||
@@ -147,47 +153,6 @@
     providerRows.find((row) => row.instance.id === recoveryID) ??
       providerRows[0],
   );
-  const currentContext = $derived.by(() => {
-    if (!current) return null;
-    const pending = runtime.pendingFor(
-      currentInstance?.instance.id ?? current.entry.id,
-    );
-    const problem = runtime.errorFor(
-      currentInstance?.instance.id ?? current.entry.id,
-    );
-    const general = runtimeSidebarContext(
-      current.entry,
-      currentInstance,
-      pending,
-      problem,
-    );
-    if (!setupPurpose) return general;
-    const setup = runtimeSetupGuidance(
-      setupPurpose,
-      current.entry,
-      currentInstance,
-      pending,
-      problem,
-    );
-    return {
-      ...general,
-      model: setup.selected
-        ? {
-            label: `Selected ${setup.label} model`,
-            name: setup.selected.name,
-            id: setup.selected.id,
-          }
-        : {
-            label: `${setup.label === "speech" ? "Speech" : "Cleanup"} model`,
-            name: "No model selected",
-            id: "",
-          },
-      speechModel: null,
-      heading: `Local ${setup.label} setup`,
-      next: setup.next,
-      detail: setup.detail,
-    };
-  });
   const workflowTarget = $derived(runtimeWorkflowTargets[workflow]);
   const workflowConnection = $derived(
     currentInstance
@@ -327,10 +292,15 @@
                 class="block break-words text-xs text-ink-quiet [overflow-wrap:anywhere]"
                 title={`${row.context.model.label}: ${row.context.model.name}`}
               >
-                {row.context.model.label === "Recommended model"
-                  ? "Recommended: "
-                  : ""}{row.context.model.name}
+                {runtimePurpose(row.entry)}
               </span>
+              {#if row.instance}<span
+                  class="block break-words text-xs text-ink-quiet [overflow-wrap:anywhere]"
+                  >{row.context.model.name}</span
+                >{:else if row.entry.id === recommended}<span
+                  class="block text-xs text-ink-quiet"
+                  >Recommended for this computer</span
+                >{/if}
               <span class="mt-0.5 block">
                 <RuntimeStatus
                   view={row.view}
@@ -368,55 +338,6 @@
         </p>
       {/if}
 
-      {#if currentContext}
-        <section
-          class="mt-2 space-y-3 border-t border-hairline px-3 pt-3 pb-4"
-          aria-label="Runtime setup summary"
-        >
-          <div>
-            <p class="content-kicker mb-1">{currentContext.model.label}</p>
-            <p
-              class="break-words text-[13px] font-medium text-foreground [overflow-wrap:anywhere]"
-              title={currentContext.model.id}
-            >
-              {currentContext.model.name}
-            </p>
-            {#if currentContext.speechModel}
-              <p class="mt-2 text-xs text-muted-foreground">
-                Selected speech model
-              </p>
-              <p
-                class="mt-0.5 break-words text-xs text-secondary-foreground [overflow-wrap:anywhere]"
-                title={currentContext.speechModel.id}
-              >
-                {currentContext.speechModel.name}
-              </p>
-            {/if}
-          </div>
-          <div>
-            <p class="content-kicker mb-1">{currentContext.heading}</p>
-            <p class="text-[13px] font-medium text-foreground">
-              {currentContext.next}
-            </p>
-            {#if currentContext.detail}
-              <p
-                class="mt-1 break-words text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
-              >
-                {currentContext.detail}
-              </p>
-            {/if}
-          </div>
-          {#if currentContext.binary}
-            <p
-              class="flex items-start gap-1.5 text-xs text-ink-quiet"
-              title="Installed runtime binary"
-            >
-              <CpuIcon class="mt-px size-3 shrink-0" aria-hidden="true" />
-              <span class="min-w-0 break-words">{currentContext.binary}</span>
-            </p>
-          {/if}
-        </section>
-      {/if}
     </div>
   </SidebarContribution>
 

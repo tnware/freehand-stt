@@ -19,11 +19,12 @@ For your first server's required values, use [Connect a speech server](../connec
 
 1. **Open the task's Transcription page**, **Voice and speed** for speech, or
    **Cleanup** for cleanup. Choose **Add connection…** from its connection picker.
-2. **Name the connection and enter its server details.** Choose **Backend**, base
-   URL, and authentication. The task you came from is already selected as a use.
-3. **Review available workflows.** Expand **Available in … workflows** only to
+2. **Enter the server details.** Choose **Server type**, then enter the address
+   and authentication. A name is optional. The task you came from is already selected as a use.
+3. **Review what it is used for.** Expand **Used for …** only to
    enable other operations your deployment exposes. This does not select it for
-   those tasks. Allow HTTP explicitly only for a trusted plaintext server.
+   those tasks. For an `http://` address on another computer, turn on
+   **Allow an unencrypted connection** only if you trust the network.
 4. **Choose Save and return.** The connection is saved and selected for this task.
 5. **Choose the model and model profile**, then **Save**.
    whisper.cpp uses its server-loaded model. Choose **Done** to return.
@@ -41,7 +42,7 @@ and set **After saving → Save for later**. Choose **Save connection** to creat
 an inactive entry. To use it immediately, choose a workflow under **After saving**
 and use **Save and return** instead.
 
-If Save is unavailable, check the message for a missing name, URL, or supported
+If Save is unavailable, check the message for a missing address or supported
 use. Existing entries use **Save connection** for edits and **Cancel** to leave.
 
 ## What goes where?
@@ -49,14 +50,14 @@ use. Existing entries use **Save connection** for edits and **Cancel** to leave.
 | In Connections | In workflow options |
 | --- | --- |
 | Name and supported uses | Active connection |
-| Backend profile and base URL | Model, model profile, and language |
+| Server type and server address | Model, model profile, and language |
 | Authentication and stored key | Cleanup preset and instructions |
-| Allow HTTP | Voice, speed, and feature enable switches |
+| Unencrypted connection permission | Voice, speed, and feature enable switches |
 | Transcription health path and headers | Timeouts and model/backend options |
 
 :::caution[Shared edits affect every task using the connection]
-Renaming or replacing a key keeps remembered model options. Changing the URL or
-backend clears model selections and remembered options; choose models again for
+Renaming or replacing a key keeps remembered model options. Changing the address or
+server type clears model selections and remembered options; choose models again for
 the new server. Requests already running keep their original settings.
 :::
 

@@ -35,6 +35,7 @@
   import PanelTabs from "$lib/components/shell/PanelTabs.svelte";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import {
+    modelSize,
     backendLabel,
     runtimePresentation,
     runtimeModelSelection,
@@ -232,6 +233,17 @@
     recommendation ? chosenBackend : (status?.backend ?? ""),
   );
 
+  // The engine only; the model is a separate, later download.
+  const downloadBytes = $derived(
+    (entry.source?.artifacts ?? [])
+      .filter(
+        (artifact) =>
+          artifact.backend === chosenBackend &&
+          artifact.os === recommendation?.os &&
+          artifact.architecture === recommendation?.architecture,
+      )
+      .reduce((total, artifact) => total + artifact.sizeBytes, 0),
+  );
   let installedOptions = $state<BinaryOptions | null>(null);
   const binary = $derived(runtimeBinaryContext(status, installedOptions));
   let checkingInstalledOptions = $state(false);
@@ -389,7 +401,6 @@
           >
         {:else if !running && !selectedModelsReady}
           <Button
-            variant="outline"
             size="xs"
             aria-label={setup
               ? `Download selected ${downloadLabel}`
@@ -403,7 +414,7 @@
           >
         {:else}
           <Button
-            variant="outline"
+            variant={running ? "outline" : "default"}
             size="xs"
             disabled={actionLocked}
             onclick={() =>
@@ -549,7 +560,7 @@
                   : "Choose a supported runtime or connect to a speech server.")}
             </p>
           </div>
-          {#if entry.supported}
+          {#if entry.supported && !recommendation}
             <Button
               size="sm"
               disabled={actionLocked ||
@@ -559,11 +570,9 @@
               onclick={reviewInstall}
               ><DownloadIcon class="size-3" />{probing
                 ? "Checking…"
-                : recommendation
-                  ? "Re-check"
-                  : "Install"}</Button
+                : "Install"}</Button
             >
-          {:else}<Button variant="outline" size="sm" onclick={onOpenConnections}
+          {:else if !entry.supported}<Button variant="outline" size="sm" onclick={onOpenConnections}
               >Use a connection</Button
             >{/if}
         </div>
@@ -578,9 +587,7 @@
             <p class="content-section-title">
               Recommended: {backendLabel(recommendation.recommendedBackend)}
             </p>
-            <p class="mt-0.5 font-mono text-xs text-ink-quiet">
-              {recommendation.os} · {recommendation.architecture} · {recommendation.reason}
-            </p>
+            <p class="content-meta mt-0.5">{recommendation.reason}</p>
             <div class="mt-2.5 flex flex-wrap gap-1.5">
               <Button
                 variant={binaryChoice === "auto" ? "soft" : "outline"}
@@ -602,27 +609,21 @@
                   >{backendLabel(option.backend)}</Button
                 >{/each}
             </div>
-            {#if choiceAvailable}<p
-                class="content-meta mt-3"
-                aria-label="Selected installation backend"
-              >
-                Will install: <strong class="font-medium text-foreground"
-                  >{backendLabel(chosenBackend)}</strong
-                >
-              </p>{/if}
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-ink-quiet">
-                Downloads on install · checksum pinned
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <p class="mr-auto text-xs text-ink-quiet">
+                {downloadBytes
+                  ? `${modelSize(downloadBytes)} download, plus the model you choose next.`
+                  : "You choose a model to download next."}
               </p>
               <Button
+                variant="outline"
+                size="sm"
+                onclick={() => (recommendation = null)}>Not now</Button
+              ><Button
                 size="sm"
                 disabled={actionLocked || runtime.busy || !choiceAvailable}
                 onclick={() => confirmInstall(chosenBackend)}
                 >Download and install</Button
-              ><Button
-                variant="ghost"
-                size="sm"
-                onclick={() => (recommendation = null)}>Not now</Button
               >
             </div>
           </section>

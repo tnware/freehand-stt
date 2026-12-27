@@ -16,7 +16,7 @@ type fileStreamingCapabilityKey struct {
 	Model    string
 }
 
-const fileStreamingUnavailableNotice = "Streaming is unavailable for this endpoint and model. New requests will use completed transcripts."
+const fileStreamingUnavailableNotice = "This server can't show text as it arrives, so the transcript appears when it is finished."
 
 func ApplySettings(service *Service, cfg config.Settings) {
 	if service != nil {

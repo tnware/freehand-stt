@@ -77,6 +77,13 @@
     size > 0 ? Math.min(100, Math.round((uploaded / size) * 100)) : 0,
   );
 
+  // Details keeps the exact error; this line is for deciding what to do next.
+  const failure = $derived.by(() => {
+    const code = /^http \((\d{3})\)/.exec(status.message ?? "")?.[1];
+    if (code) return `The server answered with an error (${code}).`;
+    return status.message || "The endpoint did not return a transcript.";
+  });
+
   function formatBytes(bytes: number): string {
     if (!bytes) return "";
     const units = ["KB", "MB", "GB"];
@@ -160,7 +167,7 @@
         />{/if}
       {#if status.streamingUnavailable && !status.streamingProfileUnavailable && !working}
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           onclick={onTryStreamingAgain}
           aria-busy={resettingStreaming}
@@ -192,6 +199,7 @@
       {:else if hasFile}
         <Button
           size="sm"
+          variant={completed ? "outline" : "default"}
           class="transport-primary"
           onclick={onStart}
           aria-busy={starting}
@@ -215,10 +223,13 @@
 
   {#if failed}
     <div
-      class="flex items-center justify-between gap-2 text-xs text-destructive"
+      class="flex items-start justify-between gap-2 text-xs text-destructive"
       role="status"
     >
-      <span>Transcription failed</span><FeedbackDetails
+      <span class="line-clamp-2 min-w-0 break-words pt-1"
+        ><span class="font-medium">Transcription failed.</span>
+        {failure}</span
+      ><FeedbackDetails
         title="Transcription failed"
         label="File transcription error details"
         message={status.message || "The endpoint did not return a transcript."}
@@ -227,7 +238,13 @@
       />
     </div>
   {:else if status.message || (blocked && hasFile)}
-    <p class="content-meta" role="status">
+    <!-- The transcript below says the same thing once it has arrived. -->
+    <p
+      class={completed && status.transcript && !blocked
+        ? "sr-only"
+        : "content-meta"}
+      role="status"
+    >
       {blocked || status.message}
     </p>
   {/if}
@@ -248,7 +265,7 @@
     </div>
   {/if}
 
-  {#if status.streamingNotice}
+  {#if status.streamingNotice && !status.streamingProfileUnavailable}
     <p class="content-meta">
       {status.streamingNotice}
     </p>

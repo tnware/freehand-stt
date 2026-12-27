@@ -88,7 +88,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Vocabulary",
     blurb: "Names and terminology, shared across your transcription models.",
     icon: BookOpenIcon,
-    group: "shared",
+    group: "capture",
   },
   {
     id: "shortcuts",
@@ -129,9 +129,9 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 ];
 
 export const GROUP_LABELS: Record<SettingsSection["group"], string> = {
-  capture: "Capture",
+  capture: "Dictation",
   workflows: "Workflows",
-  shared: "Connections & vocabulary",
+  shared: "Servers and models",
   application: "Application",
 };
 

@@ -418,7 +418,7 @@
             "history-entry group border-b border-hairline transition-colors",
             isExpanded
               ? reader
-                ? "bg-background px-3 pt-2.5 pb-2"
+                ? "bg-background px-5 pt-2.5 pb-2"
                 : "bg-subtle-fill px-3 pt-2.5 pb-2"
               : entry.id === newestID
                 ? "bg-latest"
@@ -647,23 +647,32 @@
                       {/if}
                     </TooltipButton>
                   {/if}
-                  <TooltipButton
-                    variant="ghost"
-                    size="icon-sm"
-                    class="text-primary"
-                    label={feedback.key === `${entry.id}:${finalVersion}`
-                      ? "Transcript copied"
-                      : hasCleaned
-                        ? "Copy cleaned transcript"
-                        : "Copy transcript"}
-                    onclick={() => void copyText(entry, finalVersion)}
-                  >
-                    {#if feedback.key === `${entry.id}:${finalVersion}`}
-                      <CheckIcon class="text-success" />
-                    {:else}
-                      <ClipboardIcon />
-                    {/if}
-                  </TooltipButton>
+                  {#if reader}
+                    <!-- The one thing people open a past transcript for. -->
+                    <Button
+                      size="xs"
+                      class="min-w-20"
+                      onclick={() => void copyText(entry, finalVersion)}
+                      >{#if feedback.key === `${entry.id}:${finalVersion}`}<CheckIcon
+                        />Copied{:else}<ClipboardIcon />Copy{/if}</Button
+                    >
+                  {:else}<TooltipButton
+                      variant="ghost"
+                      size="icon-sm"
+                      class="text-primary"
+                      label={feedback.key === `${entry.id}:${finalVersion}`
+                        ? "Transcript copied"
+                        : hasCleaned
+                          ? "Copy cleaned transcript"
+                          : "Copy transcript"}
+                      onclick={() => void copyText(entry, finalVersion)}
+                    >
+                      {#if feedback.key === `${entry.id}:${finalVersion}`}
+                        <CheckIcon class="text-success" />
+                      {:else}
+                        <ClipboardIcon />
+                      {/if}
+                    </TooltipButton>{/if}
                   <Menu.Root>
                     <Menu.Trigger
                       aria-label="Transcript actions"

@@ -3,7 +3,13 @@
     renameConnectionHeader,
     savedConnectionID,
   } from "$lib/utils/connectionEditor";
-  import Disclosure from "$lib/components/common/Disclosure.svelte";
+  import {
+    completeServerURL,
+    manualConnectionNames,
+    plainHTTPReach,
+    suggestedConnectionName,
+  } from "$lib/utils/connectionSetup";
+  import SettingsDisclosure from "$lib/components/settings/SettingsDisclosure.svelte";
   import { platformPresentation } from "$lib/platform";
   import {
     connectionWorkflows,
@@ -97,6 +103,26 @@
     }
   }
   const busy = $derived(editor.saving || editor.managedConnectionTesting);
+  const reach = $derived(plainHTTPReach(form?.details.baseURL ?? ""));
+  const suggestedName = $derived(
+    suggestedConnectionName(
+      form?.details.baseURL ?? "",
+      manualConnectionNames(catalog),
+    ),
+  );
+  const saved = $derived(
+    form?.creating
+      ? undefined
+      : catalog?.entries?.find((entry) => entry.id === form?.id)?.details,
+  );
+  // Models belong to one server and backend, so changing either forgets them.
+  const forgetsModels = $derived(
+    !!form &&
+      !!saved &&
+      (saved.baseURL !== form.details.baseURL ||
+        saved.compatibilityProfile !== form.details.compatibilityProfile ||
+        saved.managedInstanceID !== form.details.managedInstanceID),
+  );
   const roles = connectionWorkflows;
   function chooseUse(value: string) {
     activateFor =
@@ -106,6 +132,12 @@
     if (activateFor && form && !form.uses.includes(activateFor))
       form.uses = [...form.uses, activateFor];
   }
+  const usesTitle = $derived.by(() => {
+    const names = roles
+      .filter((role) => form?.uses.includes(role.id))
+      .map((role) => role.label);
+    return names.length ? `Used for ${names.join(", ")}` : "Choose what it is used for";
+  });
   const roleLabel = (p: Purpose) =>
     roles.find((r) => r.id === p)?.label ?? "Connection";
   const profiles = $derived.by(() => {
@@ -274,11 +306,6 @@
       {#snippet supportedUses()}
         {#if form}
           <div class="space-y-3 py-3">
-            <h4 class="text-[13px] font-medium">Used for</h4>
-            <p class="text-xs text-muted-foreground">
-              Choose where this connection appears. Each workflow keeps its own
-              model and options.
-            </p>
             {#each roles as role (role.id)}
               <div class="flex items-center justify-between gap-3">
                 <div>
@@ -312,17 +339,6 @@
         {/if}
       {/snippet}
       <SettingsCard>
-        <ValueRow id="connection-name" label="Connection name">
-          {#snippet control()}<ValueInput
-              id="connection-name"
-              bind:value={form.name}
-              maxlength={80}
-              required
-              disabled={busy}
-              mono={false}
-              placeholder="For example, Office speech server"
-            />{/snippet}
-        </ValueRow>
         {#if !form.creating && managed}<ValueRow
             id="connection-target"
             label="Connection target"
@@ -416,34 +432,39 @@
 
           <ValueRow
             id="connection-url"
-            label="Base URL"
+            label="Server address"
             hint={form.details.compatibilityProfile === ID.WhisperCPP
-              ? "Native whisper.cpp server root, without /v1 or /inference."
-              : "The server’s OpenAI-compatible /v1 base URL."}
+              ? "The address of your whisper.cpp server, without /v1 or /inference."
+              : reach === "computer"
+                ? "This address is on this computer, so http:// is fine."
+                : "The address your server or provider gives you. It usually ends in /v1."}
           >
             {#snippet control()}<ValueInput
                 id="connection-url"
                 type="url"
                 bind:value={form.details.baseURL}
+                onblur={() => {
+                  if (form)
+                    form.details.baseURL = completeServerURL(
+                      form.details.baseURL,
+                    );
+                }}
                 required
                 disabled={busy}
                 placeholder="https://server.example/v1"
                 spellcheck={false}
               />{/snippet}
           </ValueRow>
-          {#if form.details.baseURL
-            .trim()
-            .toLowerCase()
-            .startsWith("http://") || form.details.allowInsecureHTTP}<SettingRow
-              title="Allow HTTP for this connection"
-              description="Required when the server URL starts with http://."
+          {#if reach === "network" || (form.details.allowInsecureHTTP && reach !== "computer")}<SettingRow
+              title="Allow an unencrypted connection"
+              description="This address starts with http://, so audio, text and any API key can be read by others on the network. Turn this on only for a network you trust."
               >{#snippet control()}<Switch
                   checked={form.details.allowInsecureHTTP}
                   onCheckedChange={(v) => {
                     if (form) form.details.allowInsecureHTTP = v;
                   }}
                   disabled={busy}
-                  aria-label="Allow insecure HTTP"
+                  aria-label="Allow an unencrypted connection"
                 />{/snippet}</SettingRow
             >{/if}
           <ValueRow id="connection-auth" label="Authentication"
@@ -503,18 +524,32 @@
               >{/if}
           {/if}
         {/if}
-        <Disclosure
-          title={`Available in ${form.uses.length} ${form.uses.length === 1 ? "workflow" : "workflows"}`}
-          open={!form.uses.length}
-          class="border-t border-hairline"
+        <ValueRow
+          id="connection-name"
+          label="Name"
+          hint="Shown wherever you choose a connection."
         >
-          {@render supportedUses()}
-        </Disclosure>
-        {#if !form.creating}<p class="py-3 text-xs text-muted-foreground">
-            Changing the target or backend resets this connection’s model
-            choices.
+          {#snippet control()}<ValueInput
+              id="connection-name"
+              bind:value={form.name}
+              maxlength={80}
+              disabled={busy}
+              mono={false}
+              placeholder={suggestedName || "For example, Office speech server"}
+            />{/snippet}
+        </ValueRow>
+        {#if forgetsModels}<p class="form-note" role="status">
+            Saving this change clears the models chosen for this connection.
+            You’ll pick them again afterwards.
           </p>{/if}
       </SettingsCard>
+      <SettingsDisclosure
+        title={usesTitle}
+        description="Each workflow keeps its own model and options"
+        open={!form.uses.length}
+      >
+        {@render supportedUses()}
+      </SettingsDisclosure>
       {#if chooseWorkflow && form.creating}
         <div class="flex flex-wrap items-center gap-3">
           <label for="connection-start-workflow" class="text-xs font-medium"
@@ -545,9 +580,9 @@
         </div>
       {/if}
       {#if !managed && (form.uses.includes(Purpose.Transcription) || form.uses.includes(Purpose.Voice))}
-        <Disclosure
-          title="Transcription connection options"
-          class="border-t border-hairline"
+        <SettingsDisclosure
+          title="Advanced options"
+          description="Health check path and custom headers"
         >
           <div class="space-y-3">
             <div class="space-y-2">
@@ -606,7 +641,7 @@
                 </p>{/if}
             </div>
           </div>
-        </Disclosure>
+        </SettingsDisclosure>
       {/if}
     </div>
     {#if error}<p role="alert" class="shrink-0 text-[13px] text-destructive">

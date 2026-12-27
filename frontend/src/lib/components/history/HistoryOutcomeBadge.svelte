@@ -18,7 +18,7 @@
       case HistoryOutcome.HistoryFailed:
         return { tone: "danger", label: "Delivery failed" } as const;
       case HistoryOutcome.HistoryTranscribed:
-        return { tone: "success", label: fileLabel } as const;
+        return { tone: "neutral", label: fileLabel } as const;
       case HistoryOutcome.HistoryCancelled:
         return { tone: "neutral", label: "Cancelled" } as const;
       case HistoryOutcome.HistoryInserted:

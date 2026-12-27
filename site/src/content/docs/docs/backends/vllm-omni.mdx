@@ -22,8 +22,8 @@ expose its HTTP API. Configure model loading and the GPU on that server.
 1. Open **Connections → Add connection**.
 2. Choose **vLLM-Omni**, select **Text to speech** under **Used for**, and enter the HTTP API root,
    such as `http://127.0.0.1:8091/v1` for a local service on port 8091.
-3. Configure authentication. If using HTTP on a trusted network, enable
-   **Allow HTTP for this connection**, then save.
+3. Configure authentication. For `http://` to another computer on a trusted
+   network, turn on **Allow an unencrypted connection**. Then save.
 4. Open **Text to speech → Voice and speed**, then select the connection and model.
 5. Choose the [Qwen3-TTS model profile](../../models/qwen3-tts/) to use its preset
    speakers, ten languages, and voice-style instructions.

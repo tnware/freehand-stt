@@ -13,6 +13,7 @@ describe("settings navigation", () => {
 
     expect(overlay.label).toBe("Overlay");
     expect(sectionsInGroup("capture").map((section) => section.id)).toEqual([
+      "vocabulary",
       "shortcuts",
       "audio",
       "overlay",
@@ -31,7 +32,6 @@ describe("settings navigation", () => {
     expect(sectionsInGroup("shared").map((section) => section.id)).toEqual([
       "connections",
       "local-runtime",
-      "vocabulary",
     ]);
     expect(SETTINGS_SECTIONS.map((section) => section.id)).toEqual(
       SETTINGS_GROUPS.flatMap((group) =>

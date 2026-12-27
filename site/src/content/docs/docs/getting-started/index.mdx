@@ -71,8 +71,8 @@ The service can run locally, on your network, or with a hosted provider.
 <Steps>
 
 1. **Add the connection.** In your task's connection picker, choose
-   **Add connection…**. Name it, choose its **Backend**, enter its URL and
-   authentication, then choose **Save and return**.
+   **Add connection…**. Choose its **Server type**, enter its **Server address**
+   and authentication, then choose **Save and return**.
 2. **Choose the model.** Select or enter the exact model ID and review its
    [model profile](../models/). whisper.cpp uses its server-loaded model instead.
 3. **Save the options.** Choose **Save** at the bottom of the page. First-run model
@@ -121,7 +121,8 @@ untouched and are not imported.
 For a manual connection, enter the **base URL**, not the full transcription
 route. Most transcription backends use a `/v1` prefix; whisper.cpp uses the
 server root. Follow the [URL examples](../guides/connect-a-server/) for your backend.
-HTTPS is the default. Allow HTTP only on a trusted local or LAN connection:
+HTTPS is the default. A server on this computer can use `http://` as is. For
+another computer, allow an unencrypted connection only on a network you trust:
 it sends audio and credentials without encryption.
 
 ### Choose the recording language
@@ -144,9 +145,9 @@ if it fails, Freehand falls back to the raw transcript.
 1. **Finish Voice setup.** Select your connection and model. Open **Setup details**
    to review the microphone and shortcut. On macOS, grant the
    requested [permissions](../guides/macos-setup/#native-permissions).
-2. **Check the connection.** Choose **Check connection**, resolve any reported
-   problem, then **Finish setup** and save. The check reads metadata; it does
-   not submit audio or run a model.
+2. **Check the connection.** Choose **Check connection**, and resolve any
+   reported problem. Setup finishes by itself once everything is ready. The check
+   reads metadata; it does not submit audio or run a model.
 3. **Focus the destination.** Click the text field in the application where
    your words should appear.
 4. **Record a short phrase.** Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd>

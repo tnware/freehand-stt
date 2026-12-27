@@ -17,7 +17,8 @@ export class WorkbenchLayout {
   notificationsPaused = $derived(this.#modalNotificationOwners.size > 0);
   errorOwned = $derived(this.#inlineErrorOwners.size > 0);
   primaryOpen = $state(true);
-  bottomOpen = $state(true);
+  /** Closed until asked for: it holds history and diagnostics, not the task. */
+  bottomOpen = $state(false);
   compactPrimaryOpen = $state(false);
   tab = $state<WorkbenchTab>("recent");
   bottomSize = $state(30);

@@ -123,7 +123,6 @@
           ><ButtonIcon icon={EraserIcon} />Clear</Button
         >
         <Button
-          variant="soft"
           size="xs"
           class="min-w-20"
           disabled={working || !canCopy}
