@@ -99,7 +99,6 @@
       {
         "voice-transcription": "Transcription",
         server: "Transcription",
-        audio: "Microphone",
         general: "Text delivery",
         speech: "Voice and speed",
         history: "History settings",

@@ -9,6 +9,7 @@ import ServerIcon from "@lucide/svelte/icons/server";
 import SettingsIcon from "@lucide/svelte/icons/settings";
 import WandSparklesIcon from "@lucide/svelte/icons/wand-sparkles";
 import Volume2Icon from "@lucide/svelte/icons/volume-2";
+import { searchScore } from "$lib/utils/commandSearch";
 
 export const SETTINGS_NAVIGATION = Symbol("settings-navigation");
 
@@ -99,7 +100,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "audio",
-    label: "Audio",
+    label: "Microphone",
     blurb: "Capture device and recording limits.",
     icon: MicIcon,
     group: "capture",
@@ -152,11 +153,11 @@ export const sectionByID = (id: SettingsSectionID): SettingsSection =>
   SETTINGS_SECTIONS[0];
 
 /** Search terms mirror settings people look for, including controls below disclosures. */
-const SETTINGS_KEYWORDS: Record<SettingsSectionID, string> = {
+export const SETTINGS_KEYWORDS: Record<SettingsSectionID, string> = {
   "local-runtime":
-    "local model models runtime offline private windows macos nemo nemotron whisper llama download install gpu realtime live",
+    "local model models runtime offline private windows macos nemo nemotron whisper parakeet llama cpp download install gpu cuda engine runtime realtime live speaker labels",
   "voice-transcription": "realtime live language context prompt model profile",
-  server: "file upload language context prompt streaming timeout",
+  server: "file upload speaker labels language context prompt streaming timeout",
   processing:
     "post processing s1 mini instructions reasoning temperature timeout",
   speech:
@@ -166,19 +167,25 @@ const SETTINGS_KEYWORDS: Record<SettingsSectionID, string> = {
   vocabulary: "names phrases terminology hotwords boosting",
   shortcuts: "hotkey keyboard hold toggle cancel record",
   audio:
-    "microphone duration speech detection vad silence trim padding automatic stop segment split sensitivity",
+    "audio input device duration speech detection vad silence trim padding automatic stop segment split sensitivity",
   overlay:
     "layout position size surface glass glow opacity visualizer motion animation preview",
   general:
-    "startup login tray updates theme light dark system mica clipboard direct input manual copy live typing delivery",
+    "startup login tray updates theme appearance colour color mode light dark system mica clipboard paste insert direct input manual copy live typing delivery",
   history: "retention recent transcripts clear delete memory",
 };
 
 export function matchingSettingsSections(query: string): SettingsSection[] {
-  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return SETTINGS_SECTIONS.filter((section) => {
-    const text =
-      `${section.label} ${section.blurb} ${SETTINGS_KEYWORDS[section.id]}`.toLocaleLowerCase();
-    return words.every((word) => text.includes(word));
-  });
+  return SETTINGS_SECTIONS.filter(
+    (section) =>
+      !query.trim() ||
+      searchScore(
+        {
+          label: section.label,
+          keywords: SETTINGS_KEYWORDS[section.id],
+          description: section.blurb,
+        },
+        query,
+      ) > 0,
+  );
 }
