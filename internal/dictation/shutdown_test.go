@@ -8,9 +8,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/audio"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -47,7 +49,7 @@ func awaitBoundary(t *testing.T, ch <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("boundary not reached")
 	}
 }
@@ -58,7 +60,7 @@ func awaitDictationShutdown(t *testing.T, done <-chan error, want error) {
 		if !errors.Is(err, want) {
 			t.Fatalf("shutdown = %v, want %v", err, want)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("shutdown ignored its wait deadline")
 	}
 }
@@ -163,24 +165,26 @@ func TestShutdownFencesTranscriptionThatReturnsAfterCancellation(t *testing.T) {
 // Keep the production ServiceShutdown wrapper covered in addition to the
 // deterministic cancellation controls above.
 func TestServiceShutdownBudgetIncludesNativeClose(t *testing.T) {
-	service, _ := newCompletionService("https://fixture.invalid/v1")
-	capture := &shutdownCapture{entered: make(chan struct{}), release: make(chan struct{}), block: "Close"}
-	service.recorder.capture = capture
-	defer startCompletionService(t, service)()
-	done := make(chan error, 1)
-	go func() { done <- service.ServiceShutdown() }()
-	awaitBoundary(t, capture.entered)
-	select {
-	case err := <-done:
-		if !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatalf("shutdown = %v", err)
+	synctest.Test(t, func(t *testing.T) {
+		service, _ := newCompletionService("https://fixture.invalid/v1")
+		capture := &shutdownCapture{entered: make(chan struct{}), release: make(chan struct{}), block: "Close"}
+		service.recorder.capture = capture
+		defer startCompletionService(t, service)()
+		done := make(chan error, 1)
+		go func() { done <- service.ServiceShutdown() }()
+		awaitBoundary(t, capture.entered)
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("shutdown = %v", err)
+			}
+		case <-time.After(6 * time.Second):
+			close(capture.release)
+			t.Fatal("native Close escaped the service budget")
 		}
-	case <-time.After(6 * time.Second):
 		close(capture.release)
-		t.Fatal("native Close escaped the service budget")
-	}
-	close(capture.release)
-	awaitBoundary(t, service.shutdownDone)
+		awaitBoundary(t, service.shutdownDone)
+	})
 }
 
 var _ audio.Capture = (*shutdownCapture)(nil)

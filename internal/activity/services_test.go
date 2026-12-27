@@ -18,6 +18,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/filetranscription"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"github.com/tnware/freehand-stt/internal/tts"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"go.tnw.sh/freehand/inference"
@@ -157,7 +158,7 @@ func await(t *testing.T, ch <-chan error) error {
 	select {
 	case err := <-ch:
 		return err
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("operation did not settle")
 		return nil
 	}
@@ -166,7 +167,7 @@ func entered(t *testing.T, ch <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("operation did not reach gate")
 	}
 }
@@ -177,7 +178,7 @@ func async(f func() error) <-chan error {
 }
 func waitIdleFile(t *testing.T, h *harness) {
 	t.Helper()
-	deadline := time.After(time.Second)
+	deadline := time.After(testwait.Limit)
 	tick := time.NewTicker(time.Millisecond)
 	defer tick.Stop()
 	for filetranscription.Active(h.files) {

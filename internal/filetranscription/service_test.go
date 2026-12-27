@@ -16,6 +16,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -201,7 +202,7 @@ func TestCancellationOwnsLatePostProcessingSuccess(t *testing.T) {
 	}
 	select {
 	case <-processor.started:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("post-processing did not start")
 	}
 	service.fileMu.Lock()
@@ -213,7 +214,7 @@ func TestCancellationOwnsLatePostProcessingSuccess(t *testing.T) {
 	close(processor.release)
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("cancelled transcription did not finish")
 	}
 

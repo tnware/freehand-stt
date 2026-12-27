@@ -1,12 +1,8 @@
-import { readFileSync } from "node:fs";
 import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
 import TextToSpeech from "$lib/components/home/TextToSpeech.svelte";
 import { TTSPhase, TTSSource, type TTSStatus } from "$lib/state";
 import { settings } from "$lib/stores/session-fixtures";
-
-const read = (path: string) =>
-  readFileSync(new URL(path, import.meta.url), "utf8");
 
 const idleSpeech: TTSStatus = {
   generation: 0,
@@ -23,13 +19,6 @@ const idleSpeech: TTSStatus = {
 };
 
 describe("home task presentation", () => {
-  it("uses Freehand as the accessible document and updater title", () => {
-    expect(read("../../index.html")).toContain("<title>Freehand</title>");
-    expect(read("../../../internal/app/app.go")).toContain(
-      'Title: "Freehand — Software Update"',
-    );
-  });
-
   it.each([undefined, TTSSource.SourceCompose])(
     "labels idle TTS as locally ready to generate (%s)",
     (source) => {

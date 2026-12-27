@@ -60,7 +60,7 @@ func TestRememberedModelsPersistAndForgetAtomically(t *testing.T) {
 	}
 	path, vault := s.path, s.vault
 	s.Close()
-	reopened := newStore(path, vault)
+	reopened := newStore(path, vault, ForTests)
 	defer reopened.Close()
 	got := loadStore(t, reopened)
 	if got.PostProcessing.Model != "generic-alias" || got.PostProcessing.Styling != "formal" || got.PostProcessing.SystemPrompt != "Custom cleanup instruction." {

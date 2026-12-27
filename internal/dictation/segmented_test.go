@@ -20,6 +20,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/compatibility"
 	"go.tnw.sh/freehand/inference"
 )
@@ -122,7 +123,7 @@ func feedFrames(t *testing.T, capture *streamingCapture, frame []byte, count int
 		// synthetic producer throughput; never retry a rejected write.
 		select {
 		case <-capture.observed:
-		case <-time.After(time.Second):
+		case <-time.After(testwait.Limit):
 			t.Fatalf("detector did not observe frame %d of %d", i+1, count)
 		}
 	}
@@ -190,10 +191,7 @@ func TestSegmentedDictationTranscribesDuringCaptureAndDeliversInOrder(t *testing
 	feedFrames(t, capture, pcmFrame(1200), 740)
 	feedFrames(t, capture, pcmFrame(0), 10)
 
-	deadline := time.Now().Add(time.Second)
-	for requests.Load() == 0 && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, "requests.Load() != 0", func() bool { return requests.Load() != 0 })
 	if requests.Load() != 1 {
 		t.Fatalf("completed segment requests while recording = %d, want 1", requests.Load())
 	}
@@ -243,7 +241,7 @@ func TestSegmentedDictationTranscribesDuringCaptureAndDeliversInOrder(t *testing
 
 func waitForVADState(t *testing.T, mu *sync.Mutex, statuses *[]Status, want VADState) {
 	t.Helper()
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		mu.Lock()
 		for _, status := range *statuses {
@@ -270,7 +268,7 @@ func assertVADState(t *testing.T, statuses []Status, want VADState) {
 
 func waitForSegmentCheckpoint(t *testing.T, mu *sync.Mutex, statuses *[]Status, segment int, phase SegmentPhase) {
 	t.Helper()
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		mu.Lock()
 		for _, status := range *statuses {
@@ -446,10 +444,7 @@ func TestAutomaticStopTrimsSilenceAndCompletesDictation(t *testing.T) {
 	feedFrames(t, capture, pcmFrame(1200), 10)
 	feedFrames(t, capture, pcmFrame(0), 25)
 
-	deadline := time.Now().Add(2 * time.Second)
-	for recorder.Status().State != Idle && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, "recorder.Status().State == Idle", func() bool { return recorder.Status().State == Idle })
 	status := recorder.Status()
 	if status.State != Idle || status.Message != "Silence detected; dictation completed" {
 		t.Fatalf("automatic stop status = %+v", status)

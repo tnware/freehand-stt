@@ -35,7 +35,7 @@ func TestFreshStartIgnoresAlphaArtifacts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s := newStore(filepath.Join(dir, "freehand.db"), vault)
+	s := newStore(filepath.Join(dir, "freehand.db"), vault, ForTests)
 	defer s.Close()
 	got := loadStore(t, s)
 	if !reflect.DeepEqual(got, config.Default()) {
