@@ -103,12 +103,21 @@ export function subscribeSessionEvents(
     subscribe("managed-runtime:status", ({ data }) => {
       const previous = session.runtime.statusFor(data.instance.id);
       session.runtime.applyStatus(data);
+      // A file picked during a catalog check can see a temporarily fenced
+      // endpoint. Recheck once on completion, never on check progress.
+      const recoverSpeakers =
+        !!previous?.status.phase &&
+        !data.status.phase &&
+        data.status.state === "running" &&
+        !!data.instance.diarizationModel &&
+        !session.files.status.diarizationAvailable;
       // Only runtime transitions for this task can change request admission.
       // Download progress must not repeatedly fetch the file transcript.
       if (
         session.editor.applied?.managedInstanceID === data.instance.id &&
         !fileActive(session.files.status.phase) &&
-        (previous?.status.state !== data.status.state ||
+        (recoverSpeakers ||
+          previous?.status.state !== data.status.state ||
           previous?.status.selectedDiarizationModel !==
             data.status.selectedDiarizationModel ||
           previous?.activeModel !== data.activeModel)

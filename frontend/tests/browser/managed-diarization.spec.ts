@@ -1,5 +1,31 @@
 import { test, expect } from "./fixtures";
 
+test("the File menu waits for the selected engine's catalog check", async ({
+  page,
+}) => {
+  await page.goto(
+    "/tests/browser/app/?main&setup-ready&runtime&runtime-ready&runtime-diarization",
+  );
+  const menu = page
+    .getByRole("menubar", { name: "Application menu" })
+    .getByRole("menuitem", { name: "File", exact: true });
+  const open = page.getByRole("menuitem", { name: /^Open audio file/ });
+  await menu.click();
+  await expect(open).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() =>
+    window.testRuntime.change("nemo-default", { phase: "catalog" }),
+  );
+  await menu.click();
+  await expect(open).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() =>
+    window.testRuntime.change("nemo-default", { phase: "" }),
+  );
+  await menu.click();
+  await expect(open).toBeEnabled();
+});
+
 test("the speaker model cannot replace transcription during first setup", async ({
   page,
 }) => {

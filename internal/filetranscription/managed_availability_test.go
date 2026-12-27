@@ -169,6 +169,26 @@ func TestUnrelatedSavesKeepSpeakerLabelsAvailable(t *testing.T) {
 	}
 }
 
+func TestPickerCancellationDuringCatalogCheckPreservesSpeakerAvailability(t *testing.T) {
+	f := newAvailabilityFixture(t)
+	before := f.files.CurrentFileTranscription()
+	f.files.pickAudioFile = func() (string, error) {
+		f.checking = true
+		return "", nil
+	}
+	after, err := f.files.ChooseAudioFile()
+	if err != nil || after != before || len(f.events) != 0 {
+		t.Fatalf("cancelled picker changed the selected file or speaker availability: %+v, %v", after, err)
+	}
+	if _, err := f.files.captureRequestProfile(true); !errors.Is(err, settings.ErrManagedUnavailable) {
+		t.Fatalf("speaker request admitted during the check: %v", err)
+	}
+	f.checking = false
+	if !f.files.CurrentFileTranscription().DiarizationAvailable {
+		t.Fatal("speaker labels unavailable after catalog check")
+	}
+}
+
 func TestSpeakerLabelsFollowTheSelectedRuntime(t *testing.T) {
 	for name, change := range map[string]func(*testing.T, *availabilityFixture){
 		"speaker model removed": func(t *testing.T, f *availabilityFixture) {

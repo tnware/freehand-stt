@@ -427,8 +427,8 @@ describe("shared session event composition", () => {
     session.dispose();
   });
 
-  it("keeps the speaker choice across a runtime preference save and clears it when the runtime stops", async () => {
-    const selected: FileTranscriptionStatus = {
+  it("keeps speaker choices through saves and catalog checks but clears them on stop or a new file", async () => {
+    let selected: FileTranscriptionStatus = {
       ...streaming,
       phase: FileTranscriptionPhase.FileTranscriptionSelected,
       streaming: false,
@@ -519,6 +519,32 @@ describe("shared session event composition", () => {
       await session.files.startFileTranscription();
       expect(StartFileTranscriptionWithSpeakers).toHaveBeenCalledOnce();
       expect(StartFileTranscription).not.toHaveBeenCalled();
+
+      // Checking a running model leaves the choice untouched. A new file
+      // picked mid-check needs one refresh after that same model is ready.
+      const checking = {
+        ...running,
+        status: { ...running.status, phase: "catalog" },
+      };
+      events.emit("managed-runtime:status", checking);
+      events.emit("managed-runtime:status", running);
+      expect(CurrentFileTranscription).toHaveBeenCalledTimes(1);
+      expect(session.files.labelSpeakers).toBe(true);
+      events.emit("managed-runtime:status", checking);
+      selected = { ...selected, generation: selected.generation + 1 };
+      events.emit("file-transcription:status", {
+        ...selected,
+        diarizationAvailable: false,
+      });
+      events.emit("managed-runtime:status", checking);
+      expect(CurrentFileTranscription).toHaveBeenCalledTimes(1);
+      events.emit("managed-runtime:status", running);
+      await vi.waitFor(() =>
+        expect(session.files.status.diarizationAvailable).toBe(true),
+      );
+      expect(CurrentFileTranscription).toHaveBeenCalledTimes(2);
+      expect(session.files.labelSpeakers).toBe(false);
+      session.files.labelSpeakers = true;
 
       available = false;
       events.emit("managed-runtime:status", {
