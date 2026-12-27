@@ -114,11 +114,28 @@ current.savedConnections = {
     [Purpose.Speech]: "local-speech",
   },
 };
-const transcript = [
-  "I took the coastal path just after sunrise. The tide was still out, and the whole beach was quiet except for a few gulls and the sound of the water.",
-  "There’s a small café at the end of the trail, just past the old lighthouse. I stopped for coffee and watched the fishing boats come back into the harbour.",
-  "Next time, I’d like to bring a camera and take the longer route along the cliffs. It’s the kind of place that makes you want to slow down and stay a little longer.",
-].join("\n\n");
+const speakers = ["Maya", "Tom", "Priya"].map((name, index) => ({
+  id: String(index + 1),
+  name,
+  label: name,
+}));
+const turns = (
+  [
+    ["1", 0, 9.4, "Okay, the coast trip. Are we still leaving on Friday morning, or does Thursday night work better?"],
+    ["2", 10.1, 15.8, "Thursday night, if we can. The traffic is awful by nine on Friday."],
+    ["3", 16.2, 24.5, "I can do Thursday after six. I’ll bring the tent, but we need a second sleeping mat."],
+    ["1", 25, 31.2, "I have a spare one. Tom, could you book the campsite tonight?"],
+    ["2", 31.9, 39.6, "Sure. Two nights, near the old lighthouse. I’ll send you both the details."],
+    ["3", 40.1, 47.5, "Perfect. Then on Saturday we walk the cliffs and get breakfast at the harbour."],
+    ["1", 48, 52.6, "Done. I’ll make the playlist."],
+  ] as const
+).map(([speakerId, start, end, text]) => ({
+  speakerId,
+  originalSpeakerId: speakerId,
+  timing: { start, end },
+  text,
+}));
+const transcript = turns.map((turn) => turn.text).join(" ");
 const narration = [
   "Take the scenic route.",
   "Follow the coast as the city gives way to open water, quiet beaches, and little towns worth stopping for. Find a café with a view. Walk a trail you’ve never taken. Leave a little room for the unexpected.",
@@ -167,13 +184,21 @@ const session = new Session({
         }),
     },
     files: {
+      CurrentFileSpeakers: () =>
+        CancellablePromise.resolve({
+          generation: 1,
+          revision: 1,
+          speakers,
+          turns,
+          activity: null,
+        }),
       CurrentFileTranscription: () =>
         CancellablePromise.resolve({
           generation: 1,
           phase: speech
             ? FileTranscriptionPhase.FileTranscriptionEmpty
             : FileTranscriptionPhase.FileTranscriptionCompleted,
-          fileName: speech ? "" : "Coastal walk.m4a",
+          fileName: speech ? "" : "Trip planning.m4a",
           fileSize: speech ? 0 : 1480000,
           transcript: speech ? "" : transcript,
           transcriptRevision: 1,
@@ -181,6 +206,9 @@ const session = new Session({
           buffered: false,
           streamingProfileUnavailable: false,
           streamingUnavailable: false,
+          diarizationAvailable: !speech,
+          diarizationRequested: !speech,
+          speakerRevision: speech ? 0 : 1,
           canStart: !speech,
           canCancel: false,
           canCopy: !speech,
