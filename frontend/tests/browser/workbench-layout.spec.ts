@@ -429,7 +429,7 @@ test("first-run layout controls preserve unavailable sidebar preferences and rec
   const command = page.getByRole("combobox", { name: "Command", exact: true });
   await command.fill("Toggle primary sidebar");
   await expect(
-    page.getByRole("option", { name: "Toggle primary sidebar", exact: true }),
+    page.getByRole("option", { name: /^Toggle primary sidebar/ }),
   ).toHaveCount(0);
   expect(await savedPrimary()).toBe(true);
   await page.keyboard.press("Escape");
@@ -454,7 +454,7 @@ test("first-run layout controls preserve unavailable sidebar preferences and rec
   await page.keyboard.press("Control+k");
   await command.fill("Toggle primary sidebar");
   await expect(
-    page.getByRole("option", { name: "Toggle primary sidebar", exact: true }),
+    page.getByRole("option", { name: /^Toggle primary sidebar/ }),
   ).toBeVisible();
 });
 

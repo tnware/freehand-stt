@@ -253,7 +253,7 @@
       ? control
       : (control?.querySelector<HTMLElement>(
           "input, button, textarea, select, [tabindex]",
-        ) ?? 
+        ) ??
         [
           ...(control?.parentElement?.querySelectorAll<HTMLElement>("button") ??
             []),
