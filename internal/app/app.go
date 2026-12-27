@@ -116,11 +116,25 @@ type App struct {
 func New(opts Options) (*App, error) {
 	rootLogger := application.DefaultLogger(diagnostics.ApplicationLogLevel)
 	logger := rootLogger.With("component", "app")
+	a := &App{
+		opts:          opts,
+		mainWindow:    &windowController{},
+		trayPopover:   &windowController{},
+		shell:         &shellNavigation{},
+		aboutWindow:   &windowController{},
+		detailsWindow: &windowController{},
+		outputWindow:  &windowController{},
+		logger:        logger,
+		wailsLog:      rootLogger.With("component", "wails"),
+	}
+	// Claim the single instance before opening anything it owns. A second launch
+	// hands off and exits here, so it never touches the settings database.
+	a.newWailsApp()
 	store, err := storage.NewStore()
 	if err != nil {
 		return nil, err
 	}
-	settings, err := store.Load()
+	settings, err := loadWhenReleased(store.Load, previousInstanceTimeout, previousInstancePoll)
 	var settingsFailure *config.LoadFailure
 	if err != nil {
 		failure := config.LoadFailureFor(err)
@@ -142,21 +156,10 @@ func New(opts Options) (*App, error) {
 		}
 	}
 
-	a := &App{
-		opts:          opts,
-		storage:       store,
-		settings:      settings,
-		mainWindow:    &windowController{},
-		trayPopover:   &windowController{},
-		shell:         &shellNavigation{},
-		aboutWindow:   &windowController{},
-		detailsWindow: &windowController{},
-		outputWindow:  &windowController{},
-		windowState:   windowState,
-		mainPlacement: mainPlacement,
-		logger:        logger,
-		wailsLog:      rootLogger.With("component", "wails"),
-	}
+	a.storage = store
+	a.settings = settings
+	a.windowState = windowState
+	a.mainPlacement = mainPlacement
 
 	// The hold hook is referenced by the service before it exists, so
 	// availability is reported through a closure that tolerates the gap.
@@ -298,7 +301,9 @@ func New(opts Options) (*App, error) {
 		func() { _ = a.dictation.Cancel() },
 	)
 
-	a.newWailsApp()
+	for _, service := range a.services {
+		a.wails.RegisterService(service)
+	}
 	a.configureNativePermissions()
 	a.configureDesktop()
 	if err := a.configureUpdater(); err != nil {
@@ -316,6 +321,26 @@ func New(opts Options) (*App, error) {
 	a.installTray(rootLogger.With("component", "tray"))
 
 	return a, nil
+}
+
+const (
+	previousInstanceTimeout = 10 * time.Second
+	previousInstancePoll    = 50 * time.Millisecond
+)
+
+// loadWhenReleased waits for a closing instance to release the settings
+// database. Wails frees the single-instance claim before shutdown finishes, so
+// reopening straight after Quit would otherwise report the settings as unusable
+// and offer to reset them. Every other failure is returned immediately.
+func loadWhenReleased(load func() (config.Settings, error), timeout, poll time.Duration) (config.Settings, error) {
+	deadline := time.Now().Add(timeout)
+	for {
+		settings, err := load()
+		if err == nil || config.LoadFailureFor(err).Kind != "locked" || !time.Now().Before(deadline) {
+			return settings, err
+		}
+		time.Sleep(poll)
+	}
 }
 
 func (a *App) configureUpdater() error {
@@ -421,7 +446,6 @@ func (a *App) newWailsApp() {
 		Description: "Speech to text, anywhere you type.",
 		Logger:      a.wailsLog,
 		LogLevel:    diagnostics.ApplicationLogLevel,
-		Services:    a.services,
 		Assets: application.AssetOptions{
 			Handler:        application.AssetFileServerFS(a.opts.Assets),
 			DisableLogging: true,
