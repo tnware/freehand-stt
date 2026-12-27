@@ -54,7 +54,7 @@
       Sets which options are offered. It does not change the loaded model.
     </p>
     {#if !selected}<p id={`${id}-unavailable`} class="text-xs text-warning">
-        This model profile is unavailable for the selected connection.
+        This model profile is unavailable for the selected server.
       </p>{/if}
     {#if issue}<p id={`${id}-issue`} class="text-xs text-destructive">
         {issue.message}

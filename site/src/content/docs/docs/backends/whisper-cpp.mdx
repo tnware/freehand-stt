@@ -165,12 +165,12 @@ for native builds, other accelerators, and optional format conversion.
 <Steps>
 
 1. Start `whisper-server` with the model you want to use.
-2. In **Connections**, create a named **whisper.cpp** connection. Enable **Voice transcription**, **Audio-file transcription**, or both under **Used for**.
+2. In **Servers**, add a named **whisper.cpp** server. Enable **Voice transcription**, **Audio-file transcription**, or both under **Used for**.
 3. Set the Base URL to the server root, for example `http://127.0.0.1:8051` for either recipe above.
    Omit `/v1` and `/inference`. A reverse-proxy prefix can be included.
 4. Choose the authentication mode required by your deployment and permit HTTP
    only where appropriate. The native server may need a proxy for authentication.
-5. Choose **Save connection**, then open **Transcription** in Voice transcription
+5. Choose **Save server**, then open **Transcription** in Voice transcription
    or Audio file and select that connection.
    Use **Check server** for metadata. The model field shows **Server-loaded model**;
    no client model ID is required or sent. Save your changes.

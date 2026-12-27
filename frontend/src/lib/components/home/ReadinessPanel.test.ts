@@ -87,7 +87,9 @@ function view(
         render: () => `<div data-local-setup></div>`,
       })),
       ...options,
-      onChooseServer: () => {},
+      serverSetup: createRawSnippet(() => ({
+        render: () => `<div data-server-setup></div>`,
+      })),
       onTestConnection: () => {},
       onComplete: () => {},
       onDismiss: () => {},
@@ -104,8 +106,8 @@ describe("first-run setup page", () => {
     config.voiceTranscription.model = "";
     const html = view(config);
     expect(html).toContain("data-local-setup");
-    expect(html).toContain("Connect to a server");
-    expect(html).not.toContain('aria-label="Next setup step"');
+    expect(html).toContain('data-step="connect-server"');
+    expect(html).not.toContain('data-step="next"');
   });
 
   it("shows only the progress while a local model is being set up", () => {
@@ -113,7 +115,7 @@ describe("first-run setup page", () => {
     config.savedConnections = { entries: [], selected: {} };
     const html = view(config, undefined, { settingUp: true });
     expect(html).toContain("data-local-setup");
-    expect(html).not.toContain("Connect to a server");
+    expect(html).not.toContain('data-step="connect-server"');
   });
 
   it("keeps a selected remote connection needing a model ahead of an unrelated local installation", () => {
@@ -134,9 +136,9 @@ describe("first-run setup page", () => {
       ],
     };
     const html = view(config);
-    expect(html).toContain('aria-label="Current transcription connection"');
+    expect(html).toContain('data-step="current"');
     expect(html).toContain("Chosen remote server");
-    expect(html).toContain("Choose a model to continue.");
+    expect(html).not.toContain('data-step="connect-server"');
   });
 
   it("finishes a selected local model in place instead of sending people elsewhere", () => {
@@ -144,6 +146,6 @@ describe("first-run setup page", () => {
     config.voiceTranscription.managedInstanceID = "existing";
     const html = view(config);
     expect(html).toContain("data-local-setup");
-    expect(html).not.toContain('aria-label="Next setup step"');
+    expect(html).not.toContain('data-step="next"');
   });
 });

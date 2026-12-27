@@ -111,7 +111,7 @@
     entry.supported && row?.status.supported !== false,
   );
   const unavailableReason = $derived(
-    entry.unavailableReason || "This runtime is unavailable on this machine",
+    entry.unavailableReason || "This engine cannot run on this computer",
   );
   const controlsLocked = $derived(!supported || locked || running);
   const catalogID = `${uid}-models`;
@@ -221,7 +221,7 @@
   </div>
   <p class="content-meta pb-2">
     {!supported
-      ? "This runtime is unavailable on this machine. You can still look through its models."
+      ? "This engine cannot run on this computer. You can still look through its models."
       : entry.models?.some(isSpeechRuntimeModel)
         ? "One speech-to-text model runs at a time. A text-to-speech model can run beside it."
         : "One model runs at a time."}
@@ -392,7 +392,7 @@
                               disabled={controlsLocked}
                               aria-label={`Delete ${model.name}`}
                               title={running
-                                ? "Stop the runtime to remove downloaded files"
+                                ? "Stop it to remove downloaded files"
                                 : "Remove downloaded files"}
                               onclick={() => onRemove(model)}
                               ><Trash2Icon
@@ -426,11 +426,12 @@
                                   aria-hidden="true"
                                 />Download and use{:else}Use{/if}</Button
                             >{:else if speechModel}<Button
+                              data-action="disable-speech"
                               variant="outline"
                               size="xs"
                               disabled={controlsLocked}
                               title={running
-                                ? "Stop the runtime to turn this off"
+                                ? "Stop it to turn this off"
                                 : "Stops loading this speech model. Downloaded files are kept."}
                               onclick={onDisableSpeech}>Turn off</Button
                             >{/if}
@@ -491,7 +492,7 @@
       >
         {query
           ? "No models match your filter."
-          : "No qualified models in this runtime's catalog yet."}
+          : "No models for this engine yet."}
       </p>
     {/each}
   </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import LocalSetup from "$lib/components/runtimes/LocalSetup.svelte";
+  import ServerSetupCard from "./ServerSetupCard.svelte";
   import { Role } from "$bindings/compatibility";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import { SETTINGS_NAVIGATION, SETTINGS_SECTIONS } from "$lib/navigation";
@@ -13,6 +14,8 @@
   import * as WindowingService from "$bindings/windowing/service";
   import SavedConnectionPicker from "$lib/components/settings/SavedConnectionPicker.svelte";
   import { Purpose } from "$bindings/savedconnection";
+  import { localSetupOptions } from "$lib/utils/localSetupPlan";
+  import { connectionCanServe } from "$lib/utils/connectionSetup";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { Button } from "$lib/components/ui/button";
   import { Skeleton } from "$lib/components/ui/skeleton";
@@ -436,26 +439,61 @@
           inert={quickSavePending}
         >
           {#if session.editor.draft}
-            {#if (active === "processing" || active === "speech") && workflowPurpose && !session.editor.draft.savedConnections.selected?.[workflowPurpose]}
+            {@const servers = session.editor.draft.savedConnections.entries?.some(
+              (entry) =>
+                !entry.builtIn &&
+                !!workflowPurpose &&
+                (entry.uses?.includes(workflowPurpose) ||
+                  // Saved for another workflow, and able to do this one too.
+                  (!!session.editor.applied &&
+                    connectionCanServe(
+                      session.editor.applied,
+                      entry,
+                      workflowPurpose,
+                    ))),
+            )}
+            {@const unset =
+              !!workflowPurpose &&
+              !session.editor.draft.savedConnections.selected?.[workflowPurpose]}
+            {@const localTask =
+              active === "processing"
+                ? "cleanup"
+                : active === "speech"
+                  ? "speech"
+                  : active === "server"
+                    ? "file"
+                    : "voice"}
+            <!-- Not every computer can run a model for every task. -->
+            {@const canRunHere =
+              session.localSetup.phase !== "idle" ||
+              localSetupOptions(session.runtime.providers, localTask).length > 0}
+            {#if unset && workflowPurpose}
               <!-- Finishing also turns the feature on: that is why it was chosen. -->
               <div class="space-y-2.5 pb-3">
-                <h3 class="content-section-title">
-                  {active === "processing"
-                    ? "Run cleanup on this computer"
-                    : "Run text to speech on this computer"}
+                {#if canRunHere}<h3 class="content-section-title">
+                  Run {active === "processing"
+                    ? "cleanup"
+                    : active === "speech"
+                      ? "text to speech"
+                      : "transcription"} on this computer
                 </h3>
                 <LocalSetup
                   {session}
-                  task={active === "processing" ? "cleanup" : "speech"}
+                  task={localTask}
                   disabled={editingDisabled}
-                  label={active === "processing"
-                    ? "Local cleanup setup"
-                    : "Local text to speech setup"}
-                />
-                <h3 class="content-section-title pt-4">Or use a server</h3>
+                  label="Local setup"
+                />{/if}
+                <h3 class={["content-section-title", canRunHere && "pt-4"]}>
+                  {canRunHere ? "Or use a server" : "Use a server"}
+                </h3>
+                {#if !servers}{#key workflowPurpose}<ServerSetupCard
+                      {session}
+                      purpose={workflowPurpose}
+                      disabled={editingDisabled}
+                    />{/key}{/if}
               </div>
             {/if}
-            {#if active === "voice-transcription" || active === "server" || active === "processing" || active === "speech"}
+            {#if workflowPurpose && (!unset || servers)}
               <SavedConnectionPicker
                 runtimeInstances={session.runtime.instances}
                 catalog={session.editor.draft.savedConnections}
@@ -520,16 +558,15 @@
                  rendering a second, smaller copy here. -->
               <div class="border-y border-hairline py-3">
                 <p class="text-[13px] text-secondary-foreground">
-                  Local runtimes have their own place, alongside the workflows
-                  on the rail. Install and remove engines, pick models, and read
-                  process output there.
+                  Local models have their own page. Download, switch and remove
+                  them there.
                 </p>
                 <Button class="mt-3" size="sm" onclick={onOpenRuntimes}
-                  >Open Local runtime</Button
+                  >Open Local models</Button
                 >
               </div>
             {:else if active === "connections"}
-              <Button onclick={browseConnections}>Open connections</Button>
+              <Button onclick={browseConnections}>Open Servers</Button>
             {:else if active === "voice-transcription"}
               {#if session.editor.draft.savedConnections.selected?.voice}
                 <VoiceTranscriptionSettings
@@ -772,7 +809,7 @@
   open={pendingConnectionAction !== null}
   busy={editingDisabled}
   title="Save settings before continuing?"
-  description="Your model and task edits have not been applied. Save them for the current connection, or discard them before continuing."
+  description="Your model and task edits have not been applied. Save them, or discard them before continuing."
   error={session.messages.error}
   discardLabel="Discard and continue"
   discardVariant="secondary"

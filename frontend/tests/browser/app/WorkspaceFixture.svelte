@@ -857,7 +857,6 @@
       (openedSettings = `Edit ${footerConnection.selected?.id || "connections"} for ${footerConnection.purpose}`)}
     onSettings={() => (openedSettings = "Speech settings")}
     onAbout={noop}
-    version="Review"
     toggleShortcut={session.editor.applied?.toggleShortcut ?? ""}
   />
   {#if openedSettings}<p class="sr-only" role="status">

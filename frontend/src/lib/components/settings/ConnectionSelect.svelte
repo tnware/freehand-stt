@@ -183,8 +183,8 @@
     <Combobox.Input
       data-slot="combobox-input"
       {id}
-      aria-label="Choose connection"
-      placeholder={open ? "Search connections…" : "Choose or add a connection…"}
+      aria-label="Choose a server or local model"
+      placeholder={open ? "Search…" : "Choose or add a server…"}
       class={cn(
         pickerControl,
         compact && "h-7 text-xs",
@@ -201,7 +201,7 @@
           value={open ? query : (selected?.name ?? "")}
         />{/snippet}
     </Combobox.Input>
-    <Picker.Trigger aria-label="Show connections" />
+    <Picker.Trigger aria-label="Show choices" />
   </div>
   <Picker.Content>
     {#each matches as c (c.id)}{@render choice(c)}{/each}
@@ -215,8 +215,8 @@
         class="px-3 py-4 text-sm text-muted-foreground"
       >
         {query.trim()
-          ? "No matching connections."
-          : "No connections for this workflow yet."}
+          ? "Nothing matches."
+          : "Nothing set up for this yet."}
       </p>{/if}
     {#if !query.trim()}<Picker.Item
         value="none"
@@ -230,13 +230,13 @@
           variant="ghost"
           class="w-full justify-start"
           disabled={disabled || choosing}
-          onclick={add}><PlusIcon />Add connection…</Button
+          onclick={add}><PlusIcon />Add server…</Button
         >{/if}
       <Button
         variant="ghost"
         class="w-full justify-start"
         disabled={disabled || choosing}
-        onclick={manage}><Settings2Icon />Manage connections…</Button
+        onclick={manage}><Settings2Icon />Manage servers…</Button
       >
     {/snippet}
   </Picker.Content>

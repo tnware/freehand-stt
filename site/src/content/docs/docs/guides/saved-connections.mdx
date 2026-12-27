@@ -1,92 +1,87 @@
 ---
-title: Saved connections
-description: Save a server once, select it for each workflow, and manage shared connection details and credentials.
+title: Saved servers
+description: Save a server once, select it for each workflow, and manage shared server details and credentials.
 ---
 
 import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 Save a server's address, backend profile, and authentication once. Voice, Audio
-file, Cleanup, and Text to speech then select any connection that supports their
+file, Cleanup, and Text to speech then select any server that supports their
 operation, each with its own task options.
 
-Open **Connections** on the activity rail or **Manage connections…** in a task's
-picker. Search by name, backend, or address, then select an entry to edit it.
+Open **Servers** on the activity rail or **Manage servers…** in a task's
+**Runs on** list. Search by name, backend, or address, then select an entry to edit it.
 For your first server's required values, use [Connect a speech server](../connect-a-server/).
 
-## Add a connection while setting up a task
+## Add a server while setting up a task
+
+For the first server of a task, use the [connect form](../connect-a-server/#start-from-your-task).
+To add another one:
 
 <Steps>
 
 1. **Open the task's Transcription page**, **Voice and speed** for speech, or
-   **Cleanup** for cleanup. Choose **Add connection…** from its connection picker.
+   **Cleanup** for cleanup. Choose **Add server…** under **Runs on**.
 2. **Enter the server details.** Choose **Server type**, then enter the address
    and authentication. A name is optional. The task you came from is already selected as a use.
 3. **Review what it is used for.** Expand **Used for …** only to
    enable other operations your deployment exposes. This does not select it for
    those tasks. For an `http://` address on another computer, turn on
    **Allow an unencrypted connection** only if you trust the network.
-4. **Choose Save and return.** The connection is saved and selected for this task.
+4. **Choose Save and return.** The server is saved and selected for this task.
 5. **Choose the model and model profile**, then **Save**.
    whisper.cpp uses its server-loaded model. Choose **Done** to return.
 
 </Steps>
 
-A failed save leaves the previous connection active and keeps the draft. Correct
+A failed save leaves the previous server active and keeps the draft. Correct
 the indicated error and retry. When leaving unsaved edits, **Discard** keeps the
-active connection unchanged; **Keep editing** returns to the draft.
+active server unchanged; **Keep editing** returns to the draft.
 
-## Create a library entry without using it yet
+## Save a server without using it yet
 
-Open **Connections → Add connection**, fill in server details and supported uses,
-and set **After saving → Save for later**. Choose **Save connection** to create
+Open **Servers → Add server**, fill in server details and supported uses,
+and set **After saving → Save for later**. Choose **Save server** to create
 an inactive entry. To use it immediately, choose a workflow under **After saving**
 and use **Save and return** instead.
 
 If Save is unavailable, check the message for a missing address or supported
-use. Existing entries use **Save connection** for edits and **Cancel** to leave.
+use. Existing entries use **Save server** for edits and **Cancel** to leave.
 
 ## What goes where?
 
-| In Connections | In workflow options |
+| In Servers | In workflow options |
 | --- | --- |
-| Name and supported uses | Active connection |
+| Name and supported uses | Which server it runs on |
 | Server type and server address | Model, model profile, and language |
 | Authentication and stored key | Cleanup preset and instructions |
 | Unencrypted connection permission | Voice, speed, and feature enable switches |
 | Transcription health path and headers | Timeouts and model/backend options |
 
-:::caution[Shared edits affect every task using the connection]
+:::caution[Shared edits affect every task using the server]
 Renaming or replacing a key keeps remembered model options. Changing the address or
 server type clears model selections and remembered options; choose models again for
 the new server. Requests already running keep their original settings.
 :::
 
-## Built-in local connections
+<span id="built-in-local-connections"></span>
 
-Each configured [local runtime](../local-runtime/) automatically appears as a
-**Built-in** connection on supported computers. Install its runtime and model,
-start it, and select the connection from a compatible task. No separate URL,
-API key, or connection creation is needed.
+## Local models are separate
 
-| Change you want | Where to do it |
-| --- | --- |
-| Install/start/stop the local service | **Local runtime**, or quick runtime controls |
-| Choose its downloaded/loaded model | Runtime model selection |
-| Set language, realtime, or cleanup behavior | The task's options |
-
-The runtime owns its connection name, endpoint, model, and uses. Built-in entries
-cannot be duplicated or deleted in the connection editor and do not count toward
-manual limits. Stopped runtimes stay visible but unavailable; tasks do not switch
-servers automatically. Previously saved local aliases remain intact.
+Models Freehand runs for you are not servers you have to save. They live under
+[**Local models**](../local-runtime/) and appear in every matching task's **Runs on**
+list once installed. A stopped one stays in the list; a task never switches to a
+server on its own. Freehand owns its address, so there is no URL or key to enter.
 
 ## Reuse a server
 
-Edit the connection, enable another supported use, and **Save connection**. Select
-it in the other workflow, then choose that task's model. Check the
+In the other task, open **Runs on** and pick the server under **From your other
+workflows**, then choose that task's model. You can also open the server and use
+**Use for…**. Check the
 [backend guides](../../backends/) before enabling an operation: a successful
 metadata check does not establish every capability.
 
-Use separate connections when URLs, credentials, or backend profiles differ.
+Use separate entries when URLs, credentials, or backend profiles differ.
 Custom transcription headers and health paths apply only to Voice and Audio file,
 not cleanup or speech generation.
 
@@ -94,18 +89,18 @@ not cleanup or speech generation.
 
 | Action | Result |
 | --- | --- |
-| Choose an **Active connection** in task options | Switches immediately after resolving any draft; restores its last model/options for that task |
-| **Manage connections…** / **Edit connection** | Opens the catalog / selected entry; **All connections** returns to the list |
+| Choose another server under **Runs on** | Switches immediately after resolving any draft; restores its last model/options for that task |
+| **Manage servers…** / **Edit** | Opens the list / the selected server |
 | **Use for…** in the editor | Selects this server for a supported workflow and opens model settings; checkmarks show current uses |
 | **… → Duplicate** | Creates an inactive copy with no remembered model preferences; later edits/key replacements affect only the copy |
 | **… → Delete** | Removes an inactive entry after confirmation |
 
-To delete an active entry or remove a use, first choose another connection or
+To delete an active entry or remove a use, first choose another server or
 **None selected** in every affected task. When switching with draft settings,
 **Save** or **Discard** resolves them; **Keep editing** cancels the switch.
-An unconfigured connection needs a model, and Cleanup/Speech must be enabled again.
+A server without a model needs one, and Cleanup/Speech must be enabled again.
 
-Use unique names. You can save up to **32 manual connections per use**: Voice,
+Use unique names. You can save up to **32 servers per use**: Voice,
 Audio file, Cleanup, and Text to speech. A reusable entry counts toward each use
 it enables. Separate entries may share an address with different credentials.
 See [remembered model settings](../../models/#remember-settings-for-each-model).
@@ -133,7 +128,7 @@ clears an unsaved key draft.
 
 A duplicate can use the same stored key. Replacing the duplicate's key does not
 change the original, and deleting an entry does not remove a key still used by
-another connection.
+another server.
 
 
 
@@ -145,7 +140,7 @@ has permission to run the selected model. See [credentials and transport](../pri
 Speaches, Kokoro-FastAPI, and vLLM-Omni offer **Refresh voices** under **Text to
 speech → Voice and speed**. Search or type a voice ID. Speaches may identify voices for
 the selected model; server-wide lists are labelled. Refreshing neither selects
-a voice nor generates audio. Save to remember the voice for that connection/model.
+a voice nor generates audio. Save to remember the voice for that server and model.
 
 <CardGrid>
   <LinkCard title="Choose model behavior" href="../../models/" description="Match model profiles to the selected task and backend." />

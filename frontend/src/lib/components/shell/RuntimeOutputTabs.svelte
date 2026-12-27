@@ -37,8 +37,8 @@
       ? [
           {
             id: selected,
-            name: "Selected runtime unavailable",
-            stateLabel: "Choose another runtime to inspect its output.",
+            name: "Engine unavailable",
+            stateLabel: "Choose another to see its output.",
             tone: "unavailable",
             available: false,
           },

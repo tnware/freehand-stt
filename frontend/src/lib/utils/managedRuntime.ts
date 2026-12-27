@@ -41,9 +41,9 @@ export function runtimePresentation(
   // Binding admission is asynchronous. Describe that request until the backend
   // publishes its own stage; never turn a pending action into optimistic state.
   const pendingLabels: Record<string, string> = {
-    Start: "Starting runtime",
-    Stop: "Stopping runtime",
-    Restart: "Restarting runtime",
+    Start: "Starting",
+    Stop: "Stopping",
+    Restart: "Restarting",
     Cancelling: "Cancelling operation",
     Install: "Installing runtime",
     Remove: "Removing runtime files",
@@ -66,7 +66,7 @@ export function runtimePresentation(
     loading_warming: "Loading and warming up selected model",
   };
   const stage = starting
-    ? (stages[status.startupProgress?.phase ?? ""] ?? "Starting runtime")
+    ? (stages[status.startupProgress?.phase ?? ""] ?? "Starting")
     : "";
   const since = status?.startupProgress?.startedAt;
   const startup =
@@ -108,13 +108,13 @@ export function runtimePresentation(
   const operationLabels: Record<string, string> = {
     install: "Installing runtime",
     download: "Downloading model",
-    start: "Starting runtime",
+    start: "Starting",
     startup:
       starting || status?.state === "running"
-        ? "Starting runtime"
+        ? "Starting"
         : "Checking runtime",
-    restart: "Restarting runtime",
-    stop: "Stopping runtime",
+    restart: "Restarting",
+    stop: "Stopping",
     catalog: "Refreshing catalog",
     remove: "Removing runtime files",
     remove_model: "Removing model",
@@ -122,7 +122,7 @@ export function runtimePresentation(
   const backendActivity =
     stage ||
     (status?.state === "stopping"
-      ? "Stopping runtime"
+      ? "Stopping"
       : active && operation.kind === "download"
         ? (phaseLabels[acquisition?.phase ?? ""] ?? "Preparing download")
         : (operationLabels[status?.phase || operation?.kind || ""] ??

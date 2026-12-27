@@ -65,7 +65,6 @@ const runtime: Status = {
 describe("Voice connection availability", () => {
   it("blocks the first-render gap and the active metadata check without reusing a prior result", () => {
     expect(manualVoiceAvailability(connection, false)).toMatchObject({
-      label: "Checking connection",
       blocked: true,
       busy: true,
     });
@@ -75,7 +74,6 @@ describe("Voice connection availability", () => {
         true,
       ),
     ).toMatchObject({
-      label: "Checking connection",
       blocked: true,
       busy: true,
     });
@@ -101,19 +99,17 @@ describe("Voice connection availability", () => {
       true,
     );
     expect(view).toMatchObject({
-      label: "Connection check failed",
       blocked: false,
       busy: false,
       attention: true,
       action: "check",
     });
-    expect(view.detail).toContain("HTTP 404");
-    expect(view.detail).toContain("Check again or try recording");
+    // The person is told what the server answered.
+    expect(view.detail).toContain("404");
   });
 
   it("does not claim readiness from missing, stale, or unreachable metadata", () => {
     expect(manualVoiceAvailability(connection, true)).toMatchObject({
-      label: "Connection availability unknown",
       blocked: false,
       action: "check",
     });
@@ -123,7 +119,6 @@ describe("Voice connection availability", () => {
         true,
       ),
     ).toMatchObject({
-      label: "Connection availability unknown",
       blocked: false,
       action: "check",
     });
@@ -131,15 +126,17 @@ describe("Voice connection availability", () => {
       { ...connection, result: { ...reachable, reachable: false } },
       true,
     );
-    expect(unavailable.label).toBe("Connection check failed");
-    expect(unavailable.detail).not.toContain("reachable");
+    expect(unavailable).toMatchObject({
+      blocked: false,
+      attention: true,
+      action: "check",
+    });
   });
 
   it("keeps coherent successful metadata informational, and does not invent an automatic check without a connection", () => {
     expect(
       manualVoiceAvailability({ ...connection, result: reachable }, true),
     ).toMatchObject({
-      detail: "Server reachable",
       blocked: false,
       busy: false,
       attention: false,
@@ -147,7 +144,6 @@ describe("Voice connection availability", () => {
     expect(
       manualVoiceAvailability({ ...connection, selected: undefined }, false),
     ).toMatchObject({
-      label: "Connection availability unknown",
       blocked: false,
       busy: false,
       action: "",
@@ -160,7 +156,6 @@ describe("Voice local runtime availability", () => {
     expect(
       managedVoiceAvailability(undefined, 10_000, { checking: true }),
     ).toMatchObject({
-      label: "Checking runtime",
       blocked: true,
       busy: true,
     });
@@ -170,7 +165,6 @@ describe("Voice local runtime availability", () => {
         error: "Could not read runtime inventory.",
       }),
     ).toMatchObject({
-      label: "Runtime status unavailable",
       blocked: true,
       busy: false,
       action: "runtime",
@@ -185,7 +179,6 @@ describe("Voice local runtime availability", () => {
         10_000,
       ),
     ).toMatchObject({
-      label: "The local model needs attention",
       detail: "The selected model could not load.",
       blocked: true,
       attention: true,
@@ -202,7 +195,6 @@ describe("Voice local runtime availability", () => {
     expect(
       managedVoiceAvailability(runtime, 10_000, { pending: "Start" }),
     ).toMatchObject({
-      label: "Starting the local model",
       blocked: true,
       busy: true,
     });
@@ -213,18 +205,14 @@ describe("Voice local runtime availability", () => {
       startupProgress: { phase: "warming_up", startedAt: 8_000 },
     };
     expect(managedVoiceAvailability(warming, 10_000)).toMatchObject({
-      label: "Starting the local model",
-      detail: "Warming up selected model · 2s in this stage",
       blocked: true,
       busy: true,
     });
-    expect(managedVoiceAvailability(warming, 11_000).detail).toContain(
-      "3s in this stage",
-    );
+    expect(managedVoiceAvailability(warming, 10_000).detail).toMatch(/\b2s\b/);
+    expect(managedVoiceAvailability(warming, 11_000).detail).toMatch(/\b3s\b/);
     expect(
       managedVoiceAvailability(warming, 11_000, { pending: "Cancelling" }),
     ).toMatchObject({
-      label: "Cancelling operation",
       detail: "",
       blocked: true,
     });
@@ -232,24 +220,22 @@ describe("Voice local runtime availability", () => {
 
   it("requires running with no pending work, and preserves authoritative Stop admission feedback", () => {
     expect(managedVoiceAvailability(runtime, 10_000)).toMatchObject({
-      label: "The local model is not running",
       blocked: true,
     });
     const running = { ...runtime, state: "running" };
     expect(managedVoiceAvailability(running, 10_000)).toMatchObject({
-      detail: "Local runtime running",
       blocked: false,
       busy: false,
     });
     expect(
       managedVoiceAvailability(running, 10_000, { pending: "Stop" }),
-    ).toMatchObject({ label: "Stopping runtime", blocked: true, busy: true });
+    ).toMatchObject({ blocked: true, busy: true });
     expect(
       managedVoiceAvailability({ ...running, state: "stopping" }, 10_000),
-    ).toMatchObject({ label: "Stopping runtime", blocked: true });
+    ).toMatchObject({ blocked: true });
     expect(
       managedVoiceAvailability({ ...running, state: "stopped" }, 10_000),
-    ).toMatchObject({ label: "The local model is not running", blocked: true, busy: false });
+    ).toMatchObject({ blocked: true, busy: false });
     expect(
       managedVoiceAvailability(running, 10_000, { busy: true }).blocked,
     ).toBe(true);

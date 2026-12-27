@@ -1,0 +1,172 @@
+import { describe, expect, it, vi } from "vitest";
+import { CancellablePromise } from "@wailsio/runtime";
+import { ID } from "$bindings/compatibility";
+import { Action, Purpose } from "$bindings/savedconnection";
+import {
+  AuthenticationMode,
+  ConnectionErrorKind,
+  type ConnectionResult,
+} from "$lib/state";
+import type { SettingsDTO } from "$bindings/settings";
+import {
+  createEditor,
+  idle,
+  serviceWithStatus,
+  settings,
+} from "./session-fixtures";
+import {
+  ServerSetup,
+  serverAddresses,
+  serverProblem,
+} from "./server-setup.svelte";
+
+const answer = (extra: Partial<ConnectionResult> = {}): ConnectionResult =>
+  ({
+    reachable: true,
+    errorKind: ConnectionErrorKind.$zero,
+    httpStatus: 200,
+    modelIDs: ["whisper-1", "other"],
+    ...extra,
+  }) as ConnectionResult;
+const missing = answer({
+  errorKind: ConnectionErrorKind.ConnectionErrorHTTP,
+  httpStatus: 404,
+  modelIDs: null,
+});
+
+function prepare(purpose = Purpose.Voice, answers = [answer()]) {
+  const applied = structuredClone(settings) as SettingsDTO;
+  applied.savedConnections = { entries: [], selected: {} };
+  const editor = {
+    applied,
+    probeServer: vi.fn(async (..._: unknown[]) => answers.shift() ?? missing),
+    changeConnection: vi.fn(async (..._: unknown[]) => true),
+    reuseConnection: vi.fn(async (..._: unknown[]) => true),
+    updateQuickSettings: vi.fn(async (..._: unknown[]) => true),
+  };
+  const setup = new ServerSetup(editor as never, () => purpose);
+  return { editor, setup };
+}
+
+describe("connecting a server", () => {
+  it("saves nothing until the server answers and a model is chosen", async () => {
+    const { editor, setup } = prepare();
+    setup.address = "https://speech.example/v1";
+    setup.apiKey = " key ";
+    expect(await setup.connect()).toBe(true);
+    expect(setup.models).toEqual(["whisper-1", "other"]);
+    expect(await setup.finish()).toBe(false);
+    expect(editor.changeConnection).not.toHaveBeenCalled();
+
+    setup.model = "whisper-1";
+    expect(await setup.finish()).toBe(true);
+    expect(editor.changeConnection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: Action.Create,
+        activateFor: Purpose.Voice,
+        name: "speech.example",
+        details: expect.objectContaining({
+          baseURL: "https://speech.example/v1",
+          authenticationMode: AuthenticationMode.AuthenticationModeAPIKey,
+        }),
+      }),
+      "key",
+    );
+    expect(editor.updateQuickSettings).toHaveBeenCalledWith(
+      { voiceTranscription: { model: "whisper-1" } },
+      "voice-transcription",
+    );
+    expect(editor.reuseConnection).toHaveBeenCalledWith(Purpose.Transcription);
+    expect(setup.apiKey).toBe("");
+  });
+
+  it("finds the API below a bare address", async () => {
+    const { editor, setup } = prepare(Purpose.Voice, [missing, answer()]);
+    setup.address = "127.0.0.1:8000";
+    expect(await setup.connect()).toBe(true);
+    expect(setup.address).toBe("http://127.0.0.1:8000/v1");
+    expect(editor.probeServer).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets a model be typed when the server lists none", async () => {
+    const { setup } = prepare(Purpose.Cleanup, [missing]);
+    setup.address = "https://speech.example/v1";
+    expect(await setup.connect()).toBe(true);
+    expect(setup.models).toBeNull();
+  });
+
+  it("explains a refused key and stays on the address", async () => {
+    const refused = answer({
+      errorKind: ConnectionErrorKind.ConnectionErrorHTTP,
+      httpStatus: 401,
+    });
+    const { editor, setup } = prepare(Purpose.Voice, [refused, refused]);
+    setup.address = "https://speech.example";
+    expect(await setup.connect()).toBe(false);
+    expect(setup.error).toBe("This server needs an API key.");
+    // A refusal is an answer; no other address is tried with it.
+    expect(editor.probeServer).toHaveBeenCalledTimes(1);
+    expect(serverProblem(refused, true)).toContain("did not accept");
+  });
+
+  it("needs permission before sending anything unencrypted over a network", async () => {
+    const { editor, setup } = prepare();
+    setup.address = "http://192.168.1.20:8000/v1";
+    expect(await setup.connect()).toBe(false);
+    expect(editor.probeServer).not.toHaveBeenCalled();
+    setup.allowUnencrypted = true;
+    expect(await setup.connect()).toBe(true);
+  });
+
+  it("turns cleanup on with its model", async () => {
+    const { editor, setup } = prepare(Purpose.Cleanup);
+    setup.address = "https://speech.example/v1";
+    await setup.connect();
+    setup.model = "other";
+    await setup.finish();
+    expect(editor.updateQuickSettings).toHaveBeenCalledWith(
+      { postProcessing: { model: "other", enabled: true } },
+      "processing-model",
+    );
+    expect(editor.reuseConnection).not.toHaveBeenCalled();
+  });
+
+  it("only guesses at an address without a path", () => {
+    expect(serverAddresses("host.example", ID.Generic)).toEqual([
+      "https://host.example",
+      "https://host.example/v1",
+    ]);
+    expect(serverAddresses("https://host.example/api", ID.Generic)).toEqual([
+      "https://host.example/api",
+    ]);
+    expect(serverAddresses("host.example", ID.WhisperCPP)).toHaveLength(1);
+  });
+});
+
+describe("checking a server nobody has saved", () => {
+  it("never falls back to a stored cleanup key", async () => {
+    const TestConnection = vi.fn(async (_: unknown) => answer());
+    const TestPostProcessingConnection = vi.fn(async (_: unknown) => answer());
+    const { editor } = createEditor(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        connection: { TestConnection, TestPostProcessingConnection },
+      } as never),
+    );
+    const details = {
+      ...settings.savedConnections.entries?.[0]?.details,
+      baseURL: "https://new.example/v1",
+      compatibilityProfile: ID.Generic,
+      allowInsecureHTTP: false,
+    } as never;
+    await editor.probeServer(Purpose.Cleanup, details, "");
+    expect(TestPostProcessingConnection).not.toHaveBeenCalled();
+    expect(TestConnection.mock.calls[0][0]).toMatchObject({
+      authenticationMode: AuthenticationMode.AuthenticationModeNone,
+      credentialDraft: "",
+    });
+    await editor.probeServer(Purpose.Cleanup, details, "typed");
+    expect(TestPostProcessingConnection.mock.calls[0][0]).toMatchObject({
+      credentialDraft: "typed",
+    });
+  });
+});

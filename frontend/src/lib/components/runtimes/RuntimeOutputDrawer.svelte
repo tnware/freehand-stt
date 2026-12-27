@@ -70,7 +70,7 @@
       } catch {
         if (!alive || request !== revision) return;
         hidden();
-        visibilityError = "Could not open runtime output.";
+        visibilityError = "Could not open the output.";
       }
     };
     const visibilityChanged = () => {
@@ -113,7 +113,7 @@
     <p
       class="flex h-full items-center justify-center px-3 text-center text-xs text-muted-foreground"
     >
-      Install a local runtime to inspect its output.
+      Set up a local model to see its output.
     </p>
   {:else}
     <ProcessOutputTerminal
@@ -133,7 +133,7 @@
           {output.busy
             ? "Opening output…"
             : output.accepted
-              ? "Waiting for runtime output…"
+              ? "Waiting for output…"
               : ""}
         </p>
       {/if}

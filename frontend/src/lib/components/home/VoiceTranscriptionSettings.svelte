@@ -188,7 +188,7 @@
       </h3>{/if}
     <div class="space-y-1.5">
       <label for={controlID("voice-connection")} class="content-value"
-        >Connection</label
+        >Runs on</label
       >
       <div class="flex gap-2">
         <ConnectionSelect
@@ -208,7 +208,6 @@
     </div>
     {#if managed && runtime}
       <ManagedRuntimeControls
-        {sidebar}
         workBusy={runtimeWorkBusy}
         {instanceID}
         {runtime}
@@ -222,7 +221,6 @@
   {#if draft}
     <SettingsCard>
       {#if managed && runtime}<ManagedRuntimeControls
-          sidebar
           workBusy={runtimeWorkBusy}
           {runtime}
           {instanceID}

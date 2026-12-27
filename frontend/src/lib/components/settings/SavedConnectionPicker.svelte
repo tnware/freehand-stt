@@ -43,12 +43,12 @@
 
 <section
   class="settings-group"
-  aria-label={inactive ? "Saved manual connection" : "Active connection"}
+  aria-label={inactive ? "Saved server" : "What this uses"}
 >
   <div class="form-row" data-shape="field">
     <div class="form-caption min-w-0">
       <label for={`saved-connection-${purpose}`} class="form-label"
-        >Connection</label
+        >Runs on</label
       >
       <p
         class="form-help"
@@ -56,11 +56,10 @@
           ? connectionTargetLabel(selected, runtimeInstances)
           : undefined}
       >
-        {#if dirty}Save or discard your edits before switching connections.
+        {#if dirty}Save or discard your edits before switching.
         {:else if selected}{connectionTargetLabel(selected, runtimeInstances)}
-        {:else if entries.length}Choose a saved connection for this workflow.
-        {:else}Add a server, or set up a local runtime. Local runtimes appear
-          here on their own.{/if}
+        {:else if entries.length}Choose a server or a local model.
+        {:else}Add a server, or set up a local model.{/if}
       </p>
     </div>
     <div class="form-control">
@@ -74,18 +73,14 @@
         {onAdd}
         onManage={onBrowse}
       />
-      <Button
+      {#if !selected?.builtIn}<Button
         variant="outline"
         size="sm"
         disabled={busy}
-        aria-label={selected?.builtIn
-          ? "Connection details"
-          : selected
-            ? "Edit connection"
-            : "Add connection"}
+        aria-label={selected ? "Edit server" : "Add server"}
         onclick={selected ? onManage : onAdd}
-        >{selected?.builtIn ? "Details" : selected ? "Edit" : "Add"}</Button
-      >
+        >{selected ? "Edit" : "Add"}</Button
+      >{/if}
     </div>
   </div>
 </section>

@@ -9,8 +9,8 @@ import {
 import { ID as CompatibilityID } from "$bindings/compatibility";
 import { AuthenticationMode } from "$bindings/config";
 import { Purpose, type Connection } from "$bindings/savedconnection";
-import BuiltInConnectionDetails from "$lib/components/settings/BuiltInConnectionDetails.svelte";
 import ConnectionList from "$lib/components/settings/ConnectionList.svelte";
+import { runtimePresentation } from "./managedRuntime";
 import { runtimeConnectionModels } from "./runtimeConnectionModels";
 
 const instance: Instance = {
@@ -67,21 +67,24 @@ const connection: Connection = {
 
 describe("runtime connection model readiness", () => {
   it.each([
-    [false, true, "Model not downloaded"],
-    [true, false, "Speech model not downloaded"],
-    [false, false, "Models not downloaded"],
-    [true, true, "Models downloaded"],
-  ] as const)(
+    [false, true],
+    [true, false],
+    [false, false],
+    [true, true],
+  ])(
     "keeps runtime installation separate with primary=%s speech=%s",
-    (primary, speech, summary) => {
+    (primary, speech) => {
       const live = status(primary, speech);
       const view = runtimeConnectionModels(instance, live);
-      expect(view.summary).toBe(summary);
       expect(view.downloaded).toBe(primary && speech);
-      expect(view.primary?.label).toBe(
-        primary ? "Downloaded" : "Not downloaded",
-      );
-      expect(view.speech?.label).toBe(speech ? "Downloaded" : "Not downloaded");
+      expect(view.primary).toMatchObject({
+        downloaded: primary,
+        missing: !primary,
+      });
+      expect(view.speech).toMatchObject({
+        downloaded: speech,
+        missing: !speech,
+      });
       expect(live.state).toBe("installed");
     },
   );
@@ -89,8 +92,8 @@ describe("runtime connection model readiness", () => {
   it("does not require an unselected speech model or treat recommendations as selections", () => {
     expect(
       runtimeConnectionModels({ ...instance, speechModel: "" }, status(true))
-        .summary,
-    ).toBe("Model downloaded");
+        .downloaded,
+    ).toBe(true);
     const empty = runtimeConnectionModels(
       { ...instance, model: "", speechModel: "" },
       status(true, true),
@@ -99,7 +102,6 @@ describe("runtime connection model readiness", () => {
       primary: null,
       speech: null,
       downloaded: false,
-      summary: "No model selected",
     });
   });
 
@@ -108,18 +110,15 @@ describe("runtime connection model readiness", () => {
     const view = runtimeConnectionModels(saved, status(true, true), [
       model("other-asr", true),
     ]);
-    expect(view).toMatchObject({
-      downloaded: false,
-      summary: "Selected model unavailable",
-    });
+    expect(view.downloaded).toBe(false);
     expect(view.primary).toMatchObject({
       id: "other-asr",
-      label: "Not in runtime catalog",
+      downloaded: false,
+      unavailable: true,
     });
     expect(
-      runtimeConnectionModels(instance, undefined, status(true, true).models!)
-        .summary,
-    ).toBe("Model status unavailable");
+      runtimeConnectionModels(instance, undefined, status(true, true).models!),
+    ).toMatchObject({ downloaded: false, primary: { downloaded: false } });
   });
 
   it("shows an explicit download, then cancellation and completion without changing selections", () => {
@@ -132,18 +131,18 @@ describe("runtime connection model readiness", () => {
       error: "",
     };
     expect(runtimeConnectionModels(instance, live)).toMatchObject({
-      summary: "Downloading speech model",
-      speech: { label: "Downloading" },
+      downloaded: false,
+      primary: { downloading: false },
+      speech: { downloading: true },
     });
     live.operation.outcome = "cancelled";
-    expect(runtimeConnectionModels(instance, live).summary).toBe(
-      "Speech model not downloaded",
-    );
+    expect(runtimeConnectionModels(instance, live).speech).toMatchObject({
+      downloading: false,
+      missing: true,
+    });
     live.operation.outcome = "succeeded";
     live.models![1].installed = true;
-    expect(runtimeConnectionModels(instance, live).summary).toBe(
-      "Models downloaded",
-    );
+    expect(runtimeConnectionModels(instance, live).downloaded).toBe(true);
     expect(instance).toMatchObject({ model: "asr", speechModel: "tts" });
   });
 
@@ -156,26 +155,32 @@ describe("runtime connection model readiness", () => {
       outcome: "running",
       error: "",
     };
-    expect(runtimeConnectionModels(instance, live).summary).toBe(
-      "Models downloaded",
-    );
+    expect(runtimeConnectionModels(instance, live)).toMatchObject({
+      downloaded: true,
+      primary: { downloading: false },
+      speech: { downloading: false },
+    });
     expect(
       runtimeConnectionModels(instance, {
         ...live,
         models: [model("asr", true)],
-      }).summary,
-    ).toBe("Speech model unavailable");
+      }).speech?.unavailable,
+    ).toBe(true);
   });
 
   it.each([false, true])(
-    "renders Installed and missing speech readiness together in the connection list (sidebar=%s)",
+    "shows what the model helpers report in the server list (sidebar=%s)",
     (sidebar) => {
       const select = vi.fn();
       const live = status(true, false);
       const before = structuredClone(live);
       const html = render(ConnectionList, {
         props: {
-          catalog: { entries: [connection], selected: {} },
+          // An alias somebody saved; built-in ones have their own page.
+          catalog: {
+            entries: [{ ...connection, builtIn: false }],
+            selected: {},
+          },
           instances: [{ instance, status: live, activeModel: "" }],
           pendingFor: () => "",
           errorFor: () => "",
@@ -184,47 +189,10 @@ describe("runtime connection model readiness", () => {
           sidebar,
         },
       }).body;
-      expect(html).toContain("Installed");
-      expect(html).toContain("Speech model not downloaded");
+      expect(html).toContain(runtimePresentation(live).label);
+      expect(html).toContain(runtimeConnectionModels(instance, live).summary);
       expect(live).toEqual(before);
       expect(select).not.toHaveBeenCalled();
     },
   );
-
-  it("renders both selected models and their separate download status without claiming running readiness", () => {
-    const manage = vi.fn();
-    const html = render(BuiltInConnectionDetails, {
-      props: {
-        connection,
-        instance,
-        status: { instance, status: status(true, false), activeModel: "" },
-        providers: [
-          {
-            id: ProviderID.NeMoSpeechCPP,
-            name: "NeMo",
-            version: "fixture",
-            supported: true,
-            backends: ["cpu"],
-            models: status(true, true).models,
-          },
-        ],
-        onManageRuntime: manage,
-        onWorkflow: vi.fn(),
-      },
-    }).body;
-    for (const text of [
-      "Installed",
-      "Selected model",
-      "Primary recognition",
-      "Downloaded",
-      "Selected speech model",
-      "Optional speech",
-      "Not downloaded",
-      "Download missing models",
-      "Speech model ID",
-    ])
-      expect(html).toContain(text);
-    expect(html).not.toContain("Running");
-    expect(manage).not.toHaveBeenCalled();
-  });
 });

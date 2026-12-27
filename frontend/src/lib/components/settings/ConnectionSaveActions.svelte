@@ -28,11 +28,11 @@
           !draft.details.allowInsecureHTTP
         ? "Allow the unencrypted connection, or use an https:// address."
         : draft.details.managedInstanceID && !draft.name.trim()
-          ? "Enter a connection name."
+          ? "Enter a name."
           : draft.uses.length === 0
-          ? "Choose at least one use for this connection."
+          ? "Choose at least one use for this server."
           : activateFor !== undefined && !draft.uses.includes(activateFor)
-            ? "Enable this task for the connection."
+            ? "Turn on this task for the server."
             : "",
   );
   // A saved connection with nothing changed has nothing to cancel or save.
@@ -67,6 +67,6 @@
       ? "Saving…"
       : activateFor
         ? "Save and return"
-        : "Save connection"}
+        : "Save server"}
   </Button>
 </div>

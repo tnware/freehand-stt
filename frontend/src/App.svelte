@@ -11,7 +11,6 @@
   import { Events, Window } from "@wailsio/runtime";
   import type { ConnectionManagerRequest } from "$bindings/windowing";
   import { ModeWatcher, setMode } from "mode-watcher";
-  import * as BuildInfoService from "$bindings/buildinfo/service";
   import * as WindowingService from "$bindings/windowing/service";
   import ActivityRail from "$lib/components/shell/ActivityRail.svelte";
   import TitleBar from "$lib/components/shell/TitleBar.svelte";
@@ -95,9 +94,6 @@
   let alive = true;
   let navigationGeneration = 0;
   let inputMode = $state("voice");
-  // The status strip carries the same release identity About shows, read from
-  // the one build-info source rather than restated here.
-  let version = $state("");
   let now = $state(Date.now());
   const footerConnection = $derived(
     taskConnectionDetails(inputMode, session.editor),
@@ -381,7 +377,7 @@
         [
           {
             id: "file:connections",
-            label: "Connections",
+            label: "Servers",
             run: () => openSettings("connections"),
           },
           {
@@ -536,13 +532,6 @@
         aboutOpen = event.data;
       },
     );
-    void BuildInfoService.Current()
-      .then((info) => {
-        if (alive) version = info.version;
-      })
-      .catch(() => {
-        if (alive) version = "";
-      });
 
     void WindowingService.AboutVisible()
       .then((visible) => {
@@ -656,6 +645,17 @@
     auxPane = "connections";
   }
   function openConnection(request: ConnectionManagerRequest) {
+    // A local model is managed where it lives, not as a server.
+    const local = session.editor.applied?.savedConnections.entries?.find(
+      (entry) => entry.id === request.id && entry.builtIn,
+    );
+    if (local) {
+      layout.runtimeInstanceID = local.details.managedInstanceID ?? "";
+      if (configurationOpen && configuration)
+        configuration.selectSection("local-runtime");
+      else selectPane("runtimes");
+      return;
+    }
     navigationGeneration++;
     if (configurationOpen && configuration) {
       configuration.openConnection(request);
@@ -923,18 +923,6 @@
             ? "server"
             : "voice-transcription",
       )}
-    cleanup={session.editor.applied?.postProcessing.enabled
-      ? (session.editor.applied.postProcessing.model ?? "on")
-      : ""}
-    delivery={inputMode === "tts"
-      ? "Play or save"
-      : inputMode === "file"
-        ? "Copy or save"
-        : session.editor.applied?.autoInsert
-          ? "Insert → focused app"
-          : "Copy only"}
-    commandHint={macOS ? "⌘K" : "Ctrl+K"}
-    {version}
     {aboutOpen}
     onAbout={openAbout}
   />

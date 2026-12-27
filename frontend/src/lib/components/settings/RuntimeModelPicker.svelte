@@ -50,7 +50,7 @@
   } = $props();
   const help = $derived(
     serverLoaded
-      ? "This connection uses the model already loaded on the server. Choose a different model on the server, then check the connection."
+      ? "This server uses the model it already has loaded. Choose a different model on the server, then check the connection."
       : immediate
         ? "Each model keeps its own options. Choosing a model applies immediately."
         : "Each model keeps its own options. Choosing a model updates your draft; Save applies it.",

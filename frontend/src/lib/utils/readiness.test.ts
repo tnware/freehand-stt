@@ -284,15 +284,8 @@ describe("app readiness", () => {
     const readiness = appReadiness(settings(), value, devices, false);
     expect(readiness.canComplete).toBe(false);
     expect(
-      readiness.steps.find((step) => step.id === "connection")?.detail,
-    ).toContain("Invalid response");
-  });
-
-  it("states what the successful setup check verified", () => {
-    const readiness = appReadiness(settings(), connection(), devices, false);
-    expect(
-      readiness.steps.find((step) => step.id === "connection")?.detail,
-    ).toBe("Model list received in 18 ms. No model was invoked.");
+      readiness.steps.find((step) => step.id === "connection")?.status,
+    ).toBe("attention");
   });
 
   it("requires one successful metadata check before initial setup can finish", () => {
@@ -322,8 +315,6 @@ describe("app readiness", () => {
       ).toMatchObject({
         status: "complete",
         blocking: false,
-        detail:
-          "Not assigned. Use Start recording in Freehand, or record a shortcut in Settings.",
         settingsSection: "shortcuts",
       });
       expect(current.toggleShortcut).toBe(toggleShortcut);

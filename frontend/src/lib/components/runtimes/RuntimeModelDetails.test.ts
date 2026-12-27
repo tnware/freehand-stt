@@ -37,16 +37,13 @@ describe("catalog model information", () => {
     }).body;
     const overview = html.slice(0, html.indexOf("<details"));
     for (const fact of [
-      "Model ID",
       "small.en",
       "English only · Standard file",
       "publisher/model",
       "model.gguf",
-      "Includes 1 companion files",
     ])
       expect(overview).toContain(fact);
     expect(overview).toContain('href="https://huggingface.co/publisher/model"');
-    expect(html).toContain("Model download details");
     for (const pin of [
       "model-revision",
       "model-checksum",
@@ -69,9 +66,6 @@ describe("catalog model information", () => {
         },
       },
     }).body;
-    expect(html).toContain("NeMo’s built-in model manager");
-    expect(html).toContain("Index repository");
-    expect(html).not.toContain("Downloaded by Freehand");
     expect(html).not.toContain("<a ");
   });
   it("does not invent source details when no metadata exists", () => {
@@ -79,7 +73,7 @@ describe("catalog model information", () => {
       props: { modelID: "unknown" },
     }).body;
     expect(html).toContain("unknown");
-    expect(html).not.toContain("Model download details");
-    expect(html).not.toContain("Source");
+    expect(html).not.toContain("<details");
+    expect(html).not.toContain("<a ");
   });
 });

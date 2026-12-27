@@ -724,6 +724,42 @@ export class SettingsEditor {
     this.discardSettingsDraft();
     return false;
   }
+  /**
+   * Reads one unsaved server's metadata with the credential typed for it. An
+   * address nobody has saved must never receive a stored credential, so a check
+   * without a key is always sent as one that needs none.
+   */
+  async probeServer(
+    purpose: Purpose,
+    details: Connection["details"],
+    credentialDraft: string,
+  ): Promise<ConnectionResult> {
+    const request = {
+      baseURL: details.baseURL,
+      compatibilityProfile: details.compatibilityProfile,
+      allowInsecureHTTP: details.allowInsecureHTTP,
+      authenticationMode: credentialDraft
+        ? AuthenticationMode.AuthenticationModeAPIKey
+        : AuthenticationMode.AuthenticationModeNone,
+      model: "",
+      credentialDraft,
+    };
+    const result =
+      purpose === Purpose.Speech
+        ? await this.#service.connection.TestTextToSpeechConnection(request)
+        : purpose === Purpose.Cleanup
+          ? credentialDraft
+            ? await this.#service.connection.TestPostProcessingConnection(
+                request,
+              )
+            : // The cleanup check falls back to a stored key; this one cannot.
+              await this.#service.connection.TestConnection({
+                ...request,
+                compatibilityProfile: ID.Generic,
+              })
+          : await this.#service.connection.TestConnection(request);
+    return connectionModelsForPurpose(result, purpose, "");
+  }
   async testSavedConnection(id: string): Promise<void> {
     if (
       this.managedConnectionTesting ||

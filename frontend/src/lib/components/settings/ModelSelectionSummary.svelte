@@ -67,7 +67,7 @@
     managed
       ? runtime?.providers.find(
           (provider) => provider.id === instance?.instance.provider,
-        )?.name || "Local runtime"
+        )?.name || "Local model"
       : backend?.label || "Compatible server",
   );
 </script>
@@ -75,6 +75,8 @@
 <div
   class="selection-summary"
   role="group"
+  data-active={!draft && !inactive}
+  data-configured={!!connection}
   aria-label={draft || inactive
     ? "Selected engine and model"
     : "Active engine and model"}
@@ -88,11 +90,11 @@
       {draft || inactive ? "Selected engine" : "Active engine"}
     </p>
     <span class="text-[10px] text-muted-foreground"
-      >{managed ? "Local" : "Connection"}</span
+      >{managed ? "Local" : "Server"}</span
     >
   </div>
   <p class="break-words text-[13px] font-semibold">
-    {connection ? engine : "Choose a connection"}
+    {connection ? engine : "Not set up"}
   </p>
   <p class="break-all font-mono text-xs text-muted-foreground">
     {connection
@@ -107,7 +109,7 @@
   {#if managed && instance && instance.status.state !== "running"}<p
       class="text-xs text-muted-foreground"
     >
-      Selected locally · runtime not running
+      Selected · not running
     </p>{/if}
 </div>
 

@@ -173,7 +173,7 @@
             >{:else if availability?.action === "runtime"}<button
               type="button"
               class="text-accent-text hover:underline"
-              onclick={onOpenSettings}>Manage runtime</button
+              onclick={onOpenSettings}>Open Local models</button
             >{:else if availability?.action === "start" && onStartRuntime}<Button
               size="sm"
               onclick={onStartRuntime}><PlayIcon />Start it</Button

@@ -141,7 +141,7 @@ describe("shared metadata lifecycle", () => {
       await editor.ensureConnectionMetadata(role);
       await editor.testAppliedConnection(role);
       expect(probe).not.toHaveBeenCalled();
-      expect(editor.managedMetadata(role)?.label).toBe("Starting runtime");
+      expect(editor.managedMetadata(role)?.ready).toBe(false);
       row = {
         ...row,
         status: { ...row.status, state: "running" },

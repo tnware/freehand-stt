@@ -341,7 +341,7 @@
       <SettingsCard>
         {#if !form.creating && managed}<ValueRow
             id="connection-target"
-            label="Connection target"
+            label="Runs on"
           >
             {#snippet control()}
               <Select.Root
@@ -352,13 +352,13 @@
               >
                 <Select.Trigger id="connection-target" class="w-full"
                   >{managed
-                    ? "Managed local runtime"
-                    : "Manual server"}</Select.Trigger
+                    ? "Local model"
+                    : "Server"}</Select.Trigger
                 >
                 <Select.Content
-                  ><Select.Item value="manual">Manual server</Select.Item
+                  ><Select.Item value="manual">Server</Select.Item
                   ><Select.Item value="managed"
-                    >Managed local runtime</Select.Item
+                    >Local model</Select.Item
                   ></Select.Content
                 >
               </Select.Root>
@@ -367,8 +367,8 @@
         {#if managed}
           <ValueRow
             id="connection-instance"
-            label="Runtime instance"
-            hint="The runtime owns its model and endpoint. No URL or credentials are stored in this connection."
+            label="Engine"
+            hint="It keeps its own model and address. Nothing else is stored here."
           >
             {#snippet control()}
               <Select.Root
@@ -380,8 +380,8 @@
                 <Select.Trigger id="connection-instance" class="w-full"
                   >{instance?.name ??
                     (form.details.managedInstanceID
-                      ? "Unavailable runtime"
-                      : "Choose a runtime")}</Select.Trigger
+                      ? "Unavailable"
+                      : "Choose one")}</Select.Trigger
                 >
                 <Select.Content>
                   {#each runtime.instances as row (row.instance.id)}
@@ -401,8 +401,8 @@
           <div class="space-y-2 py-3">
             <p class="text-xs text-muted-foreground">
               {instance
-                ? `Selected model: ${instance.model}. Stopping this runtime keeps the connection selected; it never falls back to a server.`
-                : "This saved alias refers to an unavailable runtime. Select an existing runtime to recover it, or switch to a manual server."}
+                ? `Selected model: ${instance.model}. Stopping it keeps it selected; Freehand never switches to a server on its own.`
+                : "This refers to a local model that is no longer there. Choose another, or switch to a server."}
             </p>
             {#if runtime.error}<p role="alert" class="text-xs text-destructive">
                 {runtime.error}
@@ -509,7 +509,7 @@
             >
             {#if form.hasCredential}<SettingRow
                 title="Remove stored key"
-                description="Applies when you save this connection."
+                description="Applies when you save this server."
                 >{#snippet control()}<Switch
                     checked={form.clearCredential}
                     onCheckedChange={(v) => {
@@ -527,7 +527,7 @@
         <ValueRow
           id="connection-name"
           label="Name"
-          hint="Shown wherever you choose a connection."
+          hint="Shown wherever you choose a server."
         >
           {#snippet control()}<ValueInput
               id="connection-name"
@@ -539,7 +539,7 @@
             />{/snippet}
         </ValueRow>
         {#if forgetsModels}<p class="form-note" role="status">
-            Saving this change clears the models chosen for this connection.
+            Saving this change clears the models chosen for this server.
             You’ll pick them again afterwards.
           </p>{/if}
       </SettingsCard>

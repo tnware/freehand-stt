@@ -24,6 +24,7 @@
   import ActionDialog from "$lib/components/common/ActionDialog.svelte";
   import ButtonIcon from "$lib/components/ui/button/ButtonIcon.svelte";
   import RuntimeDownloadSource from "$lib/components/settings/RuntimeDownloadSource.svelte";
+  import Disclosure from "$lib/components/common/Disclosure.svelte";
   import RuntimeStatus from "$lib/components/common/RuntimeStatus.svelte";
   import PaneHeader from "$lib/components/home/PaneHeader.svelte";
   import LocalSetup from "./LocalSetup.svelte";
@@ -107,6 +108,9 @@
     view.installed || (!!status?.backend && status.state !== "not_installed"),
   );
   const busy = $derived(!!instance && runtime.isBusy(instance.id));
+  const firstSetup = $derived(
+    settingUp || (!installed && entry.supported && !busy),
+  );
   let installing = $state(false);
   const actionLocked = $derived(
     locked ||
@@ -178,7 +182,7 @@
     else
       removalError =
         error ||
-        "Could not complete removal. Review the runtime status and try again.";
+        "Could not complete removal. Try again.";
   }
   $effect(() => {
     if (!waitingRemoval) return;
@@ -187,7 +191,7 @@
     if (operation?.id !== waitingRemoval.operationID) {
       finishRemoval(
         false,
-        "Runtime status changed. Review it before trying removal again.",
+        "Something else changed first. Check it, then try again.",
       );
     } else if (operation.outcome !== "running") {
       finishRemoval(
@@ -374,9 +378,6 @@
           onclick={() => layout.showOutput(instance.id)}>View output</Button
         >
       {/if}
-      <Button variant="ghost" size="xs" onclick={onOpenConnections}
-        >Open Connections</Button
-      >
     </div>
   </div>
   {/if}
@@ -423,7 +424,7 @@
           >{/if}
       </div>
     {/if}
-    {#if settingUp || (!installed && entry.supported && !busy)}
+    {#if firstSetup}
       <div class="runtime-next">
         <LocalSetup
           {session}
@@ -441,11 +442,11 @@
           <p class="content-section-title">Unavailable on this computer</p>
           <p class="content-meta mt-0.5">
             {entry.unavailableReason ||
-              "Choose another runtime, or connect to a speech server."}
+              "Choose another engine, or use a speech server."}
           </p>
         </div>
         <Button variant="outline" size="sm" onclick={onOpenConnections}
-          >Use a connection</Button
+          >Use a server</Button
         >
       </section>
     {:else if startPlan && !busy}
@@ -480,7 +481,13 @@
         {onOpenTask}
       />
     {/if}
-    <RuntimeModelCatalog
+    {#if firstSetup}
+      <!-- The card above already offers the models most people want. -->
+      {#if !settingUp}<Disclosure title="All models"
+          >{@render catalog()}</Disclosure
+        >{/if}
+    {:else}{@render catalog()}{/if}
+    {#snippet catalog()}<RuntimeModelCatalog
       {models}
       {entry}
       {row}
@@ -506,18 +513,18 @@
       onCancel={() => {
         if (instance) void runtime.cancel(instance.id);
       }}
-    />
+    />{/snippet}
     <section
       class="runtime-settings"
       aria-labelledby={`${uid}-settings-heading`}
     >
       <h3 id={`${uid}-settings-heading`} class="content-kicker mb-2">
-        Runtime settings
+        Settings
       </h3>
       <div class="runtime-settings-list">
         {#if instance}
           <DisclosureButton
-            title="Runtime preferences"
+            title="Preferences"
             icon={SlidersHorizontalIcon}
             summary={instance.autoStart
               ? "starts with Freehand"
@@ -576,7 +583,7 @@
                     disabled={actionLocked || running}
                   >
                     <legend class="content-section-title mb-2"
-                      >Runtime binary</legend
+                      >Runs on</legend
                     >
                     <p
                       class="content-meta mb-2"
@@ -637,7 +644,7 @@
                     models and saved Connections.
                   </p>{/if}
                 <p class="content-meta">
-                  Stopping or removing files keeps saved Connections selected.
+                  Workflows that use it keep it selected.
                   There is no automatic fallback.
                 </p>
               </div>
@@ -666,7 +673,7 @@
         {/if}
         {#if instance}
           <DisclosureButton
-            title="Manage runtime"
+            title="Remove"
             icon={WrenchIcon}
             summary="remove files · delete entry"
             open={manageOpen}
@@ -689,7 +696,7 @@
                   class="text-destructive"
                   disabled={actionLocked || running}
                   onclick={() => (confirming = { kind: "instance" })}
-                  >Delete runtime</Button
+                  >Delete entry</Button
                 >
               </div>{/if}
           </div>
@@ -703,7 +710,7 @@
       class:h-56={!panelCollapsed}
     >
       <PanelTabs
-        tabs={[{ id: "output", label: "Runtime output" }]}
+        tabs={[{ id: "output", label: "Engine output" }]}
         bind:active={panelTab}
         bind:collapsed={panelCollapsed}
         note="memory only · not written to disk"
@@ -725,30 +732,25 @@
       ? `Remove runtime files: ${instance?.name}?`
       : `Delete runtime instance: ${instance?.name}?`}
   description={confirming?.kind === "model"
-    ? "Deletes this downloaded model. If selected, this Connection becomes unavailable until you download it again or select another model."
+    ? "Deletes this downloaded model. Workflows that use it stop working until you download it again or choose another model."
     : confirming?.kind === "files"
-      ? "Deletes this runtime's binary and downloaded models. The instance and its saved Connections remain for repair. Other installations are untouched."
-      : "Deletes the runtime entry and its built-in connection. Downloaded files remain; remove runtime files separately if wanted."}
+      ? "Deletes this engine and its downloaded models. Workflows that use it stop working until you set it up again. Other engines are untouched."
+      : "Removes this entry only. Downloaded files stay on disk."}
   error={removalError}
   ondismiss={dismissRemoval}
 >
   {#if confirming?.kind === "instance"}
     {#if deletionReferences.workflows.length}
       <p class="text-sm">
-        Choose another connection in these workflows before deleting:
+        Choose something else in these workflows before deleting:
         {deletionReferences.workflows.join(", ")}.
       </p>
     {/if}
     {#if deletionReferences.connections.length}
       <p class="text-sm">
-        In Connections, delete or change the runtime target of these custom
-        saved connections first: {deletionReferences.connections.join(", ")}.
+        In Servers, delete or change these entries first: {deletionReferences.connections.join(", ")}.
       </p>
     {/if}
-    <p class="text-sm text-muted-foreground">
-      The built-in connection is removed automatically. You do not need to
-      delete it in Connections. Deletion will not switch workflows for you.
-    </p>
   {/if}
   {#snippet actions()}
     <Button
@@ -768,8 +770,8 @@
         : confirming?.kind === "model"
           ? "Delete model"
           : confirming?.kind === "files"
-            ? "Remove runtime files"
-            : "Delete runtime"}
+            ? "Remove engine and models"
+            : "Delete entry"}
     </Button>
   {/snippet}
 </ActionDialog>

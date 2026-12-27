@@ -76,10 +76,10 @@
   const errors: Record<string, string> = {
     unsupported:
       "This backend has no qualified voice discovery. Enter a voice ID manually.",
-    credential_missing: "Add an API key in Connections, then refresh voices.",
+    credential_missing: "Add an API key in Servers, then refresh voices.",
     credential_unavailable:
-      "Re-enter the saved connection’s API key, then refresh voices.",
-    invalid_settings: "Check the selected connection and model settings.",
+      "Re-enter the server’s API key, then refresh voices.",
+    invalid_settings: "Check the server and model settings.",
     response:
       "The server returned an unexpected voice list. You can still enter a voice ID.",
     response_too_large:
@@ -93,7 +93,7 @@
       ? ""
       : result.errorKind === "http"
         ? result.httpStatus === 401 || result.httpStatus === 403
-          ? "The voice endpoint denied access. Check the connection’s key and permissions."
+          ? "The voice endpoint denied access. Check the server’s key and permissions."
           : result.httpStatus === 404 || result.httpStatus === 405
             ? "This server version does not expose the voice metadata route. Enter a voice ID manually."
             : `Voice discovery failed (HTTP ${result.httpStatus}). You can still enter a voice ID.`
@@ -123,7 +123,7 @@
       : `form-help ${failure && !busy ? "text-warning" : ""}`}
   >
     {#if busy}Loading voices…
-    {:else if allowedVoices.length}{voices.length} preset voices for this model profile.
+    {:else if allowedVoices.length}{voices.length} voices.
       {failure
         ? "Server voice refresh failed; the preset list remains available."
         : ""}

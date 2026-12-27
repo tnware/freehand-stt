@@ -66,7 +66,7 @@
 {#if selected && !selected.available}
   <p class="form-note">
     This saved server type is unavailable; your selection has not changed.
-    Choose an available one to use this connection. Generic may work if your server
+    Choose an available one to use this server. Generic may work if your server
     supports its API.
   </p>
 {/if}

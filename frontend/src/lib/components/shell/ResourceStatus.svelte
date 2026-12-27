@@ -95,17 +95,12 @@
       : ''}"
   >
     <ActivityIcon class="size-3 shrink-0" />
-    <span class="resource-values figure flex gap-3">
-      <span class="inline-flex w-[8ch] justify-between"
-        ><span>CPU</span><span>{cpuLabel}</span></span
-      >
-      <span class="inline-flex w-[8ch] justify-between"
-        ><span>RAM</span><span>{memoryLabel}</span></span
-      >
-      <span class="inline-flex w-[8ch] justify-between"
-        ><span>GPU</span><span>{gpuLabel}</span></span
-      >
-    </span>
+    <!-- Only a reading that could explain a slowdown earns a place here. -->
+    {#if highCPU || highMemory || highGPU}<span class="figure flex gap-3">
+        {#if highCPU}<span>CPU {cpuLabel}</span>{/if}
+        {#if highMemory}<span>RAM {memoryLabel}</span>{/if}
+        {#if highGPU}<span>GPU {gpuLabel}</span>{/if}
+      </span>{/if}
   </Popover.Trigger>
   <Popover.Content
     side="top"
@@ -214,11 +209,3 @@
     </p>
   </Popover.Content>
 </Popover.Root>
-
-<style>
-  @media (max-width: 639px) {
-    .resource-values {
-      display: none;
-    }
-  }
-</style>

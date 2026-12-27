@@ -97,7 +97,6 @@
 {#if speech.managedInstanceID}
   {#if runtime}
     <ManagedRuntimeControls
-      sidebar={compact && !showAdvanced}
       workBusy={runtimeWorkBusy}
       {runtime}
       role={Role.Speech}
@@ -154,10 +153,6 @@
     if (!busy && !voicesBusy) onDiscoverVoices();
   }}
 />
-{#if magpie}<p class="form-note">
-    Default uses the server's default voice. The listed voices share the same
-    supported languages.
-  </p>{/if}
 <SpeechSpeedControl
   id={controlID("speed")}
   value={speech.speed}

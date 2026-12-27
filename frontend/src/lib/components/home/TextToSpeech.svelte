@@ -161,9 +161,9 @@
           id={setupGuidanceID}
           class="min-w-0 flex-1"
         >
-          Choose a connection, model and voice before you press Speak.
+          Set up a voice before you press Speak.
         </p>
-        <Button size="sm" onclick={onOpenSettings}>Configure speech</Button
+        <Button size="sm" data-action="configure" onclick={onOpenSettings}>Configure speech</Button
         >
       </div>
     {/if}

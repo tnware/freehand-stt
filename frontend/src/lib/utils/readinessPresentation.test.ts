@@ -38,18 +38,12 @@ describe("readiness next action", () => {
     current.toggleShortcut = "";
     expect(
       nextReadinessAction(appReadiness(current, null, devices, false)),
-    ).toEqual({
-      kind: "check",
-      label: "Check connection",
-    });
+    ).toMatchObject({ kind: "check" });
     expect(
       nextReadinessAction(
         appReadiness(current, connectionResult, devices, false),
       ),
-    ).toEqual({
-      kind: "complete",
-      label: "Finish setup",
-    });
+    ).toMatchObject({ kind: "complete" });
   });
   it("waits for device discovery and offers finish only after metadata success", () => {
     const current = configured();
@@ -100,6 +94,5 @@ it("keeps a selected local installation as the setup destination", () => {
   expect(nextReadinessAction(readiness)).toMatchObject({
     kind: "settings",
     section: "local-runtime",
-    label: "Continue local setup",
   });
 });

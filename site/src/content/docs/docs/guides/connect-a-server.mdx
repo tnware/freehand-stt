@@ -7,11 +7,11 @@ import { Steps, Tabs, TabItem, CardGrid, LinkCard } from '@astrojs/starlight/com
 
 Connect a service you already run or a hosted provider using its base URL, model
 ID, and authentication details. For Freehand to install and manage a service on
-this computer, follow [Local runtimes](../local-runtime/) instead.
+this computer, follow [Local models](../local-runtime/) instead.
 
 ## Information Freehand needs
 
-Have these details ready before opening the connection editor:
+Have these details ready:
 
 | Detail | What to enter |
 | --- | --- |
@@ -31,13 +31,15 @@ API prefix and append `/audio/transcriptions`.
 
 <Steps>
 
-1. **Open the task's Transcription page.** Use **Voice and speed** for speech, or
-   **Cleanup** for cleanup.
-2. **Choose Add connection…** in its connection picker. Choose the server
-   type, then enter its address and any required authentication.
-3. **Choose Save and return.** The saved connection is selected for this task.
-4. **Choose the model and model profile**, review task options, and choose
-   **Save**.
+1. **Open the task.** With nothing set up yet, Voice and Audio file offer **Connect
+   to a server**. For speech open **Voice and speed**; for cleanup open **Cleanup**.
+2. **Enter the address**, a key if the server needs one, and the server type.
+3. **Choose Connect.** Freehand reads the server's model list. Nothing is saved
+   until the server answers.
+4. **Pick a model and choose Use this server.** The server is saved and selected,
+   and cleanup or speech is turned on. A new Voice server is also used for Audio
+   file, and the reverse, if the other has nothing selected.
+5. **Review the task's options**, including the model profile.
 
 </Steps>
 
@@ -48,8 +50,10 @@ API prefix and append `/audio/transcriptions`.
 | Text to speech | Speech connection, model, voice, and **Enable text to speech** | Microphone and transcription |
 | Cleanup | Optional chat connection, model, and cleanup controls | The transcription server |
 
+If you already have a server saved, choose **Add server…** under **Runs on** instead.
+
 Leave **Cleanup** off to keep the speech model's original text. You can also add
-a server directly in **Connections**; see [Saved connections](../saved-connections/)
+a server directly in **Servers**; see [Saved servers](../saved-connections/)
 for reuse, switching, and editing shared server details.
 
 ## Choose a compatibility profile
@@ -210,5 +214,5 @@ For other deployments, follow the runtime's own guide.
 
 <CardGrid>
   <LinkCard title="Choose a backend" href="../../backends/" description="Compare supported operations and find server launch recipes." />
-  <LinkCard title="Manage saved connections" href="../saved-connections/" description="Reuse a server, manage credentials, or change a task's selection." />
+  <LinkCard title="Manage saved servers" href="../saved-connections/" description="Reuse a server, manage credentials, or change a task's selection." />
 </CardGrid>

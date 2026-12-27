@@ -6,13 +6,13 @@ description: Install Freehand, choose where speech runs, and complete your first
 import { CardGrid, LinkCard, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
 
 Freehand turns speech into text and text into speech using a service you choose.
-Install the app, connect a service or set up a local runtime, then try one task.
+Install the app, set up a model on this computer or connect a server, then try one task.
 You can use each task independently.
 
 ## What you need
 
 - **A supported computer:** Windows 11 x64 or ARM64 with WebView2, or macOS 13+ on Apple Silicon or Intel.
-- **Somewhere to run speech:** a [local runtime](../guides/local-runtime/) managed by Freehand,
+- **Somewhere to run speech:** a [local model](../guides/local-runtime/) managed by Freehand,
   or a compatible service on your computer, another machine, or a hosted provider.
 - **For dictation:** a microphone. Audio files and text to speech do not need one.
 
@@ -41,7 +41,7 @@ or **Text to speech** on the left if you want to start with a different task.
 Choose where processing will run:
 
 <Tabs>
-  <TabItem label="Set up a local runtime">
+  <TabItem label="Run a model on this computer">
 
 Freehand can install and manage a supported runtime on this computer.
 Runtime binaries and models are separate, explicit downloads; neither is
@@ -52,34 +52,35 @@ bundled with the app.
 1. **Pick a model.** **Set up dictation** lists up to three, with the
    recommended one selected. Each shows what it is good at and its download size.
 2. **Choose Download and set up.** Freehand installs the runtime, downloads the
-   model, starts it, and selects it for Voice, and for Audio file if that has no
-   connection yet. No URL or API key is needed.
+   model, starts it, and selects it for Voice, and for Audio file if that has
+   nothing selected yet. No URL or API key is needed.
 3. **Wait for Ready to dictate.** You can use the rest of Freehand meanwhile. If
    a step fails, choose **Try again**; finished downloads are kept.
 
 </Steps>
 
 Nemotron 3.5 Streaming shows words while you speak. The other choices show text
-when you stop. See [local runtimes](../guides/local-runtime/) for every model.
+when you stop. See [local models](../guides/local-runtime/) for every model.
 
 For speech generation, [add MagpieTTS to NeMo](../guides/local-runtime/#local-speech-with-magpietts).
-The local runtime guide also covers whisper.cpp transcription and optional S1-mini cleanup.
+The local models guide also covers whisper.cpp transcription and optional S1-mini cleanup.
 
   </TabItem>
-  <TabItem label="Connect an existing service">
+  <TabItem label="Connect to a server">
 
-Have the service's **base URL**, **model ID**, and **API key** if it requires one.
-The service can run locally, on your network, or with a hosted provider.
+Have the server's **address** ready, and its **API key** if it requires one.
+The server can run on this computer, on your network, or with a hosted provider.
 
 <Steps>
 
-1. **Add the connection.** In your task's connection picker, choose
-   **Add connection…**. Choose its **Server type**, enter its **Server address**
-   and authentication, then choose **Save and return**.
-2. **Choose the model.** Select or enter the exact model ID and review its
-   [model profile](../models/). whisper.cpp uses its server-loaded model instead.
-3. **Save the options.** Choose **Save** at the bottom of the page. First-run model
-   selections apply immediately.
+1. **Choose Connect to a server** on the setup page. In **Cleanup** and **Voice and
+   speed**, the same form is on the page itself.
+2. **Enter the server address** and, if needed, the key. Keep **Generic
+   OpenAI-compatible** unless your server is listed under **Server type**.
+3. **Choose Connect.** Freehand reads the server's model list; nothing is saved
+   and no audio is sent. If something is wrong, it says what to fix.
+4. **Pick a model** and choose **Use this server**. whisper.cpp uses the model it
+   already has loaded, so there is nothing to pick.
 
 </Steps>
 
@@ -97,31 +98,31 @@ transcription verifies inference.
 ### Change models later
 
 The left sidebar lists each workflow's pages with their current values. Open
-**Transcription** (or **Voice and speed** in Text to speech) to choose a saved
-connection and model. **Save** applies your changes; a failed save leaves the
+**Transcription** (or **Voice and speed** in Text to speech) to choose where
+it runs and which model it uses. **Save** applies your changes; a failed save leaves the
 previous selection active.
 
 **Microphone**, **Cleanup**, **Vocabulary**, **Text delivery** and **Overlay**
 have their own pages in the same list. A **Model profile** describes supported
 options; changing it does not load another model.
 
-Open **Local runtime** to explore managed runtimes and their catalogs.
+Open **Local models** to see everything that can run on this computer.
 Choose **Download and use** or **Use** beside a model to switch to it; Freehand
-restarts the runtime for you. Downloads happen only when you choose them.
+restarts it for you. Downloads happen only when you choose them.
 
-Each task selects its own connection. To share a manual service, enable the
-needed [connection uses](../guides/saved-connections/#reuse-a-server) and select
-it in each task. A managed connection supplies its runtime's selected model.
+Each task makes its own choice. A server you saved for one task is offered in the
+others under [**From your other workflows**](../guides/saved-connections/#reuse-a-server).
+Tasks that use the same local engine share its model.
 
 :::note[Coming from an earlier alpha?]
-This version starts with fresh settings. Add your connections, models,
+This version starts with fresh settings. Add your servers, models,
 preferences, and API keys again. Earlier alpha settings and saved keys remain
 untouched and are not imported.
 :::
 
 ### Configure the speech endpoint
 
-For a manual connection, enter the **base URL**, not the full transcription
+For your own server, enter the **base URL**, not the full transcription
 route. Most transcription backends use a `/v1` prefix; whisper.cpp uses the
 server root. Follow the [URL examples](../guides/connect-a-server/) for your backend.
 HTTPS is the default. A server on this computer can use `http://` as is. For
@@ -145,8 +146,7 @@ if it fails, Freehand falls back to the raw transcript.
 
 <Steps>
 
-1. **Finish Voice setup.** Set up a local model, or select your connection and
-   model. On macOS, grant the
+1. **Finish Voice setup.** Set up a local model, or connect to your server. On macOS, grant the
    requested [permissions](../guides/macos-setup/#native-permissions).
 2. **Wait for Ready to dictate.** Setup finishes by itself once everything is
    ready. If your own server reports a problem, resolve it and choose
@@ -173,7 +173,7 @@ See [recording and shortcut options](../guides/using-freehand/).
 
 ## Transcribe a stored audio file
 
-Open **Audio file**, select its transcription connection and model, then
+Open **Audio file**, choose what transcribes it, then
 **Choose** a file. Selecting a file does not upload it; **Transcribe** starts
 the request. **Copy** the finished result yourself.
 
@@ -181,7 +181,7 @@ the request. **Copy** the finished result yourself.
 
 ## Generate speech
 
-Open **Text to speech → Voice and speed** and select a speech connection and model.
+Open **Text to speech → Voice and speed** and choose a local model or a server.
 Select a voice, turn on **Enable text to speech**,
 and **Save**. Enter text and
 choose **Speak**. Playback is optional and off by default.

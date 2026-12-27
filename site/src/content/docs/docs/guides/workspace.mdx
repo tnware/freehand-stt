@@ -5,8 +5,8 @@ description: Find settings, adjust sidebars and panels, check connections, and r
 
 import { Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
 
-Use the activity rail to choose a workflow or open **Connections**, **Local
-runtime**, **History**, or **Settings**. Press <kbd>Ctrl</kbd> + <kbd>K</kbd>
+Use the activity rail to choose a workflow or open **Servers**, **Local
+models**, **History**, or **Settings**. Press <kbd>Ctrl</kbd> + <kbd>K</kbd>
 (<kbd>⌘</kbd> + <kbd>K</kbd> on macOS) to find a page or command.
 
 ## Sidebars and panels
@@ -38,7 +38,7 @@ until there is room.
 | --- | --- |
 | Workflow pages in the left sidebar | Choose **Save** at the bottom of the page |
 | First-run setup | Selections save immediately |
-| **Connections** | Saves shared server details for every task using that connection |
+| **Servers** | Saves shared server details for every task using that server |
 | Global **Settings** | General, Shortcuts, Overlay, and Vocabulary preferences |
 
 Leaving a page with unsaved edits offers **Save**, **Discard**, or **Keep editing**.
@@ -68,7 +68,7 @@ its supported controls; [language pickers](../languages/) search by name or code
 
 ## Check the active connection
 
-Select connection status at the bottom of the window, then **Check connection**
+Select the server or local model's name at the bottom of the window, then **Check connection**
 or **Check again**. Checks use applied settings and read metadata; they do not
 record, upload audio, or run a model. **Technical details** expands HTTP status
 and individual checks.
@@ -82,15 +82,15 @@ include advertised capabilities and the server version when available.
 
 ## Check this computer's resource use
 
-Select **CPU / RAM / GPU** in the status bar, or the activity icon in a narrow
-window. Readings refresh about every two seconds while the workspace is visible
+Select the activity icon in the status bar. A reading appears beside it only when
+something reaches 90%. Readings refresh about every two seconds while the workspace is visible
 and pause when hidden or minimized.
 
 | Reading | How to use it |
 | --- | --- |
 | CPU, RAM, GPU activity, or dedicated GPU memory at 90% | Amber signals pressure; close demanding apps or stop an unused runtime if work is slow |
 | Available RAM | An estimate including reclaimable memory; it can differ from Task Manager or Activity Monitor |
-| GPU activity | Status bar shows the busiest reported adapter; open it for individual adapters |
+| GPU activity | The busiest reported adapter; open it for individual adapters |
 | **Measuring…** / **Unavailable** | Sampling is warming up / the metric could not be read |
 
 Readings include **all apps on this computer**, not individual runtime processes
@@ -110,10 +110,9 @@ Focus a transcript to use select-all and copy, or select a smaller passage.
 Page Up, Page Down, Home, End, and arrows scroll its pane. These controls also
 work in expanded history and raw/cleaned comparisons.
 
-For a selected local connection, open **Model** in the left sidebar to find
-**Start**, **Stop**, or **Cancel**, progress, and errors. Choose a downloaded model while stopped;
-**Manage runtime** opens its inventory entry. **View output** opens that runtime's
-bottom-panel tab immediately. See [runtime output controls](../local-runtime/#startup-and-process-output).
+A task that uses a local model shows it in one **Model** row, with its state and
+**Start it** or **Cancel** when they apply. **Change** opens it in **Local models**,
+where you can stop it, switch models, and read its output with **View output**. See [runtime output controls](../local-runtime/#startup-and-process-output).
 
 :::caution[Runtime output can contain sensitive text]
 Output can contain transcripts, prompts, and file paths. It is read-only and

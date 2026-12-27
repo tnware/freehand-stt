@@ -147,7 +147,7 @@
         ? 'h-full w-full'
         : 'w-[168px] min-[760px]:w-[252px]'}"
     >
-      <SidebarHeader title="Runtimes">
+      <SidebarHeader title="Local models">
         {#snippet actions()}
           <Button
             variant="ghost"
@@ -234,7 +234,7 @@
           <p class="px-3 py-3 text-xs text-muted-foreground" role="status">
             {runtime.loading
               ? "Reading the inventory…"
-              : "No managed runtimes are available for this platform."}
+              : "No local models are available for this computer."}
           </p>
         {/if}
       </div>
@@ -299,24 +299,24 @@
     </div>
   {:else}
     <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <PaneHeader title="Runtimes" icon={CpuIcon} />
+      <PaneHeader title="Local models" icon={CpuIcon} />
       <div
         class="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto p-5"
       >
         <div class="max-w-sm space-y-3">
           <p class="content-section-title" role="status">
             {runtime.loading
-              ? "Reading runtime inventory…"
+              ? "Reading local models…"
               : runtime.error
-                ? "Runtime inventory unavailable"
-                : "No managed runtimes available"}
+                ? "Local models could not be read"
+                : "No local models for this computer"}
           </p>
           <p class="content-meta">
             {runtime.loading
-              ? "Checking installations and supported runtimes on this machine."
+              ? "Checking what this computer can run."
               : runtime.error
                 ? "Refresh the inventory to try again."
-                : "This platform has no managed runtimes. Configure your speech server in Connections."}
+                : "Freehand cannot run models on this computer. Add a speech server instead."}
           </p>
           {#if !runtime.loading}
             <Button
@@ -326,7 +326,7 @@
                 ? () => void runtime.load()
                 : onOpenConnections}
             >
-              {runtime.error ? "Refresh inventory" : "Open Connections"}
+              {runtime.error ? "Try again" : "Add a server"}
             </Button>
           {/if}
         </div>

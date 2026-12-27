@@ -42,8 +42,13 @@
     onAdd: () => void;
   } = $props();
   let query = $state("");
+  // Local models have their own page; listing them here too offered two places
+  // to manage one thing.
+  const servers = $derived(
+    (catalog.entries ?? []).filter((entry) => !entry.builtIn),
+  );
   const entries = $derived(
-    (catalog.entries ?? [])
+    servers
       .filter((c) => connectionMatches(c, query, instances))
       .sort((a, b) => a.name.localeCompare(b.name)),
   );
@@ -55,14 +60,14 @@
     : ''}"
 >
   {#if sidebar}
-    <SidebarHeader title="Connections">
+    <SidebarHeader title="Servers">
       {#snippet actions()}
         <Button
           variant="ghost"
           size="xs"
           class="size-6 p-0"
-          aria-label="Add connection"
-          title="Add connection"
+          aria-label="Add server"
+          title="Add server"
           disabled={busy}
           onclick={() => {
             query = "";
@@ -84,7 +89,7 @@
         onclick={() => {
           query = "";
           onAdd();
-        }}><PlusIcon />Add connection</Button
+        }}><PlusIcon />Add server</Button
       >{/if}
     <div class="relative min-w-0 flex-1">
       <SearchIcon
@@ -92,8 +97,8 @@
         aria-hidden="true"
       />
       <Input
-        aria-label="Search saved connections"
-        placeholder="Search connections…"
+        aria-label="Search servers"
+        placeholder="Search servers…"
         bind:value={query}
         onkeydown={(event) => {
           if (event.key === "Escape" && query) {
@@ -122,7 +127,7 @@
       <span class="w-[140px] shrink-0">State</span>
     </div>{/if}
   <nav
-    aria-label="Saved connections"
+    aria-label="Saved servers"
     class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
   >
     {#each entries as connection (connection.id)}
@@ -215,13 +220,9 @@
           {#if sidebar}
             <span
               class="min-w-0 break-words text-xs leading-relaxed text-muted-foreground"
-              title={usedBy ||
-                (connection.builtIn
-                  ? "Built-in connection · Not in use"
-                  : "Not in use")}
+              title={usedBy || "Not in use"}
             >
-              {usedBy ||
-                (connection.builtIn ? "Built-in · Not in use" : "Not in use")}
+              {usedBy || "Not in use"}
             </span>
           {/if}
         </span>
@@ -230,8 +231,8 @@
       <div class="space-y-3 px-3 py-4">
         <p class="content-meta" role="status">
           {query
-            ? "No matching connections."
-            : "Add a server connection or set up a local runtime. Its built-in connection appears automatically."}
+            ? "No matching servers."
+            : "No servers yet. Add your own, or an online provider."}
         </p>
         <Button
           variant="outline"
@@ -240,7 +241,7 @@
           onclick={() => {
             if (query) query = "";
             else onAdd();
-          }}>{query ? "Clear search" : "Add connection"}</Button
+          }}>{query ? "Clear search" : "Add server"}</Button
         >
       </div>
     {/each}
@@ -252,7 +253,7 @@
     role="status"
   >
     {#if query}{entries.length} of
-    {/if}{catalog.entries?.length ?? 0}
-    {catalog.entries?.length === 1 ? "connection" : "connections"}
+    {/if}{servers.length}
+    {servers.length === 1 ? "server" : "servers"}
   </p>
 </div>

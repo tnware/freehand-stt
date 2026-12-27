@@ -50,7 +50,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   {
     id: "server",
     label: "Audio-file transcription",
-    blurb: "Choose a connection, model, language, and transcription options.",
+    blurb: "Choose a server or local model, language, and transcription options.",
     icon: FileAudioIcon,
     group: "workflows",
   },
@@ -71,15 +71,15 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "connections",
-    label: "Connections",
-    blurb: "Manage server connections and built-in local runtime connections.",
+    label: "Servers",
+    blurb: "Speech servers and online providers you have added.",
     icon: ServerIcon,
     group: "shared",
   },
   {
     id: "local-runtime",
-    label: "Local runtime",
-    blurb: "Manage on-device speech and downloaded models.",
+    label: "Local models",
+    blurb: "Models that run on this computer.",
     icon: ServerIcon,
     group: "shared",
   },

@@ -1,6 +1,6 @@
 ---
-title: Local runtimes
-description: Install local transcription, MagpieTTS speech, and S1-mini cleanup, then manage models and runtime processes.
+title: Local models
+description: Install local transcription, MagpieTTS speech, and S1-mini cleanup, then manage them.
 ---
 
 import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
@@ -9,9 +9,13 @@ Pick a model and Freehand installs what it needs, downloads it, starts it, and
 selects it for your task. No server URL or API key is needed. For live
 dictation, start with **Nemotron 3.5 Streaming**.
 
-## Choose a runtime and model
+<span id="choose-a-runtime-and-model"></span>
 
-| Runtime | Use it for | Supported computers |
+## Choose an engine and model
+
+An engine is the program that runs a model. Freehand installs the right one.
+
+| Engine | Use it for | Supported computers |
 | --- | --- | --- |
 | **NeMo-Speech.cpp** | Nemotron live/completed transcription, Parakeet completed transcription, optional MagpieTTS speech | Windows 11 x64; macOS 13+ on Apple Silicon or Intel |
 | **whisper.cpp** | Whisper completed transcription | Windows 11 x64 |
@@ -26,7 +30,7 @@ serving belong in a [manually managed service](../connect-a-server/).
 
 Different runtimes can run together, with one installation and one process per
 runtime. NeMo can load one transcription model and optional MagpieTTS together.
-Each task selects its own connection; manual connections stay saved, and a local
+Each task makes its own choice; your servers stay saved, and a local
 failure never silently sends work to a remote server.
 
 ## Before installing
@@ -61,13 +65,13 @@ Viewing these details downloads nothing.
 <Steps>
 
 1. **Open Voice.** On first launch it shows **Set up dictation**. To set up a
-   particular runtime later, open **Local runtime** and select it there.
+   particular engine later, open **Local models** and select it there.
 2. **Pick a model.** The recommended one is already selected. **See all models**
    opens the full catalog.
 3. **Choose Download and set up.** The steps show what is happening: install,
    download, start, and use. **Cancel** stops; finished downloads are kept.
 4. **Wait for Ready to dictate.** Freehand selects the model for Voice, and for
-   Audio file if that has no connection yet. Existing connections are not replaced.
+   Audio file if that has nothing selected yet. Existing choices are not replaced.
 
 </Steps>
 
@@ -79,9 +83,9 @@ Start recording with the destination focused. The preview can change; only final
 text can be copied, inserted, cleaned up, or retained in history. See
 [Live transcription](../live-transcription/) for stop and cancellation behavior.
 
-Audio file selects its own connection. Choose NeMo there to share its selected
-transcription model, or keep another connection. Files use completed requests.
-Turning realtime off in Voice keeps the same connection and model.
+Audio file makes its own choice. Choose NeMo there to share its selected
+transcription model, or keep a server. Files use completed requests.
+Turning realtime off in Voice keeps the same model.
 
 ## Local speech with MagpieTTS
 
@@ -116,8 +120,8 @@ The runtime's detail pane groups models under **Transcription**, **Text to
 speech**, and **Cleanup**. Choose **Download and use**, or **Use** for one you
 already have. Freehand stops the runtime, switches the model, and starts it
 again. **Used for** shows which tasks use the running models and lets you add
-one. Use **Runtime preferences** for startup/binary options and **Manage
-runtime** for removal/recovery.
+one. **Preferences** has startup and binary options, and **Manage** has removal
+and recovery.
 
 :::note[Switching a shared model affects its workflows]
 Voice and audio files using the same managed runtime share its transcription
@@ -128,7 +132,7 @@ Voice. Independent connections are unaffected.
 
 ### whisper.cpp transcription
 
-On Windows, open **Local runtime → whisper.cpp**, pick a model, review
+On Windows, open **Local models → whisper.cpp**, pick a model, review
 **Run it on**, and choose **Download and set up**. It
 supports completed transcription only: no live microphone mode or file-response
 streaming. CPU and NVIDIA CUDA binaries are available.
@@ -164,7 +168,7 @@ See [transcript cleanup](../post-processing/) for controls and language handling
 
 On Apple Silicon, NeMo installs Metal automatically. For a new llama.cpp install,
 **Run it on** selects **Apple GPU (Metal)**; choose **CPU** in
-**Local runtime → llama.cpp** to disable offload. Intel Macs use CPU; CUDA is unavailable.
+**Local models → llama.cpp** to disable offload. Intel Macs use CPU; CUDA is unavailable.
 
 To change llama.cpp later, stop it, change **Runtime binary**, then start it.
 Downloaded models, connections, and startup preferences remain. Metal shares
@@ -172,7 +176,7 @@ memory with other apps and NeMo; a recommendation does not reserve memory.
 
 ### Use NVIDIA GPU acceleration
 
-On Windows, llama.cpp and whisper.cpp in **Local runtime** show **Run it on** with
+On Windows, llama.cpp and whisper.cpp in **Local models** show **Run it on** with
 a recommendation for this computer. Keep it or choose **CPU** / **NVIDIA GPU
 (CUDA)**, then **Download and set up**. Unknown or unsupported hardware/driver
 information produces a CPU recommendation.
@@ -216,13 +220,12 @@ removing one frees its managed cache and using it again requires another downloa
 
 Start verifies installed files, loads selected models, and waits for readiness.
 Status shows the current phase and elapsed time; GPU startup includes warm-up.
-Wait for **Running**. Connection checks show **Starting runtime** and refresh
+Wait for **Running**. Tasks show **Starting the local model** and refresh
 once ready, so there is no need to retry while loading.
 
-Quick runtime controls also appear under each selected local connection,
-including cleanup while cleanup is off. **Start**, **Stop**, and **Cancel** show
-progress there. **Manage runtime** opens the same inventory entry. You can change
-pages while work continues.
+Each task also shows its local model in one **Model** row, with **Start it** or
+**Cancel** when they apply. **Change** opens it in **Local models**, which has every
+other control. You can change pages while work continues.
 
 <details>
 <summary>What happens during GPU warm-up?</summary>
@@ -239,7 +242,7 @@ remote server. Catalog browsing and connection checks remain metadata-only.
 
 <Steps>
 
-1. **Choose View output** on the runtime or its workflow controls. The embedded
+1. **Choose View output** in **Local models**. The embedded
    **Runtime output** tab displays that runtime's available output immediately.
 2. **Search or follow output.** **Follow** controls scrolling; collection continues
    when it is off. **Highlight logs** colors recognized levels and structured logs.
@@ -269,7 +272,7 @@ Sparse or empty output alone does not mean startup failed.
 | **Stop** | Releases the server; leaves model downloads and task selections |
 | **Restart** | Waits for successful stop, then reloads selected models; failed/cancelled stop prevents restart |
 | **Start when Freehand launches** | Starts an installed runtime; does not download missing files |
-| Choose a manual connection in a task | Uses its saved URL/model/key for new work |
+| Choose a server in a task | Uses its saved URL/model/key for new work |
 | **Remove runtime files** | After confirmation, deletes that runtime's binaries and models; leaves its connections unavailable until repaired |
 | **Quit Freehand** | Stops owned processes, including downloads |
 

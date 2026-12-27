@@ -91,8 +91,8 @@
     managed
       ? session.runtime.providers.find(
           (provider) => provider.id === instance?.instance.provider,
-        )?.name || "Local runtime"
-      : backend?.label || "Server connection",
+        )?.name || "Local model"
+      : backend?.label || "Server",
   );
   const fileWorking = $derived(
     [
@@ -140,7 +140,7 @@
         ? "Off"
         : settings.savedConnections.selected?.cleanup
           ? "On"
-          : "Needs a connection",
+          : "Not set up",
     };
     const vocabulary = {
       id: "vocabulary" as const,
@@ -238,19 +238,19 @@
               >
             </span>
             <span class="[overflow-wrap:anywhere]"
-              >{connection?.name || "No connection selected"}</span
+              >{connection?.name || "Not set up"}</span
             >
             {#if workflow === "tts" && settings.textToSpeech.voice}<span
                 class="[overflow-wrap:anywhere]"
                 >{settings.textToSpeech.voice}</span
               >{/if}
             {#if connection && managed}
-              <span role="status" aria-label="Selected local runtime status">
+              <span role="status" aria-label="Local model status">
                 <RuntimeStatus
                   view={runtimeView}
                   loading={!instance && session.runtime.loading}
                   label={!instance && session.runtime.loading
-                    ? "Checking runtime"
+                    ? "Checking"
                     : runtimeView.label}
                 />
               </span>

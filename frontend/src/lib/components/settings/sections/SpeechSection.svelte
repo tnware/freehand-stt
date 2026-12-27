@@ -84,9 +84,9 @@
 <div class="settings-stack">
   <SettingsCard>
     <SettingRow
-      title="Enable text to speech"
+      title="Text to speech"
       controlID="tts-enabled"
-      description="Listen to completed transcripts on demand."
+      description="Read out text you write, or your transcripts."
       >{#snippet control()}<Switch
           id="tts-enabled"
           bind:checked={settings.textToSpeech.enabled}

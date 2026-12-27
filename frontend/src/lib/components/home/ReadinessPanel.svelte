@@ -22,7 +22,8 @@
     localSetup,
     local = "checking",
     settingUp = false,
-    onChooseServer,
+    serverSetup,
+    connecting = $bindable(false),
     task = "voice",
     embedded = false,
     testing = false,
@@ -44,7 +45,9 @@
     localSetup?: Snippet;
     local?: "checking" | "available" | "unavailable";
     settingUp?: boolean;
-    onChooseServer?: () => void;
+    /** Address, key and model for a server of the user's own. */
+    serverSetup?: Snippet;
+    connecting?: boolean;
     task?: "voice" | "file";
     embedded?: boolean;
     testing?: boolean;
@@ -99,7 +102,7 @@
   const recoveryTitle = $derived(
     action.kind === "settings"
       ? {
-          server: "Choose a transcription connection",
+          server: "Choose what transcribes your speech",
           credential: "Check your authentication",
           microphone: "Check your microphone",
           shortcut: "Choose a recording shortcut",
@@ -154,7 +157,9 @@
         <div class="min-w-0 space-y-2">
           <h2 class="welcome-title">{title}</h2>
           <p class="welcome-description">
-            {settingUp || localPending
+            {connecting && !settingUp
+              ? "Use your own speech server or an online provider."
+              : settingUp || localPending
               ? "Freehand downloads the model, starts it, and selects it for you."
               : configuredServer
                 ? task === "voice"
@@ -168,14 +173,21 @@
           </p>
         </div>
       </header>
+      {#if connecting && serverSetup && !settingUp}
+        <div class="mt-5">{@render serverSetup()}</div>
+      {:else}
       {#if !localFirst && configuredServer}
-        <section class="welcome-action" aria-label="Next setup step">
+        <section
+          class="welcome-action"
+          data-step="next"
+          aria-label="Next setup step"
+        >
           <p class="content-meta" aria-live="polite">
             {readiness.canComplete
               ? "Connection checks passed."
               : action.kind === "check"
                   ? "Check the connection. No audio will be sent."
-                  : (nextIssue?.detail ?? "Choose a transcription connection.")}
+                  : (nextIssue?.detail ?? "Choose a server and model.")}
           </p>
           <div class="mt-4 flex flex-wrap items-center gap-2">
             {@render primaryAction()}
@@ -185,11 +197,12 @@
       {#if configuredServer && !localFirst}
         <section
           class="welcome-action"
-          aria-label="Current transcription connection"
+          data-step="current"
+          aria-label="Current server and model"
         >
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0 flex-1">
-              <p class="content-section-title">Current connection and model</p>
+              <p class="content-section-title">Current server and model</p>
               <p class="content-meta mt-1 break-words">
                 {configuredServer.summary ?? configuredServer.detail}
               </p>
@@ -206,7 +219,7 @@
         </section>
       {/if}
       {#if reuse && onReuse && !configuredServer && !settingUp}
-        <section class="local-choice" aria-label="Use an existing connection">
+        <section class="local-choice" aria-label="Use the same server">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0 flex-1">
               <h3 class="content-section-title">Same as {reuse.from}</h3>
@@ -225,8 +238,8 @@
           Checking what this computer can run…
         </p>
       {/if}
-      {#if onChooseServer && !settingUp && (!configuredServer || localPending)}
-        <div class="server-alternative">
+      {#if serverSetup && !settingUp && (!configuredServer || localPending)}
+        <div class="server-alternative" data-step="connect-server">
           <div class="min-w-0">
             <p class="content-section-title">
               {localFirst ? "Already have a server?" : "Use a server"}
@@ -238,7 +251,7 @@
           <Button
             variant={localFirst || reuse ? "outline" : "default"}
             disabled={busy}
-            onclick={onChooseServer}>Connect to a server</Button
+            onclick={() => (connecting = true)}>Connect to a server</Button
           >
         </div>
       {/if}
@@ -250,7 +263,7 @@
         {/if}
         {#if serverControls && hasConnections && !reuse && !settingUp}
           <Disclosure
-            title="Connection and model"
+            title="Server and model"
             description="On your computer, your server, or a provider."
           >
             <div class="py-2">{@render serverControls()}</div>
@@ -277,6 +290,7 @@
             </div>
           </Disclosure>{/if}
       </div>
+      {/if}
     </div>
   {:else}
     <div class="flex w-full max-w-[640px] flex-col gap-4 px-3 py-4">
@@ -330,7 +344,7 @@
       {/if}
       {#if connectionNeedsAttention && serverControls}
         <Disclosure
-          title="Connection and model"
+          title="Server and model"
           class="border-t border-hairline"
         >
           {@render serverControls()}

@@ -22,6 +22,7 @@
   import VoiceTranscriptionSettings from "./VoiceTranscriptionSettings.svelte";
   import QuickSettings from "$lib/components/home/QuickSettings.svelte";
   import LocalSetup from "$lib/components/runtimes/LocalSetup.svelte";
+  import ServerSetupCard from "$lib/components/settings/ServerSetupCard.svelte";
   import { localSetupOptions } from "$lib/utils/localSetupPlan";
   import ReadinessPanel from "$lib/components/home/ReadinessPanel.svelte";
   import FileBar from "./FileBar.svelte";
@@ -144,6 +145,7 @@
   const voiceConnection = $derived(
     taskConnectionDetails("voice", session.editor),
   );
+  let connectingServer = $state(false);
   const engineState = $derived(
     managed
       ? managedVoiceAvailability(runtime?.status, now, {
@@ -666,12 +668,7 @@
                   <ReadinessPanel
                     local={localAvailability}
                     settingUp={session.localSetup.phase !== "idle"}
-                    onChooseServer={() =>
-                      addConnection(
-                        inputMode === "file"
-                          ? Purpose.Transcription
-                          : Purpose.Voice,
-                      )}
+                    bind:connecting={connectingServer}
                     embedded
                     {reuse}
                     onReuse={() =>
@@ -707,6 +704,17 @@
                       else onOpenServerSettings();
                     }}
                   >
+                    {#snippet serverSetup()}
+                      {#key inputMode}<ServerSetupCard
+                          {session}
+                          purpose={inputMode === "file"
+                            ? Purpose.Transcription
+                            : Purpose.Voice}
+                          disabled={quickSettingsDisabled}
+                          onBack={() => (connectingServer = false)}
+                          onDone={() => (connectingServer = false)}
+                        />{/key}
+                    {/snippet}
                     {#snippet localSetup()}
                       <LocalSetup
                         {session}

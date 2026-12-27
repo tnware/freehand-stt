@@ -38,7 +38,7 @@ file or Text to speech without completing Voice setup.
    at the bottom of the page. First-run controls apply valid changes immediately.
 2. **Check the URL, model, and authentication.** Most base URLs include `/v1`;
    whisper.cpp uses the root and server-loaded model. Enter a required key in
-   **Connections**, and allow an unencrypted connection only on a network you trust.
+   **Servers**, and allow an unencrypted connection only on a network you trust.
 3. **Select an available microphone** or **System default** if the saved device
    is missing.
 4. **Return to Voice → Check connection**. Setup finishes by itself
@@ -71,12 +71,12 @@ language/voice support, cleanup behavior, or permission to run the model.
 :::
 
 Changed connections/models/options clear results or mark them stale; check again.
-For managed connections, **Starting runtime** means loading/warm-up is active.
+For local models, **Starting the local model** means it is loading.
 Wait for **Running**; checks refresh automatically. If startup fails, inspect
 [runtime output](../local-runtime/#startup-and-process-output) and
 [local resource use](../workspace/#check-this-computers-resource-use).
 
-**Check connection** in Connections checks the saved server/credential without
+**Check connection** in Servers checks the saved server/credential without
 selecting it. Open a task to check its model and options.
 
 ## Connection and request failures
