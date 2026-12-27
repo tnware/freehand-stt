@@ -265,7 +265,7 @@ export class LocalSetup {
       !this.editor.applied?.voiceTranscription.realtime
     )
       await this.#update(
-        { voiceTranscription: { realtime: true } },
+        { liveInsert: true, voiceTranscription: { realtime: true } },
         "voice-transcription",
       );
     if (

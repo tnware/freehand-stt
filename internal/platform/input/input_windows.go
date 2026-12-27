@@ -173,6 +173,10 @@ func (i Input) insertionFailed(start time.Time, units, batches int, strategy, st
 }
 
 func (i Input) InsertUnicode(ctx context.Context, target insertion.Target, text string) error {
+	return i.insertUnicode(ctx, target, text, slog.LevelInfo)
+}
+
+func (i Input) insertUnicode(ctx context.Context, target insertion.Target, text string, completed slog.Level) error {
 	started := time.Now()
 	u, e := windows.UTF16FromString(text)
 	if e != nil {
@@ -210,7 +214,9 @@ func (i Input) InsertUnicode(ctx context.Context, target insertion.Target, text 
 		}
 		offset = end
 	}
-	i.insertionLogger().Info(
+	i.insertionLogger().Log(
+		ctx,
+		completed,
 		"direct input completed",
 		"utf16_units", len(u),
 		"batch_count", batches,
@@ -222,9 +228,19 @@ func (i Input) InsertUnicode(ctx context.Context, target insertion.Target, text 
 
 // InsertSegment retains the existing per-batch focus/modifier/cancellation guards.
 // Session owns the run lifetime and prevents retries after partial SendInput.
+// Live typing sends several segments a second, so each success logs at Debug.
 func (i Input) InsertSegment(ctx context.Context, target insertion.Target, text string) error {
-	return i.InsertUnicode(ctx, target, text)
+	return i.insertUnicode(ctx, target, text, slog.LevelDebug)
 }
+
+// TargetFocused lets live typing pause while the user is in another window.
+func (Input) TargetFocused(target insertion.Target) bool {
+	current, err := insertionForeground()
+	return err == nil && target.Valid() && current == target
+}
+
+// ModifiersReleased lets live typing wait for held keys before a segment.
+func (Input) ModifiersReleased() bool { return insertionModifiersReleased() }
 
 // Windows targets are values and own no retained native resources. Session
 // revokes their authority when the run ends; there is nothing native to release.

@@ -219,9 +219,17 @@ describe("one-click local setup", () => {
     const live = await prepare("large-v3-turbo");
     await live.setup.run(live.plan());
     expect(live.editor.updateQuickSettings).toHaveBeenCalledWith(
-      { voiceTranscription: { realtime: true } },
+      { liveInsert: true, voiceTranscription: { realtime: true } },
       "voice-transcription",
     );
+  });
+
+  it("keeps the typing choice of someone who already uses live text", async () => {
+    const { editor, setup, plan } = await prepare("large-v3-turbo");
+    editor.applied.voiceTranscription.realtime = true;
+    editor.applied.liveInsert = false;
+    await setup.run(plan());
+    expect(editor.updateQuickSettings).not.toHaveBeenCalled();
   });
 
   it("stops at a failed step, says why, and carries on without repeating work", async () => {

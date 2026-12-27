@@ -114,7 +114,7 @@ func Default() Settings {
 		ToggleShortcut:     "CmdOrCtrl+Shift+Space", ShowShortcut: "",
 		MaxDurationSeconds: 120, TranscriptionTimeoutSeconds: DefaultTranscriptionTimeoutSeconds,
 		FileTranscriptionTimeoutSeconds: DefaultFileTranscriptionTimeoutSeconds,
-		AutoInsert:                      true, ShowWindowOnLaunch: true, CheckForUpdates: true,
+		AutoInsert:                      true, LiveInsert: true, ShowWindowOnLaunch: true, CheckForUpdates: true,
 		AppearanceMode: AppearanceModeSystem,
 		OverlayEnabled: true, OverlaySizePercent: 100, OverlayOpacityPercent: 85, OverlayTopOffset: 18, OverlayGlowPercent: 70,
 		OverlayLayout: OverlayLayoutCapsule, OverlayAnchor: OverlayAnchorBottomCenter, OverlayVisibility: OverlayVisibilityAll,

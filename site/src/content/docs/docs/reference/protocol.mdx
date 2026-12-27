@@ -316,8 +316,9 @@ realtime. Generic does not enable it.
 | vLLM **v0.28.0** | Qwen3-ASR or Voxtral Mini Realtime | JSON/base64 PCM16 with its own session/commit protocol |
 
 These adapters are not interchangeable OpenAI Realtime dialects. Partial text is
-presentation-only; authoritative finals enter optional cleanup and focus-safe
-delivery. Cancellation and transport failure never replay audio automatically.
+presentation-only except for live typing; authoritative finals enter optional cleanup and
+focus-safe delivery. With **Type words as you speak** enabled, NeMo's streamed
+words are typed as they arrive and are never rewritten. Cancellation and transport failure never replay audio automatically.
 
 See [Live transcription](../../guides/live-transcription/) for configuration and
 the [NeMo-Speech.cpp](../../backends/nemo-speech/) and

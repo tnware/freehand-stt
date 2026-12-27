@@ -198,16 +198,16 @@
   </SettingRow>
   <SettingRow
     controlID="live-insert"
-    title="Type completed phrases while recording"
+    title="Type words as you speak"
     description={liveInsertionReason ||
-      "Types each finalized NeMo phrase without waiting for Stop. Previews are never typed, and Cancel cannot undo typed text."}
+      "Types into the app without waiting for Stop. Pauses while you are in another window or holding a key such as Shift or Ctrl. Cancel does not remove typed text."}
   >
     {#snippet control()}
       <Switch
         id="live-insert"
         bind:checked={settings.liveInsert}
         disabled={!!liveInsertionReason}
-        aria-label="Type completed phrases while recording"
+        aria-label="Type words as you speak"
       />
     {/snippet}
   </SettingRow>

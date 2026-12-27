@@ -42,6 +42,9 @@ func (b *testDarwinInputBackend) valid(pid uint32, start uint64) bool {
 	}
 	return b.matches && pid == b.pid && start == b.started
 }
+func (b *testDarwinInputBackend) focused(pid uint32, start uint64) bool {
+	return b.matches && pid == b.pid && start == b.started
+}
 func (b *testDarwinInputBackend) modifiersReleased() bool {
 	if b.modifierHook != nil {
 		return b.modifierHook()

@@ -14,7 +14,7 @@ import (
 )
 
 func TestRecorderLiveTypingLifecycle(t *testing.T) {
-	for _, mode := range []string{"stop", "cancel", "disconnect", "conflict", "legacy", "manual", "disabled", "queued-disconnect", "queued-conflict", "stop-disconnect", "stop-conflict"} {
+	for _, mode := range []string{"stop", "cancel", "disconnect", "conflict", "legacy", "manual", "disabled", "queued-disconnect", "queued-conflict", "stop-disconnect", "stop-conflict", "words", "words-disconnect"} {
 		t.Run(mode, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				conn, err := websocket.Accept(w, r, nil)
@@ -38,7 +38,11 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 					}
 					if kind == websocket.MessageBinary {
 						frames++
-						if frames == 1 {
+						if frames == 1 && strings.HasPrefix(mode, "words") {
+							for _, delta := range []string{"Fir", "st", ". Sec"} {
+								send(`{"type":"conversation.item.input_audio_transcription.delta","delta":"` + delta + `"}`)
+							}
+						} else if frames == 1 {
 							event := `{"type":"conversation.item.input_audio_transcription.completed","event_id":"one","transcript":"First."}`
 							if mode == "legacy" {
 								event = strings.Replace(event, `"event_id":"one",`, "", 1)
@@ -51,7 +55,11 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 							return
 						}
 					} else if strings.Contains(string(b), "input_audio_buffer.commit") {
-						send(`{"type":"conversation.item.input_audio_transcription.completed","event_id":"two","transcript":"Second."}`)
+						final := "Second."
+						if mode == "words" {
+							final = "First. Second."
+						}
+						send(`{"type":"conversation.item.input_audio_transcription.completed","event_id":"two","transcript":"` + final + `"}`)
 						if mode == "stop-conflict" {
 							send(`{"type":"conversation.item.input_audio_transcription.completed","event_id":"two","transcript":"Unsafe replacement."}`)
 						}
@@ -114,6 +122,33 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 						return Status{}
 					}
 				}
+			}
+			typed := func() string {
+				p.mu.Lock()
+				defer p.mu.Unlock()
+				return strings.Join(p.parts, "")
+			}
+			if strings.HasPrefix(mode, "words") {
+				for text := ""; text != "First. Sec"; {
+					text += awaitSend(t, p)
+				}
+				if mode == "words" {
+					if err := c.Stop(); err != nil {
+						t.Fatal(err)
+					}
+					if s := c.Status(); s.Transcript != "First. Second." || typed() != s.Transcript || len(p.ones) != 0 {
+						t.Fatalf("typed=%q one-shot=%v %+v", typed(), p.ones, s)
+					}
+					return
+				}
+				if !capture.writePCM(make([]byte, audio.VADFrameBytes)) {
+					t.Fatal("audio refused")
+				}
+				s := waitStatus(func(s Status) bool { return s.State == Failed })
+				if s.Transcript != "First. Sec" || !s.CanCopy || typed() != s.Transcript {
+					t.Fatalf("typed=%q %+v", typed(), s)
+				}
+				return
 			}
 			waitStatus(func(s Status) bool { return s.LiveFinal == "First." })
 			live := mode != "legacy" && mode != "manual" && mode != "disabled"

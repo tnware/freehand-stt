@@ -94,3 +94,30 @@ func TestDarwinSessionCloseReleasesNativeCapture(t *testing.T) {
 		t.Fatal("session failed to end original capture")
 	}
 }
+
+func TestDarwinFocusCheckKeepsCaptureForResume(t *testing.T) {
+	i, b := testDarwinInput()
+	defer i.Close()
+	target, err := i.CaptureTarget()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := i.InsertSegment(context.Background(), target, "first"); err != nil {
+		t.Fatal(err)
+	}
+	b.matches = false
+	if i.TargetFocused(target) || i.state.target != target {
+		t.Fatal("focus check accepted another window or released the capture")
+	}
+	b.matches = true
+	if !i.TargetFocused(target) {
+		t.Fatal("original target did not regain focus")
+	}
+	if err := i.InsertSegment(context.Background(), target, " second"); err != nil || b.captures != 1 {
+		t.Fatalf("resume failed or recaptured: %v", err)
+	}
+	i.ReleaseTarget(target)
+	if i.TargetFocused(target) {
+		t.Fatal("released target reported as focused")
+	}
+}

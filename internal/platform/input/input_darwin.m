@@ -212,7 +212,7 @@ int fh_input_capture(fh_input_owner *o, uint32_t *pid, uint64_t *started) {
     return 1;
 }
 // Internal send rechecks share the caller's first-failure diagnostic.
-static int fh_validate(fh_input_owner *o, uint32_t pid, uint64_t started) {
+static int fh_matches(fh_input_owner *o, uint32_t pid, uint64_t started) {
     if (!fh_check(o, o && o->window, "owner_invalid") ||
         !fh_check(o, pid && started && pid == o->pid && started == o->started, "target_invalid")) return 0;
     fh_input_owner current = {0};
@@ -235,7 +235,16 @@ static int fh_validate(fh_input_owner *o, uint32_t pid, uint64_t started) {
         fh_input_clear(&final);
     }
     fh_input_clear(&current);
+    return ok;
+}
+static int fh_validate(fh_input_owner *o, uint32_t pid, uint64_t started) {
+    int ok = fh_matches(o, pid, started);
     if (!ok) fh_input_clear(o);
+    return ok;
+}
+int fh_input_target_focused(fh_input_owner *o, uint32_t pid, uint64_t started) {
+    int ok = fh_matches(o, pid, started);
+    if (o) o->rejection = NULL;
     return ok;
 }
 int fh_input_validate(fh_input_owner *o, uint32_t pid, uint64_t started) {

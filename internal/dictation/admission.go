@@ -162,7 +162,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 		typing := newLiveDelivery(c.ctx, c.policy, target, func(message string) { c.publishTypingState(gen, message) })
 		c.mu.Lock()
 		c.typing = typing
-		c.status.Message = "Recording; live typing finalized phrases"
+		c.status.Message = liveTypingMessage
 		c.mu.Unlock()
 	}
 	c.logger.Info("dictation recording requested",
