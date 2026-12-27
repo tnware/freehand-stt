@@ -84,6 +84,14 @@
           preserveAspectRatio="none"
         >
           <path fill="var(--ink)" d={lane.path} />
+          {#if lane.dividers}
+            <path
+              d={lane.dividers}
+              stroke="var(--background)"
+              stroke-width="1.5"
+              vector-effect="non-scaling-stroke"
+            />
+          {/if}
         </svg>
       {/if}
     </div>
@@ -102,7 +110,7 @@
       {:else if !timeline.end}
         This transcript has no timestamps.
       {:else}
-        Times come from the transcript.{timeline.untimed
+        Turn times come from the transcript and can include pauses.{timeline.untimed
           ? " Untimed turns stay off the timeline."
           : ""}
       {/if}

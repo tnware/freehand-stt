@@ -18,7 +18,7 @@ export function speakerTime(seconds: number): string {
   );
 }
 
-/** A lane uses one SVG path even for a long recording with many turns. */
+/** Each lane uses at most two SVG paths regardless of recording length. */
 export function speakerTimeline(result: SpeakerResult, activityView: boolean) {
   const activity = result.activity ?? [];
   const measured = activityView && result.activity != null;
@@ -38,6 +38,7 @@ export function speakerTimeline(result: SpeakerResult, activityView: boolean) {
     fallback: "Speaker " + (i + 1),
     color: "oklch(63% 0.14 " + ((255 + i * 137.5) % 360) + ")",
     path: "",
+    dividers: "",
     count: 0,
   }));
   if (rows.some((row) => !row.speakerId))
@@ -48,6 +49,7 @@ export function speakerTimeline(result: SpeakerResult, activityView: boolean) {
       fallback: "Unknown",
       color: "var(--muted-foreground)",
       path: "",
+      dividers: "",
       count: 0,
     });
   const byId = new Map(lanes.map((lane) => [lane.id, lane]));
@@ -64,6 +66,15 @@ export function speakerTimeline(result: SpeakerResult, activityView: boolean) {
     end = Math.max(end, span.end);
     lane.count++;
     lane.path += `M${span.start} 0H${span.end}V1H${span.start}Z`;
+    // Show the boundary when a correction puts touching turns in one lane.
+    // A line preserves the time scale without inventing a pause.
+    const previous = rows[row.index - 1];
+    if (
+      !measured &&
+      previous?.speakerId === row.speakerId &&
+      previous.timing?.end === span.start
+    )
+      lane.dividers += `M${span.start} 0V1`;
   }
   return {
     measured,

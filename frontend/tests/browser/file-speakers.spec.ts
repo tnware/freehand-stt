@@ -71,6 +71,10 @@ test("per-file speaker edits, timeline, copy and original words work with histor
     .click();
   await expect(preview).toContainText("Élodie  00:00–00:04.6");
   await expect(preview).not.toContainText("Can we");
+  await expect(page.getByText(/can include pauses/)).toBeVisible();
+  const rows = page.getByRole("region", { name: "Speaker turns" });
+  await expect(rows.getByText("00:00–00:04.6", { exact: true })).toBeVisible();
+  await expect(rows.getByText("00:00", { exact: true })).toHaveCount(0);
   await page.getByRole("radio", { name: "Words only", exact: true }).click();
   await expect(preview).toContainText("Thursday? Yes, if");
   await expect(preview).not.toContainText("Élodie");

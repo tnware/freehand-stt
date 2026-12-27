@@ -255,6 +255,23 @@ describe("speaker timeline", () => {
     );
   });
 
+  it("marks touching turns after correction without moving their boundaries", () => {
+    const result = {
+      ...first,
+      turns: [0, 1, 2, 4].map((start) => ({
+        speakerId: "b",
+        originalSpeakerId: start === 1 ? "a" : "b",
+        text: String(start),
+        timing: { start, end: start + 1 },
+      })),
+    };
+    const lane = speakerTimeline(result, false).byId.get("b");
+    expect(lane?.count).toBe(4);
+    expect(lane?.dividers).toBe("M1 0V1M2 0V1");
+    expect(lane?.path).toBe("M0 0H1V1H0ZM1 0H2V1H1ZM2 0H3V1H2ZM4 0H5V1H4Z");
+    expect(speakerTimeline(result, true).byId.get("b")?.dividers).toBe("");
+  });
+
   it("gives each of eight speakers its own labelled lane", () => {
     const ids = Array.from({ length: 8 }, (_, index) => String(index + 1));
     const timeline = speakerTimeline(

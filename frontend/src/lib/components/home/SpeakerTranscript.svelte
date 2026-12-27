@@ -146,10 +146,15 @@
             ? speakerTime(row.timing.start) + "–" + speakerTime(row.timing.end)
             : "Time unavailable",
         )}
-        <div class="turn" style:--ink={lane?.color}>
-          <span class="time" title={span}>
-            {row.timing ? speakerTime(row.timing.start) : "—"}
-          </span>
+        <div
+          class={["turn", { "activity-row": speakers.view === "activity" }]}
+          style:--ink={lane?.color}
+        >
+          {#if speakers.view === "combined"}
+            <span class="time" title={span}>
+              {row.timing ? speakerTime(row.timing.start) : "—"}
+            </span>
+          {/if}
           {#if timeline.measured}
             <span class="speaker"
               ><span class="truncate">{lane?.label}</span></span
@@ -240,6 +245,9 @@
     gap: 0.5rem;
     padding-block: 0.25rem;
   }
+  .turn.activity-row {
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  }
   .time {
     color: var(--muted-foreground);
     font: 12px var(--font-mono);
@@ -297,6 +305,12 @@
     .body {
       grid-column: 2;
       padding-left: 0.375rem;
+    }
+    .turn.activity-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .activity-row .body {
+      grid-column: 1;
     }
   }
 </style>
