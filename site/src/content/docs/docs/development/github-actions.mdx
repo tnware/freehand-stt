@@ -14,6 +14,7 @@ deployment.
 | **CI** | Every PR and manual dispatch | Selected app/site checks and one stable **Validation** gate |
 | **Site validation** | Called by CI or Pages | A reusable site check; PRs do not deploy |
 | **Pages** | Matching changes land on `main`, or a maintainer dispatches on `main` | Publishes `site/dist` at `/freehand-stt/` |
+| **Cache** | Dependencies or toolchain change on `main`, or a maintainer dispatches on `main` | Shared caches for every PR; compiles without running tests |
 | **Release** | Release Please bookkeeping on `main`; full validation when a release is created | A validated tagged release with Windows and macOS artifacts |
 
 CI's Linux jobs check Go, the SQLite contract, generated branding, Wails bindings,
@@ -49,7 +50,7 @@ pushes perform Release Please bookkeeping without building release artifacts.
 
 | Changed input or run type | Selected work |
 | --- | --- |
-| Site files; root/branding README prose | No application jobs |
+| Site files; contributor and README prose | No application jobs |
 | Application, build, or unknown paths | Application jobs |
 | Shared backend catalog, mark/provider assets, Go manifests, GitHub configuration | Site validation too |
 | Manual run, release validation | Every workload |
@@ -85,9 +86,7 @@ remain independent and still run when needed.
 
 There is no immediate rerun on the merged commit and no scheduled CI run.
 Manual dispatch remains available when an integrated-commit check is needed.
-Other PRs cannot read a PR's caches, so dependency or toolchain changes may have
-colder caches without routine main-branch builds. This affects build time, not
-which checks are required. Manual CI validation does not publish a release or
+Manual CI validation does not publish a release or
 deploy Pages.
 
 ## Toolchains and caches
@@ -105,17 +104,21 @@ fresh repository does not produce one pull request per action.
 <details>
 <summary>Cache boundaries and performance review</summary>
 
-The local `setup-go` action disables the shared default cache and separates
-workload, platform, and toolchain namespaces. Dependency/tool caches include Go
-manifests and pinned tool inputs; compiled caches refresh with source inputs and
-restore only within the same workload/toolchain. Pages cannot fill the
-application cache with a smaller dependency set. PRs can read trusted main caches
-without writing to main. Wails CLI reuse requires an exact dependency/tool cache;
-changed pins never fall back to an older CLI.
+GitHub shares a cache with other PRs only when `main` saved it. The **Cache**
+workflow saves one set from `main` when dependencies or the toolchain change, and
+PRs restore it without saving Go caches of their own. That keeps the repository
+inside GitHub's 10 GB cache limit, where per-PR caches used to evict each other.
+A PR that changes dependencies starts from the previous set and compiles the
+difference on each push.
 
-Measure cold and warm runs separately. A cache hit does not prove a speedup;
-Windows cache extraction can dominate setup. Source-keyed compiled caches consume
-quota until GitHub evicts them.
+The local `setup-go` action separates workload, platform, and toolchain
+namespaces, and keeps three caches in each: the Wails CLI, keyed by its exact
+version with no fallback; Go modules; and compiled packages. Pages cannot fill an
+application cache with a smaller dependency set.
+
+GitHub evicts caches that go unused for seven days. If PR runs are slow after a
+quiet spell, dispatch **Cache** on `main`. Measure cold and warm runs separately:
+a cache hit does not prove a speedup, and Windows extraction can dominate setup.
 
 </details>
 

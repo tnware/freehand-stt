@@ -1,0 +1,130 @@
+name: Cache
+
+# Fills the caches that every PR restores. GitHub shares a cache with other PRs
+# only when main saved it, and CI does not run on main. This compiles without
+# running tests, and only when the toolchain or dependencies change.
+on:
+  push:
+    branches: [main]
+    paths:
+      - go.mod
+      - go.sum
+      - frontend/package-lock.json
+      - build/scripts/storage/main.go
+      - .github/actions/setup-go/**
+      - .github/workflows/cache.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache
+  cancel-in-progress: true
+
+jobs:
+  fill:
+    name: ${{ matrix.scope }} (${{ matrix.runner }})
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scope: go
+            runner: ubuntu-latest
+          - scope: storage
+            runner: ubuntu-latest
+          - scope: frontend
+            runner: ubuntu-latest
+          - scope: windows
+            runner: windows-latest
+            arch: amd64
+          - scope: windows
+            runner: windows-11-arm
+            arch: arm64
+          - scope: macos
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+        with:
+          scope: ${{ matrix.scope }}
+          save: 'true'
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: matrix.scope != 'go' && matrix.scope != 'storage'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884 # v2
+        if: matrix.arch == 'amd64'
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc
+          path-type: inherit
+      - name: Install pinned ARM64 C toolchain
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: ./.github/workflows/scripts/install-arm64-toolchain.ps1
+      - name: Install Wails Linux build dependencies
+        if: matrix.scope == 'go' || matrix.scope == 'frontend'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Install pinned Wails CLI
+        if: matrix.scope != 'go' && matrix.scope != 'storage'
+        run: |
+          if ! command -v wails3 >/dev/null 2>&1; then
+            go install "github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
+          fi
+      - name: Download npm packages
+        if: matrix.scope != 'go' && matrix.scope != 'storage'
+        run: npm ci --prefix frontend
+      - name: Prepare embedded frontend placeholder
+        run: mkdir -p frontend/dist && printf '<!doctype html><title>CI compile placeholder</title>' > frontend/dist/index.html
+      # `-run ^$` compiles every test binary without running a test.
+      - name: Compile Linux checks
+        if: matrix.scope == 'go'
+        run: |
+          go test -run '^$' ./...
+          go vet ./...
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -version
+      - name: Compile storage checks
+        if: matrix.scope == 'storage'
+        run: |
+          go run ./build/scripts/storage -check
+          go test -race -run '^$' ./internal/storage ./build/scripts/storage
+      - name: Compile binding generation
+        if: matrix.scope == 'frontend'
+        run: wails3 generate bindings -clean=true -ts -i
+      - name: Compile Windows checks and production build
+        if: matrix.scope == 'windows'
+        shell: pwsh
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          go test -run '^$' ./...
+          go vet ./...
+          go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui" -o "$env:RUNNER_TEMP/freehand.exe" .
+      # These values must match the macOS CI job, or its build misses the cache.
+      - name: Compile macOS checks and production builds
+        if: matrix.scope == 'macos'
+        env:
+          CGO_ENABLED: '1'
+          CGO_CFLAGS: -mmacosx-version-min=13.0
+          CGO_LDFLAGS: -mmacosx-version-min=13.0
+          MACOSX_DEPLOYMENT_TARGET: '13.0'
+          GOFLAGS: -ldflags=-extldflags=-mmacosx-version-min=13.0
+        run: |
+          go test -race -run '^$' ./...
+          go vet ./...
+          for arch in arm64 amd64; do
+            GOARCH="$arch" go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -extldflags=-mmacosx-version-min=13.0" -o "$RUNNER_TEMP/freehand-$arch" .
+          done
