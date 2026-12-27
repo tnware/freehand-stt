@@ -225,42 +225,29 @@ func TestSaveSettingsPublishesTheCommittedRendererSnapshot(t *testing.T) {
 	}
 }
 
-func TestAppearanceSnapshotKeepsLaunchStateUntilRestart(t *testing.T) {
+func TestMicaSnapshotKeepsLaunchStateUntilRestart(t *testing.T) {
 	log := &[]string{}
-	start := &startupFake{log: log}
-	keys := &keyFake{log: log}
-	processingKeys := &keyFake{log: log}
-	initial := config.Default()
-	service := NewService(
-		&storeFake{log: log}, initial, keys, processingKeys, start,
-		func() (bool, string) { return true, "" }, nil, nil, nil, nil, nil, nil,
-	)
-
-	next := initial
-	next.AppearanceMode = config.AppearanceModeDark
-	result, err := service.SaveSettings(request(next, ""))
+	keys, processingKeys := &keyFake{log: log}, &keyFake{log: log}
+	launched := func(mica bool) *Service {
+		initial := config.Default()
+		initial.UseMica = mica
+		return NewService(
+			&storeFake{log: log}, initial, keys, processingKeys, &startupFake{log: log},
+			func() (bool, string) { return true, "" }, nil, nil, nil, nil, nil, nil,
+		)
+	}
+	next := config.Default()
+	next.UseMica = true
+	result, err := launched(false).SaveSettings(request(next, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.AppearanceMode != config.AppearanceModeDark || result.AppearanceModeActive != config.AppearanceModeSystem {
-		t.Fatalf("saved/active appearance = %q/%q, want dark/system", result.AppearanceMode, result.AppearanceModeActive)
+	if !result.UseMica || result.MicaActive {
+		t.Fatalf("saved/active Mica = %v/%v, want true/false", result.UseMica, result.MicaActive)
 	}
-
-	micaInitial := config.Default()
-	micaInitial.UseMica = true
-	micaInitial.AppearanceMode = config.AppearanceModeDark
-	micaService := NewService(
-		&storeFake{log: log}, micaInitial, keys, processingKeys, start,
-		func() (bool, string) { return true, "" }, nil, nil, nil, nil, nil, nil,
-	)
-	micaSnapshot := micaService.GetSettings()
-	wantMica := runtime.GOOS == "windows"
-	wantMode := config.AppearanceModeDark
-	if wantMica {
-		wantMode = config.AppearanceModeSystem
-	}
-	if micaSnapshot.MicaActive != wantMica || micaSnapshot.AppearanceModeActive != wantMode {
-		t.Fatalf("Mica active appearance = mica %v mode %q, want %v/%s", micaSnapshot.MicaActive, micaSnapshot.AppearanceModeActive, wantMica, wantMode)
+	// Mica exists only on Windows, even when imported settings ask for it.
+	if got := launched(true).GetSettings().MicaActive; got != (runtime.GOOS == "windows") {
+		t.Fatalf("Mica active at launch = %v", got)
 	}
 }
 

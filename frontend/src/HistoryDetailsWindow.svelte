@@ -7,7 +7,7 @@
   import * as SettingsService from "$bindings/settings/service";
   import HistoryDetails from "$lib/components/history/HistoryDetails.svelte";
   import { Button } from "$lib/components/ui/button";
-  import { activeAppearanceMode } from "$lib/appearance";
+  import { pageAppearanceMode } from "$lib/appearance";
   import type { HistoryEntry, Settings } from "$lib/state";
 
   let entry = $state<HistoryEntry | null>(null);
@@ -16,7 +16,7 @@
   let closing = $state(false);
 
   function applyAppearance(settings: Settings) {
-    setMode(activeAppearanceMode(settings));
+    setMode(pageAppearanceMode(settings));
     document.documentElement.dataset.material = windowMaterial(settings);
   }
 

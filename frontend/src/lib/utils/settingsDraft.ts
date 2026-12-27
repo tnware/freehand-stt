@@ -14,6 +14,7 @@ export type QuickSettingsPatch = Partial<
     | "autoInsert"
     | "liveInsert"
     | "historyEnabled"
+    | "appearanceMode"
     | "overlayEnabled"
     | "language"
   >
@@ -116,6 +117,8 @@ export function quickSettingsDraft(
   if (patch.autoInsert !== undefined) next.autoInsert = patch.autoInsert;
   if (patch.historyEnabled !== undefined)
     next.historyEnabled = patch.historyEnabled;
+  if (patch.appearanceMode !== undefined)
+    next.appearanceMode = patch.appearanceMode;
   if (patch.overlayEnabled !== undefined)
     next.overlayEnabled = patch.overlayEnabled;
   if (

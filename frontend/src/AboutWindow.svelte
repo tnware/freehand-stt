@@ -20,7 +20,7 @@
     type Status as UpdateStatus,
   } from "$bindings/updates";
   import type { Settings } from "$lib/state";
-  import { activeAppearanceMode } from "$lib/appearance";
+  import { pageAppearanceMode } from "$lib/appearance";
 
   let settings = $state<Settings | null>(null);
   let build = $state<BuildInfo | null>(null);
@@ -94,7 +94,7 @@
       "settings:changed",
       (event: { data: Settings }) => {
         settings = event.data;
-        setMode(activeAppearanceMode(settings));
+        setMode(pageAppearanceMode(settings));
       },
     );
     const offUpdates = Events.On(
@@ -106,7 +106,7 @@
     void SettingsService.GetSettings()
       .then((current) => {
         settings = current;
-        setMode(activeAppearanceMode(settings));
+        setMode(pageAppearanceMode(settings));
       })
       .catch((cause) => (error = String(cause)));
     void BuildInfoService.Current()

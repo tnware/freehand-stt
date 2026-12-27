@@ -86,6 +86,7 @@ export type QuickSettingsField =
   | "silence-splitting"
   | "delivery"
   | "history-enabled"
+  | "appearance"
   | "overlay-enabled"
   | "stt-model"
   | "stt-language"

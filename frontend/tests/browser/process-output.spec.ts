@@ -44,7 +44,7 @@ for (const theme of ["dark", "light"] as const) {
       await page.route("**/bindings/**/internal/settings/service.*", (route) =>
         route.fulfill({
           contentType: "application/javascript",
-          body: `export const GetSettings = async () => ({appearanceMode:"${theme}",appearanceModeActive:"${theme}",useMica:false});`,
+          body: `export const GetSettings = async () => ({appearanceMode:"${theme}",useMica:false});`,
         }),
       );
       await page.setViewportSize({ width, height: 580 });

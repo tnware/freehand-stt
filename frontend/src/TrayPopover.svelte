@@ -5,7 +5,7 @@
   import * as WindowingService from "$bindings/windowing/service";
   import { Session } from "$lib/stores/session.svelte";
   import { subscribeSessionEvents } from "$lib/stores/session-events";
-  import { activeAppearanceMode } from "$lib/appearance";
+  import { pageAppearanceMode } from "$lib/appearance";
   import { State } from "$lib/state";
   import { Purpose } from "$bindings/savedconnection";
   import {
@@ -197,7 +197,7 @@
   );
 
   $effect(() => {
-    const mode = activeAppearanceMode(settings);
+    const mode = pageAppearanceMode(settings);
     untrack(() => setMode(mode));
   });
   onMount(() => {

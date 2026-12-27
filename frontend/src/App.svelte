@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PaletteIcon from "@lucide/svelte/icons/palette";
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import SquareIcon from "@lucide/svelte/icons/square";
@@ -62,6 +63,7 @@
     State,
     TTSPhase,
     TTSSource,
+    AppearanceMode,
   } from "$lib/state";
   import { levels } from "$lib/stores/levels.svelte";
   import { shortcutCapture } from "$lib/stores/shortcutCapture.svelte";
@@ -70,7 +72,7 @@
     type Session,
   } from "$lib/stores/session.svelte";
   import { subscribeSessionEvents } from "$lib/stores/session-events";
-  import { activeAppearanceMode } from "$lib/appearance";
+  import { pageAppearanceMode } from "$lib/appearance";
   import {
     taskConnectionStatus,
     taskConnectionDetails,
@@ -394,6 +396,33 @@
           if (copied) session.messages.announce("Copied.");
         }),
     },
+    ...(
+      [
+        ["system", "System", AppearanceMode.AppearanceModeSystem],
+        ["light", "Light", AppearanceMode.AppearanceModeLight],
+        ["dark", "Dark", AppearanceMode.AppearanceModeDark],
+      ] as const
+    ).map(([id, name, appearanceMode]) => ({
+      id: `appearance:${id}`,
+      icon: PaletteIcon,
+      group: "Appearance",
+      label: `Color mode: ${name}`,
+      keywords: "theme appearance colour",
+      disabled:
+        !session.editor.applied ||
+        session.editor.applied.micaActive ||
+        session.editor.applied.useMica ||
+        session.editor.applied.appearanceMode === appearanceMode ||
+        session.editor.dirty ||
+        session.editor.saving ||
+        session.editor.quickSettingsPending.length > 0 ||
+        !!session.editor.applied.configuration.recoveryRequired,
+      run: () =>
+        void session.editor.updateQuickSettings(
+          { appearanceMode },
+          "appearance",
+        ),
+    })),
     {
       id: "cleanup:toggle",
       icon: SparklesIcon,
@@ -551,7 +580,10 @@
     document.documentElement.dataset.material = windowMaterial(
       session.editor.applied,
     );
-    const mode = activeAppearanceMode(session.editor.applied);
+    // A choice in Settings shows at once; discarding it changes back.
+    const mode = pageAppearanceMode(
+      session.editor.draft ?? session.editor.applied,
+    );
     untrack(() => setMode(mode));
   });
 
@@ -670,7 +702,7 @@
       })
       .then(() => {
         if (!alive) return;
-        setMode(activeAppearanceMode(session.editor.applied));
+        setMode(pageAppearanceMode(session.editor.applied));
         void WindowingService.ShellReady().catch((cause) => {
           if (alive) session.messages.fail(cause);
         });
