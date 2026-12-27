@@ -180,12 +180,11 @@
 </script>
 
 <div
-  class={draft
+  class={[draft
     ? "settings-stack"
     : sidebar
       ? "flex min-w-0 flex-col gap-3"
-      : "space-y-4"}
-  class:voice-sidebar={sidebar}
+      : "space-y-4", { "voice-sidebar": sidebar }]}
 >
   {#if !draft && !setup && !(managed && runtime)}<ModelSelectionSummary
       {settings}

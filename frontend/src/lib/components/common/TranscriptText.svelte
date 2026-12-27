@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { transcriptReader, type TranscriptContent } from "$lib/utils/transcriptReader";
   import { cn } from "$lib/utils";
 
@@ -14,7 +15,7 @@
 </script>
 
 <div
-  use:transcriptReader={content}
+  {@attach fromAction(transcriptReader, () => content)}
   class={cn(
     "transcript-text select-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
     className,

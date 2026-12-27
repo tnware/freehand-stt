@@ -147,7 +147,7 @@
 </script>
 
 {#if setup.phase !== "idle" && setup.plan}
-  {@const target = setup.plan}
+  {const target = $derived(setup.plan)}
   <section class="setup-card" aria-label="Local setup progress">
     <h3 class="content-section-title">
       {setup.running
@@ -170,9 +170,9 @@
     </p>
     <ol class="setup-steps">
       {#each setup.steps as step, index (index)}
-        {@const done = index < setup.current}
-        {@const active = index === setup.current}
-        <li aria-current={active ? "step" : undefined} class:waiting={!done && !active}>
+        {const done = $derived(index < setup.current)}
+        {const active = $derived(index === setup.current)}
+        <li aria-current={active ? "step" : undefined} class={{ waiting: !done && !active }}>
           <span class="setup-mark" aria-hidden="true">
             {#if done}<CheckIcon class="size-4 text-success" />
             {:else if active && setup.running}<LoaderCircleIcon
@@ -232,15 +232,15 @@
   <section class="setup-card" aria-label={label}>
     <div class="setup-options" role="radiogroup" aria-label="Model">
       {#each options as option (option.id)}
-        {@const on = option.id === selected.id}
-        {@const installed = runtime.instances.some(
+        {const on = $derived(option.id === selected.id)}
+        {const installed = $derived(runtime.instances.some(
           (row) =>
             row.instance.provider === option.provider.id &&
             row.status.models?.some(
               (model) => model.id === option.model.id && model.installed,
             ),
-        )}
-        <label class="setup-option" class:chosen={on}>
+        ))}
+        <label class={["setup-option", { chosen: on }]}>
           <input
             type="radio"
             name={`${uid}-model`}
@@ -276,7 +276,7 @@
         </div>
         <div class="flex flex-wrap gap-1.5" role="group" aria-label="Run it on">
           {#each builds as build (build.backend)}
-            {@const on = plan.backend === build.backend}
+            {const on = $derived(plan.backend === build.backend)}
             <Button
               variant={on ? "soft" : "outline"}
               size="sm"

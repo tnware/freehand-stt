@@ -67,9 +67,7 @@
   aria-valuemin={min}
   aria-valuemax={max}
   aria-valuenow={Math.round(value)}
-  class="layout-divider"
-  class:horizontal={orientation === "horizontal"}
-  class:dragging
+  class={["layout-divider", { horizontal: orientation === "horizontal", dragging }]}
   onpointerdown={start}
   onpointermove={move}
   onpointerup={() => (dragging = false)}

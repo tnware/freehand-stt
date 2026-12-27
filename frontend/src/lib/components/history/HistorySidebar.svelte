@@ -133,7 +133,7 @@
     {#if entries.length}
       <ul class="m-0 list-none p-0">
         {#each entries as entry (entry.id)}
-          {@const dateTime = completedDateTime(entry.completedAt)}
+          {const dateTime = $derived(completedDateTime(entry.completedAt))}
           <li>
             <button
               type="button"

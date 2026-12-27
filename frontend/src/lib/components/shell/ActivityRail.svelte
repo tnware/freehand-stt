@@ -30,12 +30,12 @@
   {#each [top, foot] as group, index (index)}
     {#if index === 1}<div class="flex-1"></div>{/if}
     {#each group as entry (entry.id)}
-      {@const blocked = workflowBlockedReason(
+      {const blocked = $derived(workflowBlockedReason(
         entry.id,
         voiceActive,
         fileWorking,
-      )}
-      {@const active = pane === entry.id}
+      ))}
+      {const active = $derived(pane === entry.id)}
       <button
         type="button"
         class="rail-item relative grid h-[42px] w-12 place-items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 aria-[current=page]:bg-accent-wash-strong aria-[current=page]:text-accent-text"

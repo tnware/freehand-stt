@@ -56,9 +56,7 @@
   Workflow controls share a flat section header and one disclosure target.
 -->
 <section
-  class="workflow-section shrink-0"
-  class:divided={!embedded}
-  class:sidebar
+  class={["workflow-section shrink-0", { divided: !embedded, sidebar }]}
 >
   <div class="flex min-h-7 min-w-0 items-center gap-1">
     {#if collapsible}
@@ -118,13 +116,12 @@
     {/if}
   </div>
   <div
-    class:closed={collapsible && !open}
-    class="drawer"
+    class={["drawer", { closed: collapsible && !open }]}
     id={controls}
     inert={collapsible && !open}
   >
     <div class="drawer-inner">
-      <div class="module-body" class:disclosure-body={collapsible}>
+      <div class={["module-body", { "disclosure-body": collapsible }]}>
         {@render children()}
       </div>
     </div>

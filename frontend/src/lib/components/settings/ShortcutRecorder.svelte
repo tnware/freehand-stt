@@ -55,8 +55,7 @@
 </script>
 
 <div
-  class="shortcut-row"
-  class:capturing
+  class={["shortcut-row", { capturing }]}
   aria-busy={capturing}
   role="group"
   aria-labelledby={`${id}-title`}

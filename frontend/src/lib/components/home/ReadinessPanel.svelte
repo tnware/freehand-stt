@@ -256,7 +256,7 @@
           >
         </div>
       {/if}
-      <div class="welcome-options" class:divided={hasOptions}>
+      <div class={["welcome-options", { divided: hasOptions }]}>
         {#if localSetup && local === "available" && !localFirst}
           <Disclosure title="Run a model on this computer">
             <div class="py-2">{@render localSetup()}</div>

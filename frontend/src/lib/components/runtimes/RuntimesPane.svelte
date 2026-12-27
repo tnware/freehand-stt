@@ -172,7 +172,7 @@
         aria-label="Runtime inventory"
       >
         {#each rows as row (row.entry.id)}
-          {@const on = row.entry.id === active}
+          {const on = $derived(row.entry.id === active)}
           <button
             type="button"
             aria-pressed={on}

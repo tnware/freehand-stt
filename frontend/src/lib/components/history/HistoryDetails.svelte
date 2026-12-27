@@ -171,8 +171,8 @@
 {/snippet}
 
 {#if entry}
-  {@const details = entry.details}
-  {@const processing = details.processing}
+  {const details = $derived(entry.details)}
+  {const processing = $derived(details.processing)}
   <div
     class="history-details flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
   >

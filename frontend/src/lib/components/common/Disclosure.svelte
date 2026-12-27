@@ -44,7 +44,7 @@
     {#if Icon}<span class="disclosure-icon" aria-hidden="true"><Icon /></span
       >{/if}
     <span class="min-w-0 flex-1">
-      <span class="block font-medium" class:text-warning={tone === "warning"}
+      <span class={["block font-medium", { "text-warning": tone === "warning" }]}
         >{title}</span
       >
       {#if description}<span

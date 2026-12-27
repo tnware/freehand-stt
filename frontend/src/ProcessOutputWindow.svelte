@@ -174,8 +174,7 @@
     </ProcessOutputTerminal>
     <p
       role={error || output.error ? "alert" : undefined}
-      class="shrink-0 text-xs leading-relaxed text-muted-foreground"
-      class:text-destructive={!!(error || output.error)}
+      class={["shrink-0 text-xs leading-relaxed text-muted-foreground", { "text-destructive": !!(error || output.error) }]}
     >
       {error ||
         output.error ||

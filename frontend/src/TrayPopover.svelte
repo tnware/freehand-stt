@@ -318,8 +318,7 @@
     {#if error}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Long error details support keyboard scrolling.) -->
       <div
-        class="tray-error"
-        class:recovery={needsCopy && !session.messages.error}
+        class={["tray-error", { recovery: needsCopy && !session.messages.error }]}
         role="alert"
         tabindex="0"
       >

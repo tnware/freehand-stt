@@ -170,7 +170,7 @@
         />{/if}
       <div class="server-models" role="radiogroup" aria-label="Model">
         {#each matches as model (model)}
-          <label class="server-model" class:chosen={setup.model === model}>
+          <label class={["server-model", { chosen: setup.model === model }]}>
             <input
               type="radio"
               name={`${uid}-model`}

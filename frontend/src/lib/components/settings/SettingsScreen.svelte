@@ -439,7 +439,7 @@
           inert={quickSavePending}
         >
           {#if session.editor.draft}
-            {@const servers = session.editor.draft.savedConnections.entries?.some(
+            {const servers = $derived(session.editor.draft.savedConnections.entries?.some(
               (entry) =>
                 !entry.builtIn &&
                 !!workflowPurpose &&
@@ -451,22 +451,22 @@
                       entry,
                       workflowPurpose,
                     ))),
-            )}
-            {@const unset =
-              !!workflowPurpose &&
-              !session.editor.draft.savedConnections.selected?.[workflowPurpose]}
-            {@const localTask =
-              active === "processing"
+            ))}
+            {const unset =
+              $derived(!!workflowPurpose &&
+              !session.editor.draft.savedConnections.selected?.[workflowPurpose])}
+            {const localTask =
+              $derived(active === "processing"
                 ? "cleanup"
                 : active === "speech"
                   ? "speech"
                   : active === "server"
                     ? "file"
-                    : "voice"}
+                    : "voice")}
             <!-- Not every computer can run a model for every task. -->
-            {@const canRunHere =
-              session.localSetup.phase !== "idle" ||
-              localSetupOptions(session.runtime.providers, localTask).length > 0}
+            {const canRunHere =
+              $derived(session.localSetup.phase !== "idle" ||
+              localSetupOptions(session.runtime.providers, localTask).length > 0)}
             {#if unset && workflowPurpose}
               <!-- Finishing also turns the feature on: that is why it was chosen. -->
               <div class="space-y-2.5 pb-3">

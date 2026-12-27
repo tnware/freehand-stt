@@ -112,8 +112,7 @@
     bind:this={primary}
     id="workbench-primary-sidebar"
     aria-label="Primary sidebar"
-    class="primary-sidebar"
-    class:compact={layout.compact.current}
+    class={["primary-sidebar", { compact: layout.compact.current }]}
     style:display={primaryVisible ? "flex" : "none"}
   >
     {#if sidebar}{@render sidebar()}{/if}

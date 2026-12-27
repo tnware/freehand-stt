@@ -362,7 +362,7 @@
       >
         {inlineError}
       </p>{/if}
-    <div class="manager-body" class:editing={showingDetails}>
+    <div class={["manager-body", { editing: showingDetails }]}>
       {#if fullPage}
         <SidebarContribution id="connections">
           <ConnectionList
@@ -423,10 +423,10 @@
                     class="w-80 max-w-[calc(100vw-24px)] p-1.5"
                   >
                     {#each connectionWorkflows.filter( (role) => selected?.uses?.includes(role.id) ) as role (role.id)}
-                      {@const Icon = sectionByID(role.section).icon}
-                      {@const current =
-                        editor.applied.savedConnections.selected?.[role.id] ===
-                        selected.id}
+                      {const Icon = $derived(sectionByID(role.section).icon)}
+                      {const current =
+                        $derived(editor.applied.savedConnections.selected?.[role.id] ===
+                        selected.id)}
                       <Menu.Item
                         onSelect={() => use(role.id)}
                         class="gap-2 px-2 py-1.5 text-[13px]"

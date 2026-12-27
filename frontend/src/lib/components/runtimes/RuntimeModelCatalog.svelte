@@ -241,10 +241,10 @@
     aria-label="Model catalog"
   >
     {#each visibleGroups as group (group.id)}
-      {@const count = group.families.reduce(
+      {const count = $derived(group.families.reduce(
         (count, family) => count + family.models.length,
         0,
-      )}
+      ))}
       <div class="catalog-group">
         {#if group.label}
           <button
@@ -267,13 +267,12 @@
         {/if}
         <div
           id={groupID(group.id)}
-          class:group-children={!!group.label}
+          class={{ "group-children": !!group.label }}
           hidden={!isGroupOpen(group)}
         >
           {#each group.families as family (family.id)}
             <div
-              class="catalog-family"
-              class:catalog-named-family={!!family.label}
+              class={["catalog-family", { "catalog-named-family": !!family.label }]}
             >
               {#if family.label}
                 <button
@@ -299,32 +298,31 @@
               {/if}
               <div
                 id={familyID(family.id)}
-                class:family-children={!!family.label}
+                class={{ "family-children": !!family.label }}
                 hidden={!isFamilyOpen(family)}
               >
                 {#each family.models as model (model.id)}
-                  {@const selected = selectedRuntimeModels(
+                  {const selected = $derived(selectedRuntimeModels(
                     row?.instance,
-                  ).includes(model.id)}
-                  {@const replaces =
-                    !isSpeechRuntimeModel(model) &&
-                    !isCleanupRuntimeModel(model)}
-                  {@const removable =
-                    !inUse.includes(model.id) &&
-                    !!runtimeModelRemoval(row?.instance, model.id)}
-                  {@const loaded = selected && running}
-                  {@const source =
-                    entry.models?.find((qualified) => qualified.id === model.id)
-                      ?.source ?? model.source}
-                  {@const downloading =
-                    row?.status.operation?.kind === "download" &&
-                    row.status.operation.model === model.id}
-                  {@const detailsOpen = expandedModels[model.id] ?? false}
-                  {@const variant = runtimeVariantLabel(entry.id, model.id)}
+                  ).includes(model.id))}
+                  {const replaces =
+                    $derived(!isSpeechRuntimeModel(model) &&
+                    !isCleanupRuntimeModel(model))}
+                  {const removable =
+                    $derived(!inUse.includes(model.id) &&
+                    !!runtimeModelRemoval(row?.instance, model.id))}
+                  {const loaded = $derived(selected && running)}
+                  {const source =
+                    $derived(entry.models?.find((qualified) => qualified.id === model.id)
+                      ?.source ?? model.source)}
+                  {const downloading =
+                    $derived(row?.status.operation?.kind === "download" &&
+                    row.status.operation.model === model.id)}
+                  {const detailsOpen = $derived(expandedModels[model.id] ?? false)}
+                  {const variant = $derived(runtimeVariantLabel(entry.id, model.id))}
                   <article
                     aria-label={model.name}
-                    class="catalog-model"
-                    class:model-selected={selected}
+                    class={["catalog-model", { "model-selected": selected }]}
                   >
                     <div class="model-row">
                       <button
@@ -415,8 +413,8 @@
                               /></Button
                             >{/if}
                           {#if !installed}
-                            {@const picked =
-                              chosen === `${entry.id}/${model.id}`}
+                            {const picked =
+                              $derived(chosen === `${entry.id}/${model.id}`)}
                             <Button
                               variant={picked ? "soft" : "outline"}
                               size="xs"
