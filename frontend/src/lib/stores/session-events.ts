@@ -102,6 +102,11 @@ export function subscribeSessionEvents(
     subscribe("managed-runtime:status", ({ data }) => {
       const previous = session.runtime.statusFor(data.instance.id);
       session.runtime.applyStatus(data);
+      if (
+        data.status.state === "running" &&
+        previous?.status.state !== "running"
+      )
+        session.dictation.dismissRejection();
       // A file picked during a catalog check can see a temporarily fenced
       // endpoint. Recheck once on completion, never on check progress.
       const recoverSpeakers =
@@ -124,9 +129,10 @@ export function subscribeSessionEvents(
         void session.files.refresh();
     });
     subscribe("tts:status", ({ data }) => session.speech.applyStatus(data));
-    subscribe("settings:changed", ({ data }) =>
-      session.editor.applySettingsSnapshot(data),
-    );
+    subscribe("settings:changed", ({ data }) => {
+      session.editor.applySettingsSnapshot(data);
+      session.dictation.dismissRejection();
+    });
   } catch (cause) {
     dispose();
     throw cause;

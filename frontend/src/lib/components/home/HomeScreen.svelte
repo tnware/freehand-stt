@@ -614,6 +614,8 @@
                     session.dictation.status.live &&
                     (session.dictation.status.state === "recording" ||
                       session.dictation.status.state === "transcribing")}
+                  finishing={session.dictation.status.state ===
+                    "transcribing"}
                   liveFinal={session.dictation.status.liveFinal ?? ""}
                   livePartial={session.dictation.status.livePartial ?? ""}
                   message={inputMode === "voice"

@@ -385,7 +385,7 @@
           disabled={busy}
           onclick={() => leave(false)}><ArrowLeftIcon />All servers</Button
         >{/if}
-      {#if !editor.connectionDraft?.creating && !adding}<Button
+      {#if !editor.connectionDraft?.creating && !adding && (!fullPage || initialRequest.purpose)}<Button
           variant="outline"
           size="xs"
           disabled={busy}

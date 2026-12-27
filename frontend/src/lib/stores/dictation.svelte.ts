@@ -44,6 +44,17 @@ export class DictationState {
     return true;
   }
 
+  /** Drops a refused start once what refused it may have been fixed. */
+  dismissRejection() {
+    if (!this.status.startRejected || this.status.canCopy) return;
+    this.status = {
+      ...this.status,
+      state: State.Idle,
+      startRejected: false,
+      message: "",
+    };
+  }
+
   async toggleRecording() {
     this.#messages.clear();
     try {

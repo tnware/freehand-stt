@@ -177,11 +177,11 @@
     >
       <ToggleGroup.Item
         id="delivery-direct-input"
-        value={InsertionMode.DirectInput}>Direct input</ToggleGroup.Item
+        value={InsertionMode.DirectInput}>Type into app</ToggleGroup.Item
       >
       <ToggleGroup.Item
         id="delivery-manual-copy"
-        value={InsertionMode.ManualCopy}>Manual copy</ToggleGroup.Item
+        value={InsertionMode.ManualCopy}>Copy myself</ToggleGroup.Item
       >
     </ToggleGroup.Root>
   </SettingRow>
@@ -194,7 +194,10 @@
     {#snippet control()}
       <Switch
         id="live-insert"
-        bind:checked={settings.liveInsert}
+        bind:checked={
+          () => settings.liveInsert && !liveInsertionReason,
+          (value) => (settings.liveInsert = value)
+        }
         disabled={!!liveInsertionReason}
         aria-label="Type words as you speak"
       />

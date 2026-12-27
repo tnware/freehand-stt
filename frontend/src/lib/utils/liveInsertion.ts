@@ -5,7 +5,7 @@ import type { Settings } from "$lib/state";
 /** Presentation only; the recorder checks its immutable settings independently. */
 export function liveInsertionUnavailableReason(settings: Settings): string {
   if (!settings.autoInsert)
-    return "Choose Direct input to type words as you speak.";
+    return "Choose Type into app to type words as you speak.";
   if (settings.postProcessing.enabled)
     return "Turn off transcript cleanup to type words as you speak. With cleanup on, text is delivered after Stop.";
   const voice = settings.voiceTranscription;

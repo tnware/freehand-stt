@@ -105,9 +105,8 @@
   </p>
   <p class="break-all font-mono text-xs text-muted-foreground">
     {connection
-      ? serverLoaded
-        ? "Model loaded on server"
-        : modelName || "Choose a model"
+      ? modelName ||
+        (serverLoaded ? "Model loaded on server" : "Choose a model")
       : "Then choose the model for this workflow."}
   </p>
   {#if inactive}<p class="text-xs text-muted-foreground">

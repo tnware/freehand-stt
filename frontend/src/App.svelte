@@ -136,23 +136,30 @@
     ),
   );
   /** The shortcut cannot record until Voice's own local model is running. */
-  const voiceUnavailable = $derived.by(() => {
+  const voiceUnavailable = $derived.by((): {
+    label: string;
+    attention: boolean;
+  } => {
     const id =
       session.editor.applied?.voiceTranscription.managedInstanceID ?? "";
     if (!id) {
       const { missing } = taskConnectionDetails("voice", session.editor);
-      return missing === "model"
-        ? "Choose a model"
-        : missing === "server"
-          ? "Choose a server"
-          : "";
+      return {
+        label:
+          missing === "model"
+            ? "Choose a model"
+            : missing === "server"
+              ? "Choose a server"
+              : "",
+        attention: false,
+      };
     }
     return managedVoiceAvailability(session.runtime.statusFor(id)?.status, now, {
       pending: session.runtime.pendingFor(id),
       busy: session.runtime.isBusy(id),
       checking: session.runtime.loading || !session.runtime.providers.length,
       error: session.runtime.errorFor(id),
-    }).label;
+    });
   });
   // Endpoint freshness only needs a coarse tick, but the status bar now shows
   // a running clock, so pay for the fast timer only while capture is live.
@@ -1056,7 +1063,8 @@
     toggleShortcut={(session.editor.applied ?? session.editor.draft)
       ?.toggleShortcut ?? ""}
     setupCompleted={session.editor.applied?.setupCompleted ?? true}
-    unavailable={voiceUnavailable}
+    unavailable={voiceUnavailable.label}
+    unavailableAttention={voiceUnavailable.attention}
     connectionState={footerStatus}
     connectionDetails={footerConnection}
     disabled={session.editor.saving ||

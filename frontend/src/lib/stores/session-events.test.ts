@@ -142,6 +142,24 @@ describe("shared session event composition", () => {
     }
   });
 
+  it("drops a refused start once settings change", () => {
+    const session = new Session(
+      serviceWithStatus(() => CancellablePromise.resolve(idle)),
+    );
+    const feed = eventSource();
+    subscribeSessionEvents(session, feed.on);
+    const refused = { ...idle, state: State.Failed, startRejected: true };
+    feed.emit("dictation:status", refused);
+    feed.emit("settings:changed", settings);
+    expect(session.dictation.status.state).toBe(State.Idle);
+
+    // A transcript still waiting for Copy is not only feedback.
+    feed.emit("dictation:status", { ...refused, canCopy: true });
+    feed.emit("settings:changed", settings);
+    expect(session.dictation.status.canCopy).toBe(true);
+    expect(session.dictation.status.state).toBe(State.Failed);
+  });
+
   it("looks for the microphone again after a run while it seems missing", async () => {
     const found = [{ id: "mic", name: "Desk microphone" }];
     let plugged = false;

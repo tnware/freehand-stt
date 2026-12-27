@@ -85,6 +85,11 @@ export function appReadiness(
   const serverConfigured = Boolean(
     endpoint.baseURL.trim() && (serverLoadedModel || endpoint.model.trim()),
   );
+  // A picked name still says more than how the server loads it.
+  const modelLabel =
+    serverLoadedModel && !endpoint.model.trim()
+      ? "Server-loaded model"
+      : compactModel(endpoint.model);
   const credentialConfigured =
     endpoint.authenticationMode === AuthenticationMode.AuthenticationModeNone ||
     hasCredential;
@@ -103,10 +108,10 @@ export function appReadiness(
       id: "server",
       label: "Speech-to-text server",
       summary: serverConfigured
-        ? `${endpointLabel(endpoint.baseURL)} · ${serverLoadedModel ? "Server-loaded model" : compactModel(endpoint.model)}`
+        ? `${endpointLabel(endpoint.baseURL)} · ${modelLabel}`
         : selectedConnection?.name,
       detail: serverConfigured
-        ? `${endpointLabel(endpoint.baseURL)} · ${serverLoadedModel ? "Server-loaded model" : compactModel(endpoint.model)}`
+        ? `${endpointLabel(endpoint.baseURL)} · ${modelLabel}`
         : selectedConnection
           ? `${selectedConnection.name} · ${endpoint.baseURL.trim() ? "Choose a model to continue." : "Review this connection’s endpoint."}`
           : serverLoadedModel

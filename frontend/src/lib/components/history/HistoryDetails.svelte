@@ -64,8 +64,8 @@
       : "Voice dictation";
 
   const insertionModeLabel = (value?: string): string => {
-    if (value === InsertionMode.DirectInput) return "Direct input";
-    if (value === InsertionMode.ManualCopy) return "Manual copy";
+    if (value === InsertionMode.DirectInput) return "Type into app";
+    if (value === InsertionMode.ManualCopy) return "Copy myself";
     return "Not available";
   };
 

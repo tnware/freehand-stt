@@ -35,7 +35,7 @@
         ? `Recent · ${session.history.entries.length}`
         : "Recent",
     },
-    { id: "output", label: "Engine output" },
+    { id: "output", label: "Runtime output" },
     { id: "diagnostics", label: "Diagnostics" },
   ]);
   const instances = $derived(
@@ -177,7 +177,7 @@
         <div
           id={outputPanelID}
           role="tabpanel"
-          aria-label={outputRow?.instance.name ?? "Engine output selection"}
+          aria-label={outputRow?.instance.name ?? "Runtime output selection"}
           class="flex min-h-0 min-w-0 flex-1 flex-col"
         >
           {#if outputRow}

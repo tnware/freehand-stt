@@ -395,7 +395,7 @@
     <div
       bind:this={contentPane}
       style:scroll-padding-top={`${headingHeight + 16}px`}
-      class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6"
+      class="min-h-0 flex-1 overflow-y-auto overscroll-contain pl-5 pr-2.5 pb-6 [scrollbar-gutter:stable]"
     >
       <section
         aria-labelledby="settings-section-title"
@@ -407,7 +407,7 @@
           headingID="settings-page-heading"
           focusable
           bind:height={headingHeight}
-          class="sticky top-0 z-10 -mx-5 bg-background"
+          class="sticky top-0 z-10 -ml-5 -mr-2.5 bg-background"
         />
         {#if sharedNote}
           <p class="form-help max-w-none pt-2 pb-1">{sharedNote}</p>

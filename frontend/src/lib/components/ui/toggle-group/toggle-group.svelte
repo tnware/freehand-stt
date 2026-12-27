@@ -72,7 +72,7 @@ get along, so we shut typescript up by casting `value` to `never`.
 	class={cn(
 		"rounded-md data-[spacing=0]:data-[variant=outline]:shadow-xs group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-vertical:flex-col data-vertical:items-stretch",
 		layout === "segments" &&
-			"grid w-full rounded-md border border-hairline bg-transparent p-0.5 [&>button]:min-w-0 [&>button]:whitespace-normal [&>button]:px-1 [&>button]:text-xs",
+			"grid w-full rounded-md border border-hairline bg-transparent p-0.5 [&>button]:min-w-0 [&>button]:whitespace-normal [&>button]:px-1 [&>button]:text-xs [&>button[data-state=off]]:text-muted-foreground [&>button[data-state=on]]:bg-accent-wash-strong [&>button[data-state=on]]:text-foreground",
 		className,
 	)}
 	{...restProps}

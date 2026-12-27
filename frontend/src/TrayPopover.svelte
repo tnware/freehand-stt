@@ -87,9 +87,8 @@
       ? local.selected?.name ||
           runtime?.instance.model ||
           "No local model selected"
-      : serverLoaded
-        ? "Server-loaded model"
-        : settings?.voiceTranscription.model || "No model selected",
+      : settings?.voiceTranscription.model ||
+          (serverLoaded ? "Server-loaded model" : "No model selected"),
   );
   const readiness = $derived(
     settings
@@ -388,7 +387,7 @@
           {#if instanceID}<button
               class="runtime-link"
               onclick={() => open(() => windows.OpenSettings("local-runtime"))}
-              >Manage runtime</button
+              >Open local models</button
             >{/if}
         </div>
       </section>

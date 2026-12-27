@@ -21,6 +21,7 @@
   let {
     speakers,
     live = false,
+    finishing = false,
     liveFinal = "",
     livePartial = "",
     resultKey,
@@ -41,6 +42,8 @@
   }: {
     speakers?: FileSpeakers;
     live?: boolean;
+    /** Recording has stopped and the server is completing the live text. */
+    finishing?: boolean;
     liveFinal?: string;
     livePartial?: string;
     resultKey: string;
@@ -106,16 +109,18 @@
             : "warning"
           : failed
             ? "danger"
-            : live
+            : live && !finishing
               ? "recording"
               : working
                 ? "accent"
                 : "neutral"}
-        dot={live}
-        pulse={live}
+        dot={live && !finishing}
+        pulse={live && !finishing}
       >
         {live
-          ? "Live"
+          ? finishing
+            ? "Finishing"
+            : "Live"
           : working
             ? "In progress"
             : recovery
@@ -210,7 +215,7 @@
                 >
               {/if}
             {/if}
-            {#if live}
+            {#if live && !finishing}
               <p class="content-meta mb-3" role="status">
                 Live preview · text may change
               </p>

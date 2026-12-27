@@ -24,6 +24,7 @@
     toggleShortcut = "",
     setupCompleted = true,
     unavailable = "",
+    unavailableAttention = false,
     connectionState,
     connectionDetails,
     disabled = false,
@@ -40,6 +41,8 @@
     setupCompleted?: boolean;
     /** Why recording cannot start yet, empty when it can. */
     unavailable?: string;
+    /** The reason is a problem, not a step still to take. */
+    unavailableAttention?: boolean;
     connectionState: TaskConnectionStatus;
     connectionDetails: TaskConnectionDetails;
     disabled?: boolean;
@@ -105,7 +108,7 @@
         return {
           label: setupCompleted ? unavailable || "Ready" : "Not set up yet",
           live: false,
-          tone: "idle",
+          tone: setupCompleted && unavailableAttention ? "warn" : "idle",
         };
     }
   });

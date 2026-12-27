@@ -20,7 +20,7 @@
     {sideOffset}
     {collisionPadding}
     class={cn(
-      "z-50 flex max-h-[min(20rem,var(--bits-combobox-content-available-height))] w-(--bits-combobox-anchor-width) min-w-[min(16rem,calc(100vw-24px))] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-float",
+      "z-50 flex max-h-[min(24rem,var(--bits-combobox-content-available-height))] w-(--bits-combobox-anchor-width) min-w-[min(16rem,calc(100vw-24px))] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-float",
       className,
     )}
   >
