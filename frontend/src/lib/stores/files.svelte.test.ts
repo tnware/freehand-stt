@@ -38,6 +38,46 @@ describe("FileTranscriptionState ordering", () => {
     expect(session.files.status).toEqual(selected);
   });
 
+  it("keeps the earlier transcript readable while its file runs again", () => {
+    const session = createFiles(
+      serviceWithStatus(() => CancellablePromise.resolve(idle)),
+    );
+    const run = (
+      generation: number,
+      phase: FileTranscriptionPhase,
+      transcript = "",
+    ): FileTranscriptionStatus => ({
+      generation,
+      phase,
+      fileName: "meeting.wav",
+      streaming: false,
+      buffered: false,
+      streamingProfileUnavailable: false,
+      streamingUnavailable: false,
+      transcript,
+      transcriptRevision: transcript ? 1 : 0,
+      canStart: true,
+      canCancel: false,
+      canCopy: !!transcript,
+    });
+    const { files } = session;
+    files.applyStatus(
+      run(1, FileTranscriptionPhase.FileTranscriptionCompleted, "first"),
+    );
+    files.applyStatus(run(2, FileTranscriptionPhase.FileTranscriptionUploading));
+    files.applyStatus(
+      run(2, FileTranscriptionPhase.FileTranscriptionProcessing),
+    );
+    expect(files.previous).toBe("first");
+    expect(files.startedAt).toBeGreaterThan(0);
+
+    files.applyStatus(
+      run(2, FileTranscriptionPhase.FileTranscriptionCompleted, "second"),
+    );
+    expect(files.previous).toBe("");
+    expect(files.startedAt).toBe(0);
+  });
+
   it("ignores a late status from an older file generation", () => {
     const session = createFiles(
       serviceWithStatus(() => CancellablePromise.resolve(idle)),

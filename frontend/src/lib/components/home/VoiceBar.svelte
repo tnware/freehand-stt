@@ -12,7 +12,7 @@
   import Waveform from "./Waveform.svelte";
   import WorkflowSettingsButton from "./WorkflowSettingsButton.svelte";
   import { levels } from "$lib/stores/levels.svelte";
-  import { CaptureClock } from "$lib/utils/captureClock.svelte";
+  import { CaptureClock, clockLabel } from "$lib/utils/captureClock.svelte";
   import { explainFailure } from "$lib/utils/failure";
   import type { VoiceCaptureAvailability } from "$lib/utils/voiceCaptureAvailability";
   import {
@@ -82,9 +82,7 @@
   const working = $derived(!inactive && !recording);
   const captureClock = new CaptureClock();
   $effect(() => captureClock.update(status, now));
-  const clock = $derived(
-    `${String(Math.floor(captureClock.seconds / 60)).padStart(2, "0")}:${String(captureClock.seconds % 60).padStart(2, "0")}`,
-  );
+  const clock = $derived(clockLabel(captureClock.seconds));
   const label = $derived.by(() => {
     if (recording) return "Recording";
     if (status.state === State.Transcribing) return "Transcribing audio";

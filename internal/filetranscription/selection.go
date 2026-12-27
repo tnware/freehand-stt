@@ -98,6 +98,7 @@ func (s *Service) selectAudioFile(path string) (FileTranscriptionStatus, error) 
 		CanStart:   true,
 	}
 	s.resetFileTranscriptLocked("")
+	s.fileKept = keptTranscript{}
 	s.applyFileStreamingCapabilityLocked(&s.fileStatus, cfg)
 	status := s.snapshotFileStatusLocked()
 	changed := s.fileChanged
@@ -125,6 +126,7 @@ func (s *Service) ClearAudioFile() error {
 	s.fileSelection = nil
 	s.fileStatus = FileTranscriptionStatus{Generation: s.fileGeneration, Phase: FileTranscriptionEmpty}
 	s.resetFileTranscriptLocked("")
+	s.fileKept = keptTranscript{}
 	s.applyFileStreamingCapabilityLocked(&s.fileStatus, cfg)
 	status := s.snapshotFileStatusLocked()
 	changed := s.fileChanged

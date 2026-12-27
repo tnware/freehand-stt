@@ -79,7 +79,7 @@ type SpeakerFormat struct {
 var errStaleSpeakers = errors.New("the speaker result changed or is no longer available")
 
 func (s *Service) hasSpeakersLocked(generation uint64) bool {
-	return !s.closed.Load() && s.fileStatus.Phase == FileTranscriptionCompleted &&
+	return !s.closed.Load() && s.fileFinishedLocked() &&
 		s.fileStatus.Generation == generation && s.fileSpeakers != nil
 }
 

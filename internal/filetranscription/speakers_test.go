@@ -56,11 +56,12 @@ type speakerFixture struct {
 	log      bytes.Buffer
 	cfg      config.Settings
 	uploaded chan struct{}
+	response string
 }
 
 func newSpeakerFixture(t *testing.T, enableHistory bool, response string) *speakerFixture {
 	t.Helper()
-	f := &speakerFixture{input: &processingInput{}, cfg: speakerConfig(), uploaded: make(chan struct{})}
+	f := &speakerFixture{input: &processingInput{}, cfg: speakerConfig(), uploaded: make(chan struct{}), response: response}
 	f.store = history.NewStore(enableHistory, f.input)
 	client := inference.NewWithHTTPClient(&http.Client{Transport: processingTransport(func(r *http.Request) (*http.Response, error) {
 		f.calls.Add(1)
@@ -77,14 +78,17 @@ func newSpeakerFixture(t *testing.T, enableHistory bool, response string) *speak
 			r.FormValue("stream") != "" || r.FormValue("model") != "" {
 			t.Error("expected one completed, attributed file request")
 		}
-		if response == "wait-for-cancel" {
+		if f.response == "refuse" {
+			return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: http.NoBody, Request: r}, nil
+		}
+		if f.response == "wait-for-cancel" {
 			close(f.uploaded)
 			<-r.Context().Done()
 			return nil, r.Context().Err()
 		}
 		return &http.Response{
 			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
-			Body: io.NopCloser(strings.NewReader(response)), Request: r,
+			Body: io.NopCloser(strings.NewReader(f.response)), Request: r,
 		}, nil
 	})})
 	f.service = NewService(
@@ -406,6 +410,54 @@ func TestSpeakerFileCancellation(t *testing.T) {
 	if status.Phase != FileTranscriptionSelected || status.SpeakerRevision != 0 || status.CanCopy ||
 		len(f.store.Entries()) != 0 || f.calls.Load() > 1 {
 		t.Fatal("cancelled result leaked, retried or failed to settle")
+	}
+}
+
+// Transcribing a file again must not cost the result it already has.
+func TestFileRunWithoutTextKeepsEarlierTranscript(t *testing.T) {
+	f := newSpeakerFixture(t, false, speakerResponse)
+	first := f.start(t)
+	if _, err := f.service.EditFileSpeakers(SpeakerEdit{
+		Generation: first.Generation, Revision: first.SpeakerRevision,
+		Action: "rename", SpeakerID: "1", Name: "Ada",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	keepsFirst := func(status FileTranscriptionStatus, phase FileTranscriptionPhase) {
+		t.Helper()
+		if status.Phase != phase || !status.TranscriptKept || !status.CanCopy || status.Transcript != first.Transcript {
+			t.Fatalf("earlier transcript was not kept: phase %q, kept %v", status.Phase, status.TranscriptKept)
+		}
+		speakers, err := f.service.CurrentFileSpeakers(status.Generation)
+		if err != nil || speakers.Speakers[0].Name != "Ada" {
+			t.Fatalf("speaker names were lost: %v", err)
+		}
+		if _, err := PlaybackTranscript(f.service); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.response = "refuse"
+	keepsFirst(f.startFreshGeneration(t), FileTranscriptionFailed)
+
+	f.response = "wait-for-cancel"
+	if err := f.service.StartFileTranscriptionWithSpeakers(); err != nil {
+		t.Fatal(err)
+	}
+	awaitFileBoundary(t, f.uploaded)
+	if running := f.service.CurrentFileTranscription(); running.Transcript != "" || running.CanCopy {
+		t.Fatal("the earlier transcript was presented as this run's")
+	}
+	if err := f.service.CancelFileTranscription(); err != nil {
+		t.Fatal(err)
+	}
+	awaitFileGroup(t, &f.service.workers)
+	keepsFirst(f.service.CurrentFileTranscription(), FileTranscriptionCompleted)
+
+	if err := f.service.ClearAudioFile(); err != nil {
+		t.Fatal(err)
+	}
+	if cleared := f.service.CurrentFileTranscription(); cleared.Transcript != "" || cleared.TranscriptKept {
+		t.Fatal("clearing the file left its transcript")
 	}
 }
 

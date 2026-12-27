@@ -1,7 +1,6 @@
 import type { InstanceStatus } from "$bindings/managedruntime";
 import { Events } from "@wailsio/runtime";
 import {
-  FileTranscriptionPhase,
   State,
   type FileTranscriptionDelta,
   type FileTranscriptionStatus,
@@ -10,6 +9,7 @@ import {
   type TTSStatus,
 } from "$lib/state";
 import { explainFailure } from "$lib/utils/failure";
+import { fileWorking } from "./files.svelte";
 import type { Session } from "./session.svelte";
 
 export interface SessionEventMap {
@@ -25,12 +25,6 @@ export type SubscribeSessionEvent = <K extends keyof SessionEventMap>(
   name: K,
   callback: (event: { data: SessionEventMap[K] }) => void,
 ) => () => void;
-
-const fileActive = (phase: FileTranscriptionPhase) =>
-  phase === FileTranscriptionPhase.FileTranscriptionUploading ||
-  phase === FileTranscriptionPhase.FileTranscriptionProcessing ||
-  phase === FileTranscriptionPhase.FileTranscriptionStreaming ||
-  phase === FileTranscriptionPhase.FileTranscriptionCancelling;
 
 /**
  * Shared per-window event wiring. Subscribe before loading snapshots; feature
@@ -95,8 +89,8 @@ export function subscribeSessionEvents(
       // Rejected generations/revisions cannot trigger history side effects.
       if (
         accepted &&
-        !fileActive(data.phase) &&
-        (fileActive(previous.phase) ||
+        !fileWorking(data.phase) &&
+        (fileWorking(previous.phase) ||
           (data.speakerRevision ?? 0) > (previous.speakerRevision ?? 0))
       )
         void session.history.refresh();
@@ -120,7 +114,7 @@ export function subscribeSessionEvents(
       // Download progress must not repeatedly fetch the file transcript.
       if (
         session.editor.applied?.managedInstanceID === data.instance.id &&
-        !fileActive(session.files.status.phase) &&
+        !fileWorking(session.files.status.phase) &&
         (recoverSpeakers ||
           previous?.status.state !== data.status.state ||
           previous?.status.selectedDiarizationModel !==

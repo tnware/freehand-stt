@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"go.tnw.sh/freehand/diarization"
 )
 
 // FileTranscriptionPhase identifies the current stored-audio operation stage.
@@ -39,6 +40,7 @@ type FileTranscriptionStatus struct {
 	SpeakerRevision             uint64                 `json:"speakerRevision,omitzero"`
 	Transcript                  string                 `json:"transcript,omitempty"`
 	TranscriptRevision          uint64                 `json:"transcriptRevision"`
+	TranscriptKept              bool                   `json:"transcriptKept,omitzero"`
 	Message                     string                 `json:"message,omitempty"`
 	CanStart                    bool                   `json:"canStart"`
 	CanCancel                   bool                   `json:"canCancel"`
@@ -85,6 +87,45 @@ func (s *Service) resetFileTranscriptLocked(text string) {
 	s.fileStatus.TranscriptRevision = 0
 }
 
+// keptTranscript holds a file's finished transcript while the same file is
+// transcribed again. A run that ends without text gives it back. It lives in
+// memory only and is dropped with the selection.
+type keptTranscript struct {
+	text            string
+	speakers        *diarization.Result
+	speakerRevision uint64
+	historyID       uint64
+}
+
+func (s *Service) keepFileTranscriptLocked() {
+	s.fileKept = keptTranscript{
+		text: s.fileTranscript.String(), speakers: s.fileSpeakers,
+		speakerRevision: s.fileStatus.SpeakerRevision, historyID: s.fileSpeakerHistoryID,
+	}
+}
+
+// restoreKeptTranscriptLocked shows the earlier transcript beside the outcome
+// of a run that produced none, and reports whether there was one.
+func (s *Service) restoreKeptTranscriptLocked() bool {
+	kept := s.fileKept
+	s.fileKept = keptTranscript{}
+	if kept.text == "" {
+		return false
+	}
+	s.replaceFileTranscriptLocked(kept.text)
+	s.fileSpeakers = kept.speakers
+	s.fileSpeakerHistoryID = kept.historyID
+	s.fileStatus.SpeakerRevision = kept.speakerRevision
+	s.fileStatus.TranscriptKept = true
+	return true
+}
+
+// fileFinishedLocked reports whether a whole result is on screen, from this
+// run or kept from an earlier one.
+func (s *Service) fileFinishedLocked() bool {
+	return s.fileStatus.Phase == FileTranscriptionCompleted || s.fileStatus.TranscriptKept
+}
+
 func (s *Service) replaceFileTranscriptLocked(text string) {
 	s.fileTranscript.Reset()
 	_, _ = s.fileTranscript.WriteString(text)
@@ -115,7 +156,7 @@ func PlaybackTranscript(service *Service) (string, error) {
 	}
 	service.fileMu.Lock()
 	defer service.fileMu.Unlock()
-	if service.fileStatus.Phase != FileTranscriptionCompleted || service.fileTranscript.Len() == 0 {
+	if !service.fileFinishedLocked() || service.fileTranscript.Len() == 0 {
 		return "", errors.New("no completed audio file transcript is available")
 	}
 	return service.fileTranscript.String(), nil

@@ -273,6 +273,7 @@
             !statusMessage(session.dictation.status))
         : inputMode === "file"
           ? !session.files.status.transcript &&
+            !session.files.previous &&
             session.files.status.phase !==
               FileTranscriptionPhase.FileTranscriptionCompleted
           : false),
@@ -483,6 +484,7 @@
             {stage}
             showSettings={false}
             status={session.files.status}
+            startedAt={session.files.startedAt}
             choosing={session.files.choosing}
             starting={session.files.starting}
             cancelling={session.files.cancelling}
@@ -623,7 +625,8 @@
                           : outcomeNote(session.dictation.status))
                     : session.files.status.phase ===
                         FileTranscriptionPhase.FileTranscriptionFailed
-                      ? session.files.status.transcript
+                      ? session.files.status.transcript &&
+                        !session.files.status.transcriptKept
                         ? "Transcription did not finish. Any text received is kept below."
                         : ""
                       : session.files.status.phase ===
@@ -638,12 +641,16 @@
                   resultKey={`${inputMode}:${inputMode === "file" ? session.files.status.generation : session.dictation.status.generation}`}
                   mode={inputMode === "file" ? "file" : "voice"}
                   text={inputMode === "file"
-                    ? (session.files.status.transcript ?? "")
+                    ? session.files.status.transcript ||
+                      session.files.previous
                     : (session.dictation.status.transcript ||
                       session.dictation.previous)}
-                  earlier={inputMode === "voice" &&
-                    (!!session.dictation.status.transcriptKept ||
-                      !!session.dictation.previous)}
+                  earlier={inputMode === "voice"
+                    ? !!session.dictation.status.transcriptKept ||
+                      !!session.dictation.previous
+                    : !!session.files.status.transcriptKept ||
+                      (!session.files.status.transcript &&
+                        !!session.files.previous)}
                   working={inputMode === "file" ? fileWorking : voiceActive}
                   canCopy={inputMode === "file"
                     ? session.files.status.canCopy

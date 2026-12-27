@@ -10,6 +10,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Switch } from "$lib/components/ui/switch";
   import { Label } from "$lib/components/ui/label";
+  import { clockLabel } from "$lib/utils/captureClock.svelte";
   import { explainFailure } from "$lib/utils/failure";
   import FeedbackDetails from "$lib/components/common/FeedbackDetails.svelte";
   import WorkflowSettingsButton from "./WorkflowSettingsButton.svelte";
@@ -20,6 +21,7 @@
 
   let {
     status,
+    startedAt = 0,
     choosing = false,
     starting = false,
     cancelling = false,
@@ -39,6 +41,8 @@
     stage = false,
   }: {
     status: FileTranscriptionStatus;
+    /** Start of the current run in epoch milliseconds; 0 when nothing runs. */
+    startedAt?: number;
     choosing?: boolean;
     starting?: boolean;
     cancelling?: boolean;
@@ -84,6 +88,18 @@
   const size = $derived(status.fileSize ?? 0);
   const percent = $derived(
     size > 0 ? Math.min(100, Math.round((uploaded / size) * 100)) : 0,
+  );
+
+  // Servers rarely report progress, so a long file at least shows its clock.
+  let now = $state(Date.now());
+  $effect(() => {
+    if (!startedAt) return;
+    now = Date.now();
+    const timer = setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  const elapsed = $derived(
+    clockLabel(Math.max(0, Math.floor((now - startedAt) / 1000))),
   );
 
   // Details keeps the exact error; this line is for deciding what to do next.
@@ -134,7 +150,7 @@
           <span class="content-meta block truncate tabular-nums">
             {formatBytes(size) || "size unknown"}{uploading
               ? ` · ${percent}% sent`
-              : ""}
+              : ""}{working && startedAt ? ` · ${elapsed}` : ""}
           </span>
         </span>
         {#if !working}
@@ -280,6 +296,7 @@
     <p
       class={completed &&
       status.transcript &&
+      !status.transcriptKept &&
       !blocked &&
       !(status.diarizationRequested && !status.speakerRevision)
         ? "sr-only"

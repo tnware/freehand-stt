@@ -2,6 +2,14 @@ import { State, type Status } from "$lib/state";
 
 type ClockStatus = Pick<Status, "state" | "generation" | "startedAt">;
 
+/** Minutes and seconds, with hours once there are any. */
+export function clockLabel(seconds: number): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const hours = Math.floor(seconds / 3600);
+  const rest = `${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+  return hours ? `${hours}:${rest}` : rest;
+}
+
 /** Recording duration only; never interpret Go's zero time as a recording start. */
 export class CaptureClock {
   seconds = $state(0);
