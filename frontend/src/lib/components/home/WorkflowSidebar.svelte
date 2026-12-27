@@ -5,7 +5,8 @@
   import { microphoneChoiceFor, microphoneLabel } from "$lib/utils/microphone";
   import { Switch } from "$lib/components/ui/switch";
   import RuntimeStatus from "$lib/components/common/RuntimeStatus.svelte";
-  import { runtimePresentation } from "$lib/utils/managedRuntime";
+  import { Role } from "$bindings/compatibility";
+  import { runtimeModelFor, runtimePresentation } from "$lib/utils/managedRuntime";
   import type { Session } from "$lib/stores/session.svelte";
   import { Purpose } from "$bindings/savedconnection";
   import { FileTranscriptionPhase } from "$lib/state";
@@ -72,9 +73,10 @@
   const managed = $derived(!!config?.managedInstanceID);
   const modelID = $derived(
     managed
-      ? ((workflow === "tts"
-          ? instance?.instance.speechModel
-          : instance?.instance.model) ?? "")
+      ? runtimeModelFor(
+          instance?.instance,
+          workflow === "tts" ? Role.Speech : Role.Transcription,
+        )
       : (config?.model ?? ""),
   );
   const modelName = $derived(

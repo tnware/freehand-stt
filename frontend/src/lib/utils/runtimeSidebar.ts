@@ -9,7 +9,7 @@ export function runtimePurpose(entry: ProviderDescriptor): string {
     ),
   );
   return [
-    roles.has(Role.Transcription) && "Speech to text",
+    (roles.has(Role.Transcription) || roles.has(Role.Realtime)) && "Speech to text",
     roles.has(Role.PostProcessing) && "Cleanup",
     roles.has(Role.Speech) && "Text to speech",
   ]

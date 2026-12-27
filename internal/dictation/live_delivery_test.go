@@ -350,3 +350,32 @@ func TestLiveDeliveryFinishedAwayNeedsCopy(t *testing.T) {
 		p.mu.Unlock()
 	}
 }
+
+func TestLiveDeliveryFinishesFromUnidentifiedCompleteText(t *testing.T) {
+	for _, tc := range []struct {
+		name, last string
+		revised    bool
+	}{
+		{"extends", "one two three.", false},
+		{"same", "one two", false},
+		{"revises", "won too", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &segmentFixture{sends: make(chan string, 10)}
+			d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
+			d.offer(words("", "one two"))
+			awaitSend(t, p)
+			d.offer(realtime.Update{Turn: 2, Final: tc.last})
+			got := d.wait()
+			if tc.revised {
+				if got.err == nil || got.posted != "one two" {
+					t.Fatalf("typed over a revision: %+v", got)
+				}
+				return
+			}
+			if got.err != nil || got.posted != tc.last || got.final != tc.last {
+				t.Fatalf("%+v", got)
+			}
+		})
+	}
+}

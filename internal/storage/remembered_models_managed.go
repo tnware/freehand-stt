@@ -22,6 +22,9 @@ func validateRememberedModel(e modelsettings.Entry, d savedconnection.Details, i
 				v.ManagedRuntimes[n].SpeechModel = e.Model
 			} else {
 				v.ManagedRuntimes[n].Model = e.Model
+				if e.Purpose == savedconnection.Cleanup {
+					v.ManagedRuntimes[n].CleanupModel = ""
+				}
 			}
 			found = true
 		}
@@ -29,7 +32,7 @@ func validateRememberedModel(e modelsettings.Entry, d savedconnection.Details, i
 	if !found {
 		return errors.New("remembered runtime is unavailable")
 	}
-	_, c, err := config.ManagedContract(v, d.ManagedInstanceID, savedconnection.Role(e.Purpose))
+	_, c, err := savedconnection.ManagedContract(v, d.ManagedInstanceID, e.Purpose)
 	if err != nil {
 		return err
 	}
@@ -40,5 +43,6 @@ func validateRememberedModel(e modelsettings.Entry, d savedconnection.Details, i
 	if modelsettings.Extract(v, e.Purpose) != e.Options {
 		return errors.New("remembered options belong to another task")
 	}
+	v.VoiceTranscription.Realtime = config.VoiceRealtime(v.VoiceTranscription, false)
 	return config.Validate(v)
 }

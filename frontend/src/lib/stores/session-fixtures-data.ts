@@ -41,6 +41,7 @@ const settings: Settings = {
   rememberedModels: { entries: [], defaults: {} },
   modelProfiles: {
     voiceTranscription: [],
+    voiceLiveOnly: [],
     transcription: [],
     postProcessing: [],
     speech: [],

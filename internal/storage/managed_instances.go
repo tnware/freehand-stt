@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"errors"
+
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/storage/dbgen"
 )
@@ -18,7 +19,7 @@ func writeInstances(ctx context.Context, q *dbgen.Queries, v config.Settings) er
 				return errors.New("runtime provider is immutable")
 			}
 		}
-		if e = q.PutManagedInstance(ctx, dbgen.PutManagedInstanceParams{ID: i.ID, Name: i.Name, Provider: string(i.Provider), Model: i.Model, SpeechModel: i.SpeechModel, AutoStart: boolean(i.AutoStart)}); e != nil {
+		if e = q.PutManagedInstance(ctx, dbgen.PutManagedInstanceParams{ID: i.ID, Name: i.Name, Provider: string(i.Provider), Model: i.Model, SpeechModel: i.SpeechModel, CleanupModel: i.CleanupModel, AutoStart: boolean(i.AutoStart)}); e != nil {
 			return e
 		}
 	}

@@ -138,6 +138,7 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
   rememberedModels: { entries: [], defaults: {} },
   modelProfiles: {
     voiceTranscription: [],
+    voiceLiveOnly: [],
     transcription: [],
     postProcessing: [],
     speech: [],

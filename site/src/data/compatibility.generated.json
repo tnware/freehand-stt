@@ -26,6 +26,31 @@
       }
     },
     {
+      "id": "llama-cpp",
+      "label": "llama.cpp",
+      "available": true,
+      "description": "llama.cpp b13171 realtime JSON PCM16 transport. Requires a model that writes text while it listens.",
+      "capabilities": {
+        "nemoTranscriptionControls": false,
+        "realtime": true,
+        "serverLoadedModel": false,
+        "vllmTranscriptionEvents": false,
+        "cleanupOutputLimit": false,
+        "cleanupDisableReasoning": false,
+        "fileStreaming": false,
+        "typedTranscriptionEvents": false,
+        "legacyTranscriptionSegments": false,
+        "languageHint": false,
+        "voiceDiscovery": false,
+        "speechInstructions": false,
+        "speechLanguage": false,
+        "speechSpeed": false,
+        "transcriptionPrompt": false,
+        "transcriptionHotwords": false,
+        "transcriptionTemperature": false
+      }
+    },
+    {
       "id": "nemo-speech-v1",
       "label": "NeMo-Speech.cpp",
       "available": true,
@@ -191,6 +216,31 @@
         "cleanupDisableReasoning": false,
         "fileStreaming": false,
         "typedTranscriptionEvents": false,
+        "legacyTranscriptionSegments": false,
+        "languageHint": true,
+        "voiceDiscovery": false,
+        "speechInstructions": false,
+        "speechLanguage": false,
+        "speechSpeed": false,
+        "transcriptionPrompt": true,
+        "transcriptionHotwords": false,
+        "transcriptionTemperature": true
+      }
+    },
+    {
+      "id": "llama-cpp",
+      "label": "llama.cpp",
+      "available": true,
+      "description": "Completed transcription and file streams with audio models such as Qwen3-ASR, and realtime dictation with Voxtral; b13171.",
+      "capabilities": {
+        "nemoTranscriptionControls": false,
+        "realtime": true,
+        "serverLoadedModel": false,
+        "vllmTranscriptionEvents": false,
+        "cleanupOutputLimit": false,
+        "cleanupDisableReasoning": false,
+        "fileStreaming": true,
+        "typedTranscriptionEvents": true,
         "legacyTranscriptionSegments": false,
         "languageHint": true,
         "voiceDiscovery": false,

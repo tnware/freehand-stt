@@ -3,6 +3,8 @@ import {
   runtimePresentation,
   modelSize,
   catalogGroups,
+  runtimeModelFor,
+  runtimeModelRemoval,
   runtimeModelSelection,
   runtimeModelsDownloaded,
 } from "./managedRuntime";
@@ -59,6 +61,65 @@ it("selects and checks both task models without replacing the other task's selec
   expect(runtimeModelsDownloaded({ ...instance, model: "" }, [asr])).toBe(
     false,
   );
+});
+it("runs a cleanup model beside a transcription model, whichever comes first", () => {
+  const model = (id: string, role: Role): Model => ({
+    id,
+    name: id,
+    description: "",
+    sizeBytes: 1,
+    installed: true,
+    recommended: false,
+    updateAvailable: false,
+    requiresUpdate: false,
+    realtime: false,
+    profile: ID.Generic,
+    contracts: [
+      {
+        role,
+        compatibilityProfile: CompatibilityID.LlamaCPP,
+        modelProfile: ID.Generic,
+        behavior: settings.modelProfiles.speech![0],
+      },
+    ],
+  });
+  const cleanup = model("s1-mini", Role.PostProcessing);
+  const asr = model("qwen", Role.Transcription);
+  const live = model("voxtral", Role.Realtime);
+  const models = [cleanup, asr, live];
+  const empty: Instance = {
+    id: "llama",
+    name: "llama.cpp",
+    provider: ProviderID.LlamaCPP,
+    model: "",
+    autoStart: false,
+  };
+  const choose = (instance: Instance, next: Model) =>
+    runtimeModelSelection(instance, next, models);
+  const cleanupOnly = choose(empty, cleanup);
+  expect(cleanupOnly).toMatchObject({ model: "s1-mini", cleanupModel: "" });
+  expect(runtimeModelRemoval(cleanupOnly, "s1-mini")).toBeNull();
+
+  const both = choose(cleanupOnly, asr);
+  expect(both).toMatchObject({ model: "qwen", cleanupModel: "s1-mini" });
+  expect(choose(choose(empty, asr), cleanup)).toEqual(both);
+  expect(choose(both, live)).toMatchObject({
+    model: "voxtral",
+    cleanupModel: "s1-mini",
+  });
+  expect(choose(both, cleanup)).toBe(both);
+  expect(runtimeModelFor(both, Role.PostProcessing)).toBe("s1-mini");
+  expect(runtimeModelFor(both, Role.Transcription)).toBe("qwen");
+  expect(runtimeModelFor(cleanupOnly, Role.PostProcessing)).toBe("s1-mini");
+
+  expect(runtimeModelRemoval(both, "s1-mini")).toMatchObject({
+    model: "qwen",
+    cleanupModel: "",
+  });
+  expect(runtimeModelRemoval(both, "qwen")).toMatchObject({
+    model: "s1-mini",
+    cleanupModel: "",
+  });
 });
 const status: Status = {
   acquisition: { phase: "", bytes: 0, totalBytes: 0 },

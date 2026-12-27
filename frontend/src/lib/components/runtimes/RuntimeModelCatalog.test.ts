@@ -49,7 +49,7 @@ describe("unavailable runtime model catalog", () => {
         onUse: action,
         onRemove: action,
         onCancel: action,
-        onDisableSpeech: action,
+        onTurnOff: action,
       },
     }).body;
     // Only disclosures remain: nothing here can download, choose or refresh.
@@ -152,11 +152,11 @@ it.each(["stopped", "running"])(
         onUse: action,
         onRemove: action,
         onCancel: action,
-        onDisableSpeech: action,
+        onTurnOff: action,
       },
     }).body;
     const disable = (html.match(/<button\b[^>]*>/g) ?? []).find((button) =>
-      button.includes('data-action="disable-speech"'),
+      button.includes('data-action="turn-off"'),
     );
     expect(disable).toBeDefined();
     expect(/\sdisabled(?:\s|=|>)/.test(disable!)).toBe(state === "running");

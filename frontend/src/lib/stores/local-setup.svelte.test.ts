@@ -19,6 +19,8 @@ import {
   localSetupOptions,
   localSetupPlan,
   localUpdatePlan,
+  modelTask,
+  servesTask,
 } from "$lib/utils/localSetupPlan";
 
 const model = (id: string, extra: Partial<Model> = {}): Model => ({
@@ -48,7 +50,21 @@ const provider: ProviderDescriptor = {
   version: "1",
   supported: true,
   backends: ["cpu"],
-  models: [model("base"), model("large-v3-turbo", { realtime: true })],
+  models: [
+    model("base"),
+    model("large-v3-turbo", { realtime: true }),
+    model("live-only", {
+      realtime: true,
+      contracts: [
+        {
+          role: Role.Realtime,
+          compatibilityProfile: CompatibilityID.LlamaCPP,
+          modelProfile: ID.VoxtralRealtime,
+          behavior: settings.modelProfiles.transcription![0],
+        },
+      ],
+    }),
+  ],
 };
 
 /** A runtime that behaves like the real one: each request finishes later. */
@@ -312,12 +328,56 @@ describe("one-click local setup", () => {
     const { calls, editor, setup, plan } = await prepare();
     const running = setup.run(plan());
     // Act while the install is still under way.
-    while (!calls.includes("install")) await Promise.resolve();
+    for (let turn = 0; turn < 1000 && !calls.includes("install"); turn++)
+      await Promise.resolve();
+    expect(calls).toContain("install");
     await setup.cancel();
     expect(await running).toBe(false);
     expect(calls).not.toContain("download");
     expect(editor.changeConnection).not.toHaveBeenCalled();
     expect(setup.phase).toBe("idle");
+  });
+});
+
+describe("a model that only transcribes while you speak", () => {
+  const live = provider.models!.find((entry) => entry.id === "live-only")!;
+  const usingBase = async () => {
+    const app = await prepare();
+    await app.setup.run(app.plan());
+    app.calls.length = 0;
+    return app;
+  };
+  const livePlan = (state: ManagedRuntimeState) =>
+    localSetupPlan({ provider, model: live }, state.instances, null, {
+      task: "voice",
+    });
+
+  it("is offered for dictation but not for audio files", () => {
+    expect(servesTask(live, "voice")).toBe(true);
+    expect(servesTask(live, "file")).toBe(false);
+    expect(modelTask(live, "file")).toBe("voice");
+  });
+
+  it("is not selected for audio files", async () => {
+    const { setup, editor, state } = await prepare();
+    expect(await setup.run(livePlan(state))).toBe(true);
+    expect(editor.applied.savedConnections.selected).toEqual({
+      voice: "builtin",
+    });
+  });
+
+  it("frees audio files from the engine first, and gives them back on failure", async () => {
+    const done = await usingBase();
+    expect(await done.setup.run(livePlan(done.state))).toBe(true);
+    expect(done.editor.applied.savedConnections.selected!.stt).toBe("");
+
+    const failed = await usingBase();
+    failed.fail("download");
+    expect(await failed.setup.run(livePlan(failed.state))).toBe(false);
+    expect(failed.editor.applied.savedConnections.selected!.stt).toBe(
+      "builtin",
+    );
+    expect(failed.state.instances[0].instance.model).toBe("base");
   });
 });
 

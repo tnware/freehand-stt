@@ -37,6 +37,11 @@ export function runtimeConnectionModels(
   };
   const primary = selectedModel(instance?.model);
   const speech = selectedModel(instance?.speechModel);
+  const cleanup = selectedModel(instance?.cleanupModel);
+  const companions = [
+    { name: "Speech model", model: speech },
+    { name: "Cleanup model", model: cleanup },
+  ].flatMap(({ name, model }) => (model ? [{ name, model }] : []));
   const downloaded =
     !!instance &&
     !!status &&
@@ -45,13 +50,19 @@ export function runtimeConnectionModels(
     if (!primary) return "No model selected";
     if (!status) return "Model status unavailable";
     if (primary.unavailable) return "Selected model unavailable";
-    if (speech?.unavailable) return "Speech model unavailable";
+    const unavailable = companions.find((entry) => entry.model.unavailable);
+    if (unavailable) return `${unavailable.name} unavailable`;
     if (primary.downloading) return "Downloading selected model";
-    if (speech?.downloading) return "Downloading speech model";
-    if (downloaded) return speech ? "Models downloaded" : "Model downloaded";
+    const downloading = companions.find((entry) => entry.model.downloading);
+    if (downloading) return `Downloading ${downloading.name.toLowerCase()}`;
+    if (downloaded)
+      return companions.length ? "Models downloaded" : "Model downloaded";
+    const missing = companions.filter((entry) => entry.model.missing);
     if (primary.missing)
-      return speech?.missing ? "Models not downloaded" : "Model not downloaded";
-    return "Speech model not downloaded";
+      return missing.length ? "Models not downloaded" : "Model not downloaded";
+    return missing.length > 1
+      ? "Models not downloaded"
+      : `${missing[0]?.name ?? "Model"} not downloaded`;
   };
-  return { primary, speech, downloaded, summary: summary() };
+  return { primary, speech, cleanup, downloaded, summary: summary() };
 }

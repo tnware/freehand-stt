@@ -141,6 +141,7 @@ func Validate(e Entry, d savedconnection.Details) error {
 	}
 	switch e.Purpose {
 	case savedconnection.Voice:
+		v.VoiceTranscription.Realtime = config.VoiceRealtime(v.VoiceTranscription, v.VoiceTranscription.Realtime)
 		return config.ValidateVoiceTranscription(v.VoiceTranscription)
 	case savedconnection.Transcription:
 		return config.Validate(v)
@@ -156,6 +157,6 @@ func Validate(e Entry, d savedconnection.Details) error {
 // Task intent is preserved by construction: Options cannot represent it.
 func Select(v config.Settings, p savedconnection.Purpose, model string, o Options) config.Settings {
 	next := Apply(v, p, model, o)
-	next.VoiceTranscription.Realtime = v.VoiceTranscription.Realtime && config.VoiceRealtimeEligible(next.VoiceTranscription)
+	next.VoiceTranscription.Realtime = config.VoiceRealtime(next.VoiceTranscription, v.VoiceTranscription.Realtime)
 	return next
 }

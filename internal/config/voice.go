@@ -46,7 +46,13 @@ func validateVoiceTranscription(v VoiceTranscriptionSettings, stored bool) error
 
 func validateVoiceOptions(v VoiceTranscriptionSettings, stored bool) error {
 	validateTranscription := modelprofile.ValidateTranscription
-	if stored {
+	if VoiceRealtimeOnly(v) {
+		if !v.Realtime {
+			return errors.New("this model only transcribes while you speak; turn on realtime transcription")
+		}
+		// Completed options stay saved but are never sent.
+		validateTranscription = validateTranscriptionPreferences
+	} else if stored {
 		validateTranscription = validateStoredTranscription
 	}
 	if err := validateTranscription(v.ModelProfile, v.CompatibilityProfile, v.Language, v.TranscriptionOptions.Inference()); err != nil {
@@ -105,9 +111,35 @@ func WithVoiceTranscription(v Settings) Settings {
 	return v
 }
 
-func VoiceRealtimeEligible(v VoiceTranscriptionSettings) bool {
+// VoiceRealtimeOnly reports a model without a completed mode on this backend.
+func VoiceRealtimeOnly(v VoiceTranscriptionSettings) bool {
+	if _, err := modelprofile.Resolve(v.ModelProfile, v.CompatibilityProfile, compatibility.Transcription); err == nil {
+		return false
+	}
+	_, err := modelprofile.Resolve(v.ModelProfile, v.CompatibilityProfile, compatibility.Realtime)
+	return err == nil
+}
+
+// VoiceRealtime keeps the wanted mode if the model has it, and otherwise
+// returns the only mode it has.
+func VoiceRealtime(v VoiceTranscriptionSettings, wanted bool) bool {
 	c, err := modelprofile.Resolve(v.ModelProfile, v.CompatibilityProfile, compatibility.Transcription)
-	return err == nil && c.Capabilities.Realtime
+	if err != nil {
+		return VoiceRealtimeOnly(v)
+	}
+	return wanted && c.Capabilities.Realtime
+}
+
+// VoiceRecordingLimit shortens a live recording to what the model can follow.
+func VoiceRecordingLimit(v VoiceTranscriptionSettings, seconds int) int {
+	if !v.Realtime {
+		return seconds
+	}
+	c, err := modelprofile.Resolve(v.ModelProfile, v.CompatibilityProfile, compatibility.Realtime)
+	if err != nil || c.Profile.MaxRealtimeSeconds == 0 {
+		return seconds
+	}
+	return min(seconds, c.Profile.MaxRealtimeSeconds)
 }
 
 // ValidateVoiceRecording admits an already resolved request, not a durable
@@ -124,7 +156,11 @@ func ValidateVoiceRecording(v VoiceTranscriptionSettings) error {
 	if err := ValidateSTTConnection(v.BaseURL, v.AllowInsecureHTTP, v.AuthenticationMode, v.Model, v.HealthPath, v.Headers); err != nil {
 		return err
 	}
-	c, err := modelprofile.Resolve(v.ModelProfile, v.CompatibilityProfile, compatibility.Transcription)
+	role := compatibility.Transcription
+	if VoiceRealtimeOnly(v) {
+		role = compatibility.Realtime
+	}
+	c, err := modelprofile.Resolve(v.ModelProfile, v.CompatibilityProfile, role)
 	if err != nil {
 		return err
 	}

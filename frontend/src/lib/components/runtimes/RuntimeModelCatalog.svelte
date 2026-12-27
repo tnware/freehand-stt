@@ -17,9 +17,12 @@
   import { localSetupOption } from "$lib/utils/localSetupPlan";
   import RuntimeModelDetails from "./RuntimeModelDetails.svelte";
   import {
+    isCleanupRuntimeModel,
     isSpeechRuntimeModel,
     modelSize,
+    runtimeModelRemoval,
     runtimePresentation,
+    selectedRuntimeModels,
   } from "$lib/utils/managedRuntime";
   import {
     runtimeModelGroups,
@@ -42,7 +45,7 @@
     onUse,
     onRemove,
     onCancel,
-    onDisableSpeech,
+    onTurnOff,
   }: {
     models: Model[];
     entry: ProviderDescriptor;
@@ -58,7 +61,8 @@
     onUse: (model: Model) => void;
     onRemove: (model: Model) => void;
     onCancel: () => void;
-    onDisableSpeech: () => void;
+    /** Stops loading one of several models that run together. */
+    onTurnOff: (model: Model) => void;
   } = $props();
 
   const uid = $props.id();
@@ -160,9 +164,7 @@
   const task = (model: Model): string =>
     isSpeechRuntimeModel(model)
       ? "Speech"
-      : model.contracts?.some(
-            (contract) => contract.role === Role.PostProcessing,
-          )
+      : isCleanupRuntimeModel(model)
         ? "Cleanup"
         : model.realtime
           ? "Live"
@@ -224,7 +226,10 @@
       ? "This engine cannot run on this computer. You can still look through its models."
       : entry.models?.some(isSpeechRuntimeModel)
         ? "One speech-to-text model runs at a time. A text-to-speech model can run beside it."
-        : "One model runs at a time."}
+        : entry.models?.some(isCleanupRuntimeModel) &&
+            !entry.models.every(isCleanupRuntimeModel)
+          ? "One speech-to-text model runs at a time. A cleanup model can run beside it."
+          : "One model runs at a time."}
   </p>
   <div
     id={catalogID}
@@ -295,12 +300,16 @@
                 hidden={!isFamilyOpen(family)}
               >
                 {#each family.models as model (model.id)}
-                  {@const speechModel = isSpeechRuntimeModel(model)}
-                  {@const selected =
-                    model.id ===
-                    (speechModel
-                      ? row?.instance.speechModel
-                      : row?.instance.model)}
+                  {@const selected = selectedRuntimeModels(
+                    row?.instance,
+                  ).includes(model.id)}
+                  {@const replaces =
+                    !isSpeechRuntimeModel(model) &&
+                    !isCleanupRuntimeModel(model)}
+                  {@const removable = !!runtimeModelRemoval(
+                    row?.instance,
+                    model.id,
+                  )}
                   {@const loaded = selected && running}
                   {@const source =
                     entry.models?.find((qualified) => qualified.id === model.id)
@@ -420,7 +429,7 @@
                               size="xs"
                               aria-label={`${model.installed ? "Use" : "Download and use"} ${model.name}`}
                               disabled={locked}
-                              title={running && !speechModel
+                              title={running && replaces
                                 ? "Replaces the running model"
                                 : undefined}
                               onclick={() => onUse(model)}
@@ -428,15 +437,15 @@
                                   class="size-3"
                                   aria-hidden="true"
                                 />Download and use{:else}Use{/if}</Button
-                            >{:else if speechModel}<Button
-                              data-action="disable-speech"
+                            >{:else if removable}<Button
+                              data-action="turn-off"
                               variant="outline"
                               size="xs"
                               disabled={controlsLocked}
                               title={running
                                 ? "Stop it to turn this off"
-                                : "Stops loading this speech model. Downloaded files are kept."}
-                              onclick={onDisableSpeech}>Turn off</Button
+                                : "Stops loading this model. Downloaded files are kept."}
+                              onclick={() => onTurnOff(model)}>Turn off</Button
                             >{/if}
                         </div>
                       {/if}

@@ -24,9 +24,9 @@ func TestUnavailableCompatibilityProfilesFailEvenWhenFeatureDisabled(t *testing.
 		}
 	}
 	settings := Default()
-	settings.CompatibilityProfile = compatibility.LlamaCPP
+	settings.TextToSpeech.CompatibilityProfile = compatibility.LlamaCPP
 	if Validate(settings) == nil {
-		t.Fatal("chat profile accepted for STT")
+		t.Fatal("llama.cpp accepted for speech")
 	}
 }
 

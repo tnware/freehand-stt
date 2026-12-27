@@ -158,6 +158,7 @@ func TestRealtimeStartsWithSavedCompletedPreferences(t *testing.T) {
 	}{
 		{"Qwen on vLLM", compatibility.VLLM, modelprofile.Qwen3ASR, "en", ""},
 		{"Voxtral on vLLM", compatibility.VLLM, modelprofile.VoxtralRealtime, "auto", ""},
+		{"Voxtral on llama.cpp", compatibility.LlamaCPP, modelprofile.VoxtralRealtime, "auto", ""},
 		{"Nemotron on NeMo", compatibility.NeMoSpeechV1, modelprofile.Nemotron35, "en-US", "en-US"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

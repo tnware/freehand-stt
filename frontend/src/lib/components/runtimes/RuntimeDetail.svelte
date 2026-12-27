@@ -3,7 +3,6 @@
   import { runtimeDeletionReferences } from "$lib/utils/runtimeDeletion";
   import { onDestroy, untrack, type Snippet } from "svelte";
   import {
-    ProviderID,
     type BinaryOptions,
     type InstanceStatus,
     type Model,
@@ -36,6 +35,7 @@
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import {
     backendLabel,
+    runtimeModelRemoval,
     runtimePresentation,
   } from "$lib/utils/managedRuntime";
   import {
@@ -138,6 +138,7 @@
     [
       { label: "Selected model ID", value: instance?.model },
       { label: "Selected speech model ID", value: instance?.speechModel },
+      { label: "Selected cleanup model ID", value: instance?.cleanupModel },
       {
         label: "Reported model ID",
         value:
@@ -152,10 +153,21 @@
             ? status?.selectedSpeechModel
             : "",
       },
+      {
+        label: "Reported cleanup model ID",
+        value:
+          (status?.selectedCleanupModel ?? "") !== (instance?.cleanupModel ?? "")
+            ? status?.selectedCleanupModel
+            : "",
+      },
       { label: "Active API model", value: row?.activeModel || "None" },
       {
         label: "Active speech API model",
         value: instance?.speechModel ? row?.activeSpeechModel || "None" : "",
+      },
+      {
+        label: "Active cleanup API model",
+        value: instance?.cleanupModel ? row?.activeCleanupModel || "None" : "",
       },
     ].filter((fact) => fact.value),
   );
@@ -206,9 +218,7 @@
   onDestroy(() => {
     alive = false;
   });
-  const switchable = $derived(
-    entry.id === ProviderID.LlamaCPP || entry.id === ProviderID.WhisperCPP,
-  );
+  const switchable = $derived((entry.backends?.length ?? 0) > 1);
   const sourceBackend = $derived(status?.backend ?? "");
   let installedOptions = $state<BinaryOptions | null>(null);
   const binary = $derived(runtimeBinaryContext(status, installedOptions));
@@ -542,9 +552,10 @@
       }}
       {chosen}
       onUse={useModel}
-      onDisableSpeech={() => {
-        if (instance && installed && !running)
-          act(() => runtime.saveInstance({ ...instance, speechModel: "" }));
+      onTurnOff={(model) => {
+        const next = runtimeModelRemoval(instance, model.id);
+        if (next && installed && !running)
+          act(() => runtime.saveInstance(next));
       }}
       onRemove={(model) => {
         if (instance && installed && !running && !actionLocked)
@@ -617,6 +628,9 @@
                 </dl>
                 {#if instance.speechModel}<p class="content-meta">
                     Start, Stop and Restart affect transcription and speech
+                    together.
+                  </p>{:else if instance.cleanupModel}<p class="content-meta">
+                    Start, Stop and Restart affect transcription and cleanup
                     together.
                   </p>{/if}
                 {#if switchable && installed}<fieldset

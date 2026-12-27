@@ -10,6 +10,7 @@ import { Purpose } from "$bindings/savedconnection";
 import {
   isSpeechRuntimeModel,
   modelSize,
+  selectedRuntimeModels,
   runtimeModelSelection,
 } from "./managedRuntime";
 
@@ -23,11 +24,12 @@ export const taskPurposes: Record<LocalSetupTask, Purpose> = {
   speech: Purpose.Speech,
 };
 
-export const taskRoles: Record<LocalSetupTask, Role> = {
-  voice: Role.Transcription,
-  file: Role.Transcription,
-  cleanup: Role.PostProcessing,
-  speech: Role.Speech,
+// Dictation can also use a model that only transcribes while you speak.
+export const taskRoles: Record<LocalSetupTask, readonly Role[]> = {
+  voice: [Role.Transcription, Role.Realtime],
+  file: [Role.Transcription],
+  cleanup: [Role.PostProcessing],
+  speech: [Role.Speech],
 };
 
 export type LocalSetupOption = {
@@ -72,6 +74,25 @@ const starters: {
     summary: "25 languages.",
     voice: "25 languages. Text appears when you stop speaking.",
   },
+  {
+    provider: ProviderID.LlamaCPP,
+    model: "qwen3-asr-0.6b",
+    summary: "Detects the language. Follows your vocabulary.",
+    voice:
+      "Detects the language. Follows your vocabulary. Text appears when you stop speaking.",
+  },
+  {
+    provider: ProviderID.LlamaCPP,
+    model: "qwen3-asr-1.7b",
+    summary: "Larger and more accurate than Qwen3-ASR 0.6B.",
+    voice:
+      "Larger and more accurate than Qwen3-ASR 0.6B. Text appears when you stop speaking.",
+  },
+  {
+    provider: ProviderID.LlamaCPP,
+    model: "voxtral-mini-realtime",
+    summary: "Words appear while you speak. Dictation only, not audio files.",
+  },
 ];
 const summaries: Record<string, string> = {
   "s1-mini": "Fixes punctuation and removes filler words. English only.",
@@ -82,8 +103,10 @@ const maximumChoices = 3;
 export const localOptionID = (provider: string, model: string) =>
   `${provider}/${model}`;
 
-const serves = (model: Model, role: Role) =>
-  !!model.contracts?.some((contract) => contract.role === role);
+export const servesTask = (model: Model, task: LocalSetupTask) =>
+  !!model.contracts?.some((contract) =>
+    taskRoles[task].includes(contract.role),
+  );
 
 export function localSetupOption(
   provider: ProviderDescriptor,
@@ -112,14 +135,13 @@ export function localSetupOptions(
   providers: readonly ProviderDescriptor[],
   task: LocalSetupTask,
 ): LocalSetupOption[] {
-  const role = taskRoles[task];
   const available = providers.filter((provider) => provider.supported);
   const starting =
-    role === Role.Transcription
+    task === "voice" || task === "file"
       ? starters.flatMap((entry) => {
           const provider = available.find((item) => item.id === entry.provider);
           const model = provider?.models?.find(
-            (item) => item.id === entry.model && serves(item, role),
+            (item) => item.id === entry.model && servesTask(item, task),
           );
           return provider && model ? [{ provider, model }] : [];
         })
@@ -128,7 +150,9 @@ export function localSetupOptions(
   const choices = starting.length
     ? starting
     : available.flatMap((provider) => {
-        const models = provider.models?.filter((model) => serves(model, role));
+        const models = provider.models?.filter((model) =>
+          servesTask(model, task),
+        );
         const model = models?.find((item) => item.recommended) ?? models?.[0];
         return model ? [{ provider, model }] : [];
       });
@@ -143,9 +167,12 @@ export type LocalSetupPlan = {
   task: LocalSetupTask | null;
   provider: ProviderDescriptor;
   instance: InstanceStatus | undefined;
+  /** The model that was asked for. */
+  target: Model;
   /** The durable selection this setup ends with. */
   model: string;
   speechModel: string;
+  cleanupModel: string;
   autoStart: boolean;
   /** Empty lets the engine choose, for engines without an explicit choice. */
   backend: string;
@@ -202,15 +229,19 @@ export function localSetupPlan(
       id: provider.id,
       name: provider.name,
       provider: provider.id,
-      model:
-        (primary?.find((model) => model.recommended) ?? primary?.[0])?.id ??
-        option.model.id,
+      // A text-to-speech model only loads beside a speech-to-text one.
+      model: isSpeechRuntimeModel(option.model)
+        ? ((primary?.find((model) => model.recommended) ?? primary?.[0])?.id ??
+          "")
+        : "",
       autoStart,
     },
     option.model,
+    provider.models ?? [],
   );
   const speechModel = selection.speechModel ?? "";
-  const wanted = [selection.model, speechModel].filter(Boolean);
+  const cleanupModel = selection.cleanupModel ?? "";
+  const wanted = selectedRuntimeModels(selection);
   const missing = wanted.flatMap((id) => {
     const model = models.find((entry) => entry.id === id);
     return model && !model.installed ? [model] : [];
@@ -233,7 +264,8 @@ export function localSetupPlan(
   const changed =
     !instance ||
     instance.instance.model !== selection.model ||
-    (instance.instance.speechModel ?? "") !== speechModel;
+    (instance.instance.speechModel ?? "") !== speechModel ||
+    (instance.instance.cleanupModel ?? "") !== cleanupModel;
   const stopFirst =
     running && (changed || downloads.length > 0 || installEngine);
   const chosen =
@@ -247,10 +279,12 @@ export function localSetupPlan(
     task,
     provider,
     instance,
+    target: option.model,
     model: selection.model,
     speechModel,
+    cleanupModel,
     autoStart,
-    backend: hasEngineChoice(provider) ? chosen : "",
+    backend: hasEngineBuilds(provider) ? chosen : "",
     installEngine,
     updateEngine,
     update,
@@ -287,8 +321,9 @@ export function localUpdatePlan(
   });
 }
 
-export const hasEngineChoice = (provider: ProviderDescriptor) =>
-  provider.id === ProviderID.WhisperCPP || provider.id === ProviderID.LlamaCPP;
+/** Whether this computer's builds of the engine are known by name. */
+export const hasEngineBuilds = (provider: ProviderDescriptor) =>
+  !!provider.backends?.length;
 
 /** Exact for a known build; otherwise the largest one it could be. */
 export function engineDownloadBytes(
@@ -334,10 +369,10 @@ export function modelTask(
   model: Model,
   preferred: LocalSetupTask,
 ): LocalSetupTask {
-  if (serves(model, taskRoles[preferred])) return preferred;
+  if (servesTask(model, preferred)) return preferred;
   return (
     (["voice", "cleanup", "speech"] as const).find((task) =>
-      serves(model, taskRoles[task]),
+      servesTask(model, task),
     ) ?? preferred
   );
 }
@@ -348,7 +383,7 @@ export function providerTask(
   preferred: LocalSetupTask,
 ): LocalSetupTask {
   const can = (task: LocalSetupTask) =>
-    !!provider.models?.some((model) => serves(model, taskRoles[task]));
+    !!provider.models?.some((model) => servesTask(model, task));
   return can(preferred)
     ? preferred
     : ((["voice", "cleanup", "speech"] as const).find(can) ?? preferred);
@@ -360,11 +395,11 @@ export function runningTasks(
   row: InstanceStatus,
 ): { task: LocalSetupTask; model: Model }[] {
   if (row.status.state !== "running") return [];
-  const loaded = [row.instance.model, row.instance.speechModel].flatMap(
+  const loaded = selectedRuntimeModels(row.instance).flatMap(
     (id) => provider.models?.find((model) => model.id === id) ?? [],
   );
   return (["voice", "file", "cleanup", "speech"] as const).flatMap((task) => {
-    const model = loaded.find((entry) => serves(entry, taskRoles[task]));
+    const model = loaded.find((entry) => servesTask(entry, task));
     return model ? [{ task, model }] : [];
   });
 }

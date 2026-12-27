@@ -6,7 +6,7 @@ import type {
   ProviderDescriptor,
 } from "$bindings/managedruntime";
 import type { SettingsSectionID } from "$lib/navigation";
-import { runtimePresentation } from "./managedRuntime";
+import { runtimeModelFor, runtimePresentation } from "./managedRuntime";
 
 export const connectionWorkflows: {
   id: Purpose;
@@ -39,8 +39,12 @@ export function managedConnectionSupports(
         : Role.Transcription;
   const model = providers
     .find((p) => p.id === instance?.provider)
-    ?.models?.find((m) => m.id === instance?.model);
-  return !!model?.contracts?.some((contract) => contract.role === role);
+    ?.models?.find((m) => m.id === runtimeModelFor(instance, role));
+  return !!model?.contracts?.some(
+    (contract) =>
+      contract.role === role ||
+      (purpose === Purpose.Voice && contract.role === Role.Realtime),
+  );
 }
 export function connectionProvider(
   connection: Connection | undefined,

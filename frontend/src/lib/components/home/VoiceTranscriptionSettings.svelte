@@ -11,7 +11,7 @@
   import ModelProfilePicker from "../settings/ModelProfilePicker.svelte";
   import { ID } from "$bindings/modelprofile";
   import LanguagePicker from "$lib/components/settings/LanguagePicker.svelte";
-  import { rememberedModels } from "$lib/utils/modelSettings";
+  import { rememberedModels, voiceRealtime } from "$lib/utils/modelSettings";
   import { Purpose } from "$bindings/savedconnection";
   import type { Settings } from "$lib/state";
   import type { SettingsEditor } from "$lib/stores/editor.svelte";
@@ -103,7 +103,7 @@
     update({
       language,
       modelProfile: selected.id,
-      realtime: cfg.realtime && selected.capabilities.realtime,
+      realtime: voiceRealtime(settings, selected.id, cfg.realtime),
       transcriptionOptions: {
         nemo: {
           disablePunctuation: false,
@@ -137,6 +137,10 @@
   );
   const realtimeAvailable = $derived(
     !!profile?.capabilities.realtime && !!backend?.capabilities.realtime,
+  );
+  // This model has no other mode, so there is nothing to switch.
+  const liveOnly = $derived(
+    !!settings.modelProfiles.voiceLiveOnly?.includes(cfg.modelProfile),
   );
   function chooseModel(model: string) {
     if (busy || managed) return false;
@@ -309,13 +313,16 @@
         <label for={controlID("voice-realtime")} class="form-label"
           >{sidebar ? "Live dictation" : "Realtime transcription"}</label
         >
-        {#if !sidebar}<p class="form-help">Show words as you speak.</p>{/if}
+        {#if !sidebar}<p class="form-help">{liveOnly
+              ? "This model only transcribes while you speak."
+              : "Show words as you speak."}</p>{/if}
       </div>
       <div class="form-control">
         <Switch
           id={controlID("voice-realtime")}
           bind:checked={() => cfg.realtime, setRealtime}
           disabled={busy ||
+            (liveOnly && cfg.realtime) ||
             (sidebar && !cfg.realtime && !realtimeAvailable) ||
             (!managed && !cfg.realtime && (!connectionID || !cfg.model))}
         />

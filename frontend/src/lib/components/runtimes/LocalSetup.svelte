@@ -23,6 +23,7 @@
     backendLabel,
     modelSize,
     runtimePresentation,
+    selectedRuntimeModels,
   } from "$lib/utils/managedRuntime";
 
   let {
@@ -67,8 +68,7 @@
       runtime.instances.some(
         (row) =>
           row.instance.provider === option.provider.id &&
-          (row.instance.speechModel === option.model.id ||
-            row.instance.model === option.model.id),
+          selectedRuntimeModels(row.instance).includes(option.model.id),
       ),
     ),
   );
@@ -130,13 +130,9 @@
   );
   /** Rebuilt from what is installed now, so finished steps are not repeated. */
   function retry(failed: LocalSetupPlan) {
-    const model = failed.provider.models?.find(
-      (item) => item.id === (failed.speechModel || failed.model),
-    );
-    if (!model) return setup.clear();
     void setup.run(
       localSetupPlan(
-        { provider: failed.provider, model },
+        { provider: failed.provider, model: failed.target },
         runtime.instances,
         setup.optionsFor(failed.provider),
         {
@@ -157,7 +153,7 @@
       {setup.running
         ? target.update
           ? `Updating ${target.provider.name}`
-          : `Setting up ${target.provider.models?.find((model) => model.id === (target.speechModel || target.model))?.name ?? target.provider.name}`
+          : `Setting up ${target.target.name}`
         : target.update
           ? "Update stopped"
           : "Setup stopped"}
