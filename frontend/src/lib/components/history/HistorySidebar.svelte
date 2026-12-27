@@ -143,7 +143,7 @@
             <button
               type="button"
               class={cn(
-                "flex w-full min-w-0 flex-col items-start gap-1 rounded-md px-2 py-2 text-left transition-colors hover:bg-subtle-fill-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+                "relative flex w-full min-w-0 flex-col items-start gap-1 rounded-md px-2 py-2 text-left transition-colors hover:bg-subtle-fill-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
                 selectedID === entry.id && "bg-accent-wash-strong",
               )}
               aria-label={`View ${sourceLabel(entry)} transcript from ${dateTime}`}
