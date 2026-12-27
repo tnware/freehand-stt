@@ -28,11 +28,11 @@ const editorial = [
   },
   {
     id: "llama-cpp",
-    summary: "Polish completed transcripts with a text model running in llama.cpp.",
+    summary: "Transcribe with Qwen3-ASR, dictate live with Voxtral, or clean up transcripts.",
     guide: "/docs/backends/llama-cpp/",
-    highlight: "Cleanup that fits your writing",
+    highlight: "Transcription and cleanup together",
     detail:
-      "Use your own instructions or the S1-mini preset for punctuation, formatting, and style.",
+      "Run one transcription model beside S1-mini cleanup, or use your own cleanup instructions with another text model.",
   },
   {
     id: "openai",

@@ -30,10 +30,10 @@ export const managedRuntimes = [
     backend: "llama-cpp",
     name: "llama.cpp",
     platforms: "Windows · macOS 13.3+",
-    models: "S1-mini by Superwhisper",
+    models: "Qwen3-ASR, Voxtral Mini Realtime, and S1-mini by Superwhisper",
     purpose:
-      "English transcript cleanup after recognition, with raw text kept as the fallback.",
-    modelProfiles: ["s1-mini"],
-    guide: "/docs/guides/local-runtime/#local-cleanup-with-s1-mini",
+      "Transcription with Qwen3-ASR, live dictation with Voxtral, and English transcript cleanup with S1-mini.",
+    modelProfiles: ["qwen3-asr", "voxtral-realtime", "s1-mini"],
+    guide: "/docs/guides/local-runtime/#llamacpp-transcription",
   },
 ];

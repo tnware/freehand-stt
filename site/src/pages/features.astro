@@ -12,7 +12,7 @@ const recording = [
   { title: "Shared vocabulary", description: "Keep names and specialist terms in one list for Voice and audio files. Supported models receive them as recognition hints, not guaranteed corrections.", link: "Vocabulary support", path: "/docs/guides/vocabulary/" },
 ];
 const workspace = [
-  { title: "One workspace for speech", description: "Move between tasks, Connections, local runtimes, and History from the activity rail. Resize sidebars, open settings beside your work, and find commands from the title bar.", link: "Explore the workspace", path: "/docs/guides/workspace/" },
+  { title: "One workspace for speech", description: "Move between tasks, Servers, Local models, and History from the activity rail. Each task lists its settings in the left sidebar, and the title bar finds any page or command.", link: "Explore the workspace", path: "/docs/guides/workspace/" },
   { title: "CPU, RAM & GPU at a glance", description: "Watch activity and memory in the status bar, with adapter details and high-use indicators. Readings cover all apps on this computer; GPU metrics depend on driver support. Remote server usage is separate.", link: "Resource readings", path: "/docs/guides/workspace/#check-this-computers-resource-use" },
   { title: "Startup & runtime output", description: "Connection checks wait while a local runtime loads, then refresh when it is ready. Inspect output in the shared panel with search and log highlighting while keeping your task open.", link: "Startup and output", path: "/docs/guides/local-runtime/#startup-and-process-output" },
 ];
@@ -42,7 +42,7 @@ const results = [
   </section>
   <section class="feature-section" aria-labelledby="local-runtimes">
     <div class="section-heading">
-      <div><h2 id="local-runtimes">Run locally</h2><p>Install a runtime, download a model, and start it from Freehand. Its Connection appears automatically, ready to select for your task.</p></div>
+      <div><h2 id="local-runtimes">Run locally</h2><p>Pick a model and Freehand installs what it needs, downloads it, starts it, and selects it for your task.</p></div>
       <a class="text-link" href={href("/docs/guides/local-runtime/")}>Local setup guide →</a>
     </div>
     <div class="runtime-list">{managedRuntimes.map(runtime => <article>
@@ -51,10 +51,10 @@ const results = [
       <a class="text-link" href={href(runtime.guide)}>Set up {runtime.name} →</a>
     </article>)}</div>
     <div class="runtime-details">
-      <p>Use CPU or supported GPU acceleration: NVIDIA CUDA on Windows and Metal on Apple Silicon. Intel Macs use CPU. Freehand checks your host before offering an installation.</p>
+      <p>Use CPU or supported GPU acceleration: NVIDIA CUDA or Vulkan on Windows and Metal on Apple Silicon. Vulkan has been tested on NVIDIA only; AMD and Intel graphics should work. Intel Macs use CPU. Freehand checks your computer and recommends a choice.</p>
       <p>Start and stop runtimes and follow explicit downloads in a catalog grouped by Transcription, Text to speech, and Cleanup. NeMo loads one transcription model and optional MagpieTTS together. Quitting Freehand stops the runtimes it owns.</p>
     </div>
-    <p class="runtime-note">Models are separate downloads. Managed NeMo covers recognition and MagpieTTS speech, and llama.cpp covers cleanup. Each task uses its selected connection; choosing remote cleanup sends the transcript to that server.</p>
+    <p class="runtime-note">Models are separate downloads. Managed NeMo covers recognition and MagpieTTS speech, and llama.cpp covers recognition and cleanup. Each task uses its own selection; choosing remote cleanup sends the transcript to that server.</p>
   </section>
   <section class="feature-section" aria-labelledby="workspace-title">
     <h2 id="workspace-title">Your desktop workspace</h2>

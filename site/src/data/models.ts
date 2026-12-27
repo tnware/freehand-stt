@@ -52,17 +52,20 @@ export const modelProfiles = [
     family: "Qwen · Speech recognition",
     icon: "qwen3-asr",
     summary:
-      "Use context for completed audio, or follow your dictation as live text.",
+      "Use context for completed audio, or follow your dictation as live text with vLLM.",
     guide: "/docs/models/qwen3-asr/",
-    backends: [{ name: "vLLM", guide: "/docs/backends/vllm/" }],
+    backends: [
+      { name: "llama.cpp", guide: "/docs/backends/llama-cpp/" },
+      { name: "vLLM", guide: "/docs/backends/vllm/" },
+    ],
     controls: [
       { name: "Completed audio", detail: "Language, context, temperature" },
       { name: "Vocabulary", detail: "Shared terms in completed context" },
-      { name: "Live mode", detail: "Automatic language and captions" },
+      { name: "Live mode", detail: "vLLM only; automatic language and captions" },
     ],
     inApp:
-      "Choose Qwen3-ASR in the Transcription panel to see its recognition options. Enabling realtime shows live results and optional captions while preserving completed-mode settings.",
-    note: "The realtime setup uses the 1.7B checkpoint with vLLM's realtime architecture. Context and vocabulary apply to completed audio only.",
+      "Choose Qwen3-ASR in the Transcription panel to see its recognition options. With vLLM, enabling realtime shows live results and optional captions while preserving completed-mode settings.",
+    note: "llama.cpp runs completed audio only. The realtime setup uses the 1.7B checkpoint with vLLM's realtime architecture. Context and vocabulary apply to completed audio only.",
   },
   {
     id: "parakeet-tdt-v3",
@@ -141,6 +144,10 @@ export const modelProfiles = [
     guide: "/docs/models/voxtral-realtime/",
     backends: [
       {
+        name: "llama.cpp",
+        guide: "/docs/backends/llama-cpp/",
+      },
+      {
         name: "vLLM",
         guide: "/docs/backends/vllm/",
       },
@@ -156,12 +163,12 @@ export const modelProfiles = [
       },
       {
         name: "Completed audio",
-        detail: "Recordings and files",
+        detail: "vLLM only; recordings and files",
       },
     ],
     inApp:
       "Select Voxtral Mini Realtime and enable Realtime transcription in Voice’s Transcription panel. Stop recording to finalize the text and apply your usual cleanup and delivery settings.",
-    note: "Uses the Voxtral Mini 4B Realtime checkpoint. Audio files retain their own selection.",
+    note: "Uses the Voxtral Mini 4B Realtime checkpoint. With llama.cpp it only works live, for up to 10 minutes per recording. Audio files retain their own selection.",
   },
   {
     id: "magpie-tts-multilingual-357m",
