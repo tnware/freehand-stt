@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { State, type Status } from "$lib/state";
 import {
   isCopyRequired,
+  isDeliveryProblem,
   isFailure,
   canToggleRecording,
   railPhase,
@@ -36,6 +37,16 @@ describe("status guidance", () => {
     expect(statusMessage(rejected)).toBe(rejected.message);
     expect(canToggleRecording(rejected, false)).toBe(true);
     expect(rejected.canCopy).toBe(true);
+  });
+
+  it("treats a chosen manual copy as finished, not as a problem", () => {
+    const blocked = status(State.Failed, true, "Focus moved.");
+    const chosen: Status = { ...blocked, copyExpected: true };
+    expect(isDeliveryProblem(blocked)).toBe(true);
+    expect(statusMessage(blocked)).toBe(blocked.message);
+    expect(isCopyRequired(chosen)).toBe(true);
+    expect(isDeliveryProblem(chosen)).toBe(false);
+    expect(statusMessage(chosen)).toBe("");
   });
 
   it("shows the configured shortcut only while idle", () => {

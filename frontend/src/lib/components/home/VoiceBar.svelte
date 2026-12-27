@@ -17,6 +17,7 @@
   import {
     canToggleRecording,
     isCopyRequired,
+    isDeliveryProblem,
     isFailure,
   } from "$lib/utils/status";
   import {
@@ -122,7 +123,7 @@
   <div class="transport-row">
     <div class="transport-status">
       <p
-        class={["transport-label", { "text-destructive": failed, "text-warning": recovery || (inactive && availability?.attention) }]}
+        class={["transport-label", { "text-destructive": failed, "text-warning": isDeliveryProblem(status) || (inactive && availability?.attention) }]}
         role="status"
         aria-label="Voice capture status"
       >

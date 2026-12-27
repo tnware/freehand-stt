@@ -74,6 +74,7 @@ function computer(failing = "") {
   let row: InstanceStatus | undefined;
   let operation = 0;
   let held = "";
+  let leftover = false;
   const publish = () => state.applyStatus(structuredClone(row!));
   function work(kind: string, finish: () => void) {
     calls.push(kind);
@@ -132,6 +133,11 @@ function computer(failing = "") {
           selectedModel: instance.model,
         },
       };
+      if (!leftover) return;
+      leftover = false;
+      row.status.backend = "cpu";
+      row.status.models!.find((entry) => entry.id === "base")!.installed = true;
+      row.status.state = instance.autoStart ? "running" : "installed";
     },
     InstallBackend: async ({ backend }) =>
       work("install", () => {
@@ -171,6 +177,8 @@ function computer(failing = "") {
         model.updateAvailable = models.includes(model.id);
       publish();
     },
+    /** An earlier entry was deleted, but its engine and base model remain. */
+    leaveFiles: () => (leftover = true),
     /** Leaves this step running until it is cancelled. */
     hold: (kind: string) => (held = kind),
   };
@@ -208,7 +216,7 @@ async function prepare(
   selected: Record<string, string> = {},
   failing = "",
 ) {
-  const { state, calls, fail, hold, release } = computer(failing);
+  const { state, calls, fail, hold, release, leaveFiles } = computer(failing);
   await state.load();
   const editor = workflows(selected);
   const setup = new LocalSetup(state, editor);
@@ -220,7 +228,7 @@ async function prepare(
       setup.optionsFor(provider),
       { task: "voice" },
     );
-  return { state, calls, editor, setup, plan, fail, hold, release };
+  return { state, calls, editor, setup, plan, fail, hold, release, leaveFiles };
 }
 
 describe("one-click local setup", () => {
@@ -234,6 +242,21 @@ describe("one-click local setup", () => {
       stt: "builtin",
     });
     expect(setup.phase).toBe("idle");
+  });
+
+  it("reuses an engine and model left behind by a deleted entry", async () => {
+    const { calls, editor, setup, plan, leaveFiles } = await prepare();
+    leaveFiles();
+    expect(await setup.run(plan())).toBe(true);
+    expect(calls).toEqual(["save base", "stop", "start"]);
+    expect(editor.applied.savedConnections.selected?.voice).toBe("builtin");
+  });
+
+  it("downloads only what a deleted entry did not leave behind", async () => {
+    const { calls, setup, plan, leaveFiles } = await prepare("large-v3-turbo");
+    leaveFiles();
+    expect(await setup.run(plan())).toBe(true);
+    expect(calls).toEqual(["save large-v3-turbo", "stop", "download", "start"]);
   });
 
   it("leaves another workflow's own server alone", async () => {

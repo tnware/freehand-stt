@@ -59,6 +59,7 @@ type Status struct {
 	StartRejected                bool          `json:"startRejected,omitempty"` // Admission feedback; the retained result generation is unchanged.
 	CanCancel                    bool          `json:"canCancel"`
 	CanCopy                      bool          `json:"canCopy"`
+	CopyExpected                 bool          `json:"copyExpected,omitempty"` // Manual copy was chosen, so waiting for Copy is not a problem.
 	SegmentNumber                int           `json:"segmentNumber,omitempty"`
 	SegmentPhase                 SegmentPhase  `json:"segmentPhase,omitempty"`
 	VADState                     VADState      `json:"vadState,omitempty"`

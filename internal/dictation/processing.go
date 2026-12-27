@@ -251,7 +251,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 			message = "Transcript ready to copy"
 			e = nil
 		}
-		c.status = Status{State: Failed, Generation: gen, Message: message, CanCopy: true}
+		c.status = Status{State: Failed, Generation: gen, Message: message, CanCopy: true, CopyExpected: deliveryMode == insertion.ManualCopy}
 		outcome = history.HistoryCopyRequired
 	} else if e != nil {
 		c.pending = text

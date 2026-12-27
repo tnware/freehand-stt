@@ -87,6 +87,7 @@ export class LocalSetup {
     this.error = "";
     this.#released = "";
     this.phase = "running";
+    this.runtime.dismissError(this.instanceID);
     try {
       for (const [index, step] of this.steps.entries()) {
         this.current = index;
@@ -190,19 +191,37 @@ export class LocalSetup {
     if (step.id === "engine") {
       await this.#releaseFiles(plan, id);
       await this.#saveSelection(plan, id, operate);
-      if (plan.installEngine)
+      // Files can outlive a deleted entry, and then start on their own.
+      if (!plan.instance && this.runtime.statusFor(id)?.status.state === "running")
+        await operate(() => this.runtime.run(id, "Stop"));
+      if (plan.installEngine && !this.#engineOnDisk(plan, id))
         await operate(() =>
           plan.backend
             ? this.runtime.installBackend(id, plan.backend)
             : this.runtime.run(id, "Install"),
         );
     } else if (step.id === "model") {
+      const found = this.runtime
+        .statusFor(id)
+        ?.status.models?.find((model) => model.id === step.model);
+      if (!plan.instance && found?.installed && !found.updateAvailable) return;
       await operate(() => this.runtime.downloadModel(id, step.model!));
     } else if (step.id === "start") {
       const row = await operate(() => this.runtime.run(id, "Start"));
       if (row?.status.state !== "running")
         throw new SetupStopped("The local engine did not start. Try again.");
     } else await this.#use(plan, id);
+  }
+
+  /** A new entry may already have the current engine from an earlier one. */
+  #engineOnDisk(plan: LocalSetupPlan, id: string) {
+    const status = this.runtime.statusFor(id)?.status;
+    return (
+      !plan.instance &&
+      !!status?.backend &&
+      !status.updateAvailable &&
+      (!plan.backend || status.backend === plan.backend)
+    );
   }
 
   #select(purpose: Purpose, id: string) {

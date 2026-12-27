@@ -722,7 +722,7 @@
           <DisclosureButton
             title="Binary download source"
             icon={PackageIcon}
-            summary="official release · checksum pinned"
+            summary="official release · verified"
             open={sourceOpen}
             controls={`${uid}-sourceOpen`}
             onclick={() => (sourceOpen = !sourceOpen)}
@@ -886,9 +886,8 @@
     }
   }
   .runtime-settings {
-    margin-top: 24px;
+    margin-top: 8px;
     padding-block: 16px 24px;
-    border-top: 1px solid var(--hairline);
   }
   .runtime-settings-list {
     padding-inline: 4px;

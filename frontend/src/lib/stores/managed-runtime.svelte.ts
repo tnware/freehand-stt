@@ -95,6 +95,11 @@ export class ManagedRuntimeState {
     this.#waiters = this.#waiters.filter((waiter) => !idle.includes(waiter));
     for (const waiter of idle) waiter.resolve();
   }
+  /** A new attempt replaces what an earlier one reported. */
+  dismissError(id: string) {
+    this.#errors[id] = "";
+    this.#retries[id] = undefined;
+  }
   canRetry(id: string) {
     return !!this.#retries[id];
   }

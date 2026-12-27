@@ -71,6 +71,12 @@ export const shortcutKeyLabels = (
     platformPresentation(platform).mac ? (MAC_GLYPHS[name] ?? name) : name,
   );
 
+/** One line of plain text, for places that cannot draw separate keys. */
+export const shortcutText = (value: string, platform = "windows"): string =>
+  shortcutKeyLabels(value, platform).join(
+    platformPresentation(platform).mac ? "" : "+",
+  );
+
 /** Screen-reader wording shared by every visual shortcut renderer. */
 export const shortcutSpokenLabel = (
   value: string,

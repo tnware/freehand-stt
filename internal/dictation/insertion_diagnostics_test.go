@@ -97,6 +97,9 @@ func TestRecorderInsertionDiagnosticDelivery(t *testing.T) {
 			if !s.CanCopy || s.Message != want || s.Transcript != "test transcript" || p.copies != 0 {
 				t.Fatalf("status=%+v copies=%d", s, p.copies)
 			}
+			if s.CopyExpected != (mode == "manual") {
+				t.Fatalf("copy expected=%t", s.CopyExpected)
+			}
 			c.mu.Lock()
 			retained := len(c.targets)
 			c.mu.Unlock()

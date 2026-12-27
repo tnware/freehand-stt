@@ -83,6 +83,8 @@
    * Settings or Text to speech never hides whether the recorder is live.
    */
   const capture = $derived.by(() => {
+    if (isCopyRequired(dictation) && dictation.copyExpected)
+      return { label: "Ready to copy", live: false, tone: "idle" };
     if (isCopyRequired(dictation))
       return { label: "Copy required", live: false, tone: "warn" };
     switch (dictation.state) {

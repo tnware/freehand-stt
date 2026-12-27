@@ -8,7 +8,11 @@
   import { activeAppearanceMode } from "$lib/appearance";
   import { State } from "$lib/state";
   import { Purpose } from "$bindings/savedconnection";
-  import { statusMessage, isCopyRequired } from "$lib/utils/status";
+  import {
+    isCopyRequired,
+    isDeliveryProblem,
+    statusMessage,
+  } from "$lib/utils/status";
   import { CopyFeedback } from "$lib/utils/copyFeedback.svelte";
   import { runtimePresentation } from "$lib/utils/managedRuntime";
   import { appReadiness } from "$lib/utils/readiness";
@@ -110,7 +114,7 @@
   const resultKey = $derived(String(status.generation));
   const error = $derived(
     session.messages.error ||
-      (isCopyRequired(status) ? status.message || "" : statusMessage(status)),
+      (isDeliveryProblem(status) ? status.message || "" : statusMessage(status)),
   );
   const needsCopy = $derived(isCopyRequired(status));
   const shortcut = $derived(
@@ -145,7 +149,7 @@
   const tone = $derived(
     recording
       ? "recording"
-      : needsCopy
+      : isDeliveryProblem(status)
         ? "warning"
         : error
           ? "danger"
@@ -161,7 +165,9 @@
       : working
         ? "Return to your original destination while processing finishes."
         : needsCopy
-          ? "Copy the result below. Check your destination for any text already inserted before pasting."
+          ? status.copyExpected
+            ? "Copy the result below."
+            : "Copy the result below. Check your destination for any text already inserted before pasting."
           : !configured
             ? "Open Voice settings to finish setup or resolve the connection."
             : !shortcut

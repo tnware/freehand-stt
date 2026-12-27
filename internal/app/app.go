@@ -391,31 +391,38 @@ func freehandReleaseAsset(request updater.CheckRequest, assets []wailsgithub.Rel
 	return -1
 }
 
+// updaterWindowCSS repeats the neutral palette from frontend/src/app.css, which
+// the updater window does not load.
 const updaterWindowCSS = `
 :root {
-  --bg: #f7f8fa;
+  --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #f0f2f5;
-  --fg: #0f1115;
-  --fg-dim: #64748b;
-  --fg-faint: #94a3b8;
-  --border: #e5e7eb;
-  --accent: #2563eb;
-  --accent-dim: rgba(37, 99, 235, 0.14);
+  --surface-2: #f0f0ef;
+  --fg: #1b1b1a;
+  --fg-dim: #5f5f5c;
+  --fg-faint: #5f5f5c;
+  --border: rgb(0 0 0 / 10%);
+  --accent: #2b2b29;
+  --accent-fg: #ffffff;
+  --accent-dim: rgb(0 0 0 / 7%);
+  --success: #0f7a4f;
   --radius: 12px;
   --radius-sm: 8px;
 }
+.u__notes a { text-decoration: underline; }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1115;
-    --surface: #171a20;
-    --surface-2: #20242c;
-    --fg: #f7f8fa;
-    --fg-dim: #94a3b8;
-    --fg-faint: #64748b;
-    --border: #2a3039;
-    --accent: #8ab4ff;
-    --accent-dim: rgba(138, 180, 255, 0.16);
+    --bg: #1f1f1f;
+    --surface: #272727;
+    --surface-2: #303030;
+    --fg: #f1f1ef;
+    --fg-dim: #a3a3a0;
+    --fg-faint: #a3a3a0;
+    --border: rgb(255 255 255 / 9%);
+    --accent: #e9e9e6;
+    --accent-fg: #161616;
+    --accent-dim: rgb(255 255 255 / 9%);
+    --success: #56c7a0;
   }
 }
 `

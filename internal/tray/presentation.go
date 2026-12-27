@@ -140,6 +140,11 @@ func applyDictation(result *presentation, status dictation.Status) {
 		result.status = "Cancelling dictation"
 		result.detail = "Stopping current work"
 	case dictation.Failed:
+		if status.CopyExpected {
+			result.status = "Transcript ready to copy"
+			result.detail = "Copy it from the tray or open Freehand"
+			return
+		}
 		if status.CanCopy {
 			result.status = "Transcript needs attention"
 			result.detail = "Copy the completed transcript from the tray"

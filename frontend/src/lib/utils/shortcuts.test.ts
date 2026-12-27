@@ -4,6 +4,7 @@ import {
   shortcutKeyLabels,
   shortcutRequirement,
   shortcutSpokenLabel,
+  shortcutText,
 } from "$lib/utils/shortcuts";
 
 describe("shortcut rendering", () => {
@@ -24,6 +25,12 @@ describe("shortcut rendering", () => {
       "Win",
       "Space",
     ]);
+  });
+
+  it("writes a persisted chord the way each platform names its keys", () => {
+    expect(shortcutText("CmdOrCtrl+Shift+Space")).toBe("Ctrl+Shift+Space");
+    expect(shortcutText("CmdOrCtrl+Shift+Space", "darwin")).toBe("⌘⇧Space");
+    expect(shortcutText("")).toBe("");
   });
 
   it("ignores empty chord segments and creates consistent spoken text", () => {
