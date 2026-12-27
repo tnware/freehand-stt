@@ -16,10 +16,10 @@ func (m *Manager) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	return m.core.Initialize(ctx)
 }
 func (m *Manager) ServiceShutdown() error                  { return m.core.Close() }
-func (m *Manager) GetProviders() []core.ProviderDescriptor { return m.core.GetProviders() }
-func (m *Manager) GetInstances() []core.InstanceStatus     { return m.core.GetInstances() }
+func (m *Manager) GetProviders() []core.ProviderDescriptor { return m.core.Providers() }
+func (m *Manager) GetInstances() []core.InstanceStatus     { return m.core.Instances() }
 func (m *Manager) GetBinaryOptions(request core.ProviderRequest) (core.BinaryOptions, error) {
-	return m.core.GetBinaryOptions(request)
+	return m.core.BinaryOptions(request)
 }
 func (m *Manager) SetInstance(instance core.Instance) error { return m.core.SetInstance(instance) }
 func (m *Manager) DeleteInstance(request core.InstanceRequest) error {

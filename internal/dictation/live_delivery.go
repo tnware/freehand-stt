@@ -305,5 +305,8 @@ func (d *liveDelivery) signal() {
 }
 
 func liveRecoveryMessage(message string) string {
+	if !strings.HasSuffix(message, ".") {
+		message += "."
+	}
 	return message + " Text already typed has not been removed. Copy the transcript if needed, and check the target for text already inserted before pasting."
 }

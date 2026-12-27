@@ -2,7 +2,10 @@
   import type { Snippet } from "svelte";
   import type { ConnectionResult } from "$lib/state";
   import { CheckStatus } from "$bindings/connection";
-  import { connectionStatusLabel } from "$lib/utils/connection";
+  import {
+    connectionCancelled,
+    connectionStatusLabel,
+  } from "$lib/utils/connection";
   import SettingsDisclosure from "./SettingsDisclosure.svelte";
   import ConnectionDiagnostics from "./ConnectionDiagnostics.svelte";
 
@@ -19,7 +22,9 @@
     onCheck: () => void;
     children: Snippet;
   } = $props();
-  const unreachable = $derived(!!connection && !connection.reachable);
+  const unreachable = $derived(
+    !!connection && !connection.reachable && !connectionCancelled(connection),
+  );
   // Name what needs attention; the connection itself may be fine.
   const attention = $derived(
     connection?.checks?.find(

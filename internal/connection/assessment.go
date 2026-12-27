@@ -55,7 +55,7 @@ func assess(r ConnectionResult, p savedconnection.Purpose, backend compatibility
 			connection.Detail = "Re-enter the key in Connections; the stored credential could not be read."
 		case ConnectionErrorInvalidSettings, ConnectionErrorInvalidURL:
 			connection.Summary = "Review connection settings"
-			connection.Detail = "Check the backend profile, base URL, HTTP permission, and any custom health path or headers in Connections."
+			connection.Detail = "Check the backend profile, base URL, HTTP permission, and any custom health path or headers in Servers. If the server uses an API key, re-enter it without spaces or tabs at either end."
 		case ConnectionErrorDNS:
 			connection.Summary = "Server name not found"
 			connection.Detail = "Check the hostname and your DNS or VPN connection."
@@ -65,6 +65,9 @@ func assess(r ConnectionResult, p savedconnection.Purpose, backend compatibility
 		case ConnectionErrorTimeout:
 			connection.Summary = "Check timed out"
 			connection.Detail = "The server did not complete the metadata request within 15 seconds. Check its address and availability."
+		case ConnectionErrorCancelled:
+			connection.Status = CheckUnverified
+			connection.Summary = "Check cancelled"
 		case ConnectionErrorHTTP:
 			connection.Summary = "Server rejected the request"
 			switch r.HTTPStatus {

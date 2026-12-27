@@ -3,12 +3,25 @@ package dictation
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"go.tnw.sh/freehand/compatibility"
 	"go.tnw.sh/freehand/modelprofile"
 	"go.tnw.sh/freehand/realtime"
 )
+
+// Use the renderer's request failure format with the library's bounded fields.
+func captureFailureMessage(source string, err error) string {
+	failure, ok := errors.AsType[*realtime.Error](err)
+	if source != liveFailure || !ok {
+		return source + err.Error()
+	}
+	if failure.Status != 0 {
+		return fmt.Sprintf("%s%s (%d): %s", source, failure.Kind, failure.Status, failure.Message)
+	}
+	return source + failure.Kind + ": " + failure.Message
+}
 
 func openRealtime(ctx context.Context, cfg config.VoiceTranscriptionSettings, key string, publish func(realtime.Update), failed func()) (*realtime.Session, error) {
 	if !cfg.Realtime {

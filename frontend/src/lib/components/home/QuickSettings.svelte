@@ -28,6 +28,7 @@
     QuickSettingsPatch,
   } from "$lib/stores/editor.svelte";
   import {
+    connectionCancelled,
     connectionStatusLabel,
     connectionSucceeded,
   } from "$lib/utils/connection";
@@ -144,7 +145,7 @@
   ): string {
     if (!enabled) return "bg-border";
     if (stale) return "bg-warning";
-    if (!result) return "bg-muted-foreground";
+    if (!result || connectionCancelled(result)) return "bg-muted-foreground";
     return connectionSucceeded(result) ? "bg-success" : "bg-destructive";
   }
 
@@ -169,7 +170,7 @@
   ): "quiet" | "ok" | "warn" | "bad" {
     if (!enabled) return "quiet";
     if (stale) return "warn";
-    if (!result) return "quiet";
+    if (!result || connectionCancelled(result)) return "quiet";
     return connectionSucceeded(result) ? "ok" : "bad";
   }
 

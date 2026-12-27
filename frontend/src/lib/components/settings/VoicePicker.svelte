@@ -79,12 +79,14 @@
     credential_missing: "Add an API key in Servers, then refresh voices.",
     credential_unavailable:
       "Re-enter the server’s API key, then refresh voices.",
-    invalid_settings: "Check the server and model settings.",
+    invalid_settings:
+      "Check the server and model settings. If the server uses an API key, re-enter it in Servers without spaces or tabs at either end.",
     response:
       "The server returned an unexpected voice list. You can still enter a voice ID.",
     response_too_large:
       "The server’s metadata exceeded the size limit. Enter a voice ID manually.",
     timeout: "Voice discovery timed out. Check the server and try again.",
+    cancelled: "Voice discovery was cancelled. Refresh voices to try again.",
     tls: "Check the server’s TLS certificate and hostname.",
     dns: "The server name could not be resolved. Check your connection.",
   };

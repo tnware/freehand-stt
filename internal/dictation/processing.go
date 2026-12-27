@@ -46,7 +46,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 		var profileErr error
 		profile, profileErr = c.captureRequestProfile()
 		if profileErr != nil {
-			c.fail(gen, profileErr.Error())
+			c.fail(gen, "", profileErr)
 			return profileErr
 		}
 	}
@@ -90,7 +90,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 			res.PCM[i] = 0
 		}
 		if wavErr != nil {
-			c.fail(gen, wavErr.Error())
+			c.fail(gen, "", wavErr)
 			return wavErr
 		}
 		defer func() {
@@ -117,11 +117,11 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 	}
 	if e != nil {
 		c.logger.Error("dictation transcription failed", "generation", gen, "error_kind", diagnostics.ErrorKind(e))
-		message := e.Error()
+		source := ""
 		if work.realtime != nil {
-			message = liveFailure + message
+			source = liveFailure
 		}
-		c.fail(gen, message)
+		c.fail(gen, source, e)
 		return e
 	}
 	if text == "" {

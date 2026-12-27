@@ -2,6 +2,7 @@ package dictation
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,10 +13,11 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/testwait"
+	"go.tnw.sh/freehand/realtime"
 )
 
 func TestRecorderLiveTypingLifecycle(t *testing.T) {
-	for _, mode := range []string{"stop", "cancel", "disconnect", "conflict", "legacy", "manual", "disabled", "queued-disconnect", "queued-conflict", "stop-disconnect", "stop-conflict", "words", "words-disconnect"} {
+	for _, mode := range []string{"stop", "cancel", "disconnect", "server-error", "conflict", "legacy", "manual", "disabled", "queued-disconnect", "queued-conflict", "stop-disconnect", "stop-conflict", "words", "words-disconnect"} {
 		t.Run(mode, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				conn, err := websocket.Accept(w, r, nil)
@@ -52,6 +54,9 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 						} else {
 							if mode == "conflict" || mode == "queued-conflict" {
 								send(`{"type":"conversation.item.input_audio_transcription.completed","event_id":"one","transcript":"Unsafe replacement."}`)
+							}
+							if mode == "server-error" {
+								send(`{"type":"error","error":{"message":"private server error"}}`)
 							}
 							return
 						}
@@ -167,12 +172,16 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 			}
 			switch mode {
 			case "stop-disconnect", "stop-conflict":
-				if err := c.Stop(); err == nil {
-					t.Fatal("stop-time failure accepted")
+				failure, ok := errors.AsType[*realtime.Error](c.Stop())
+				if !ok {
+					t.Fatal("stop did not return the realtime failure")
 				}
 				s := c.Status()
 				if s.Transcript != "First. Second." || !s.CanCopy || !strings.Contains(s.Message, "has not been removed") {
 					t.Fatalf("%+v", s)
+				}
+				if strings.Contains(s.Message, failure.Kind+": ") {
+					t.Fatal("copy recovery exposed the stop error classification")
 				}
 			case "cancel":
 				if err := c.Cancel(); err != nil {
@@ -182,7 +191,7 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 				if s.Transcript != "First." || !s.CanCopy || !strings.Contains(s.Message, "has not been removed") {
 					t.Fatalf("%+v", s)
 				}
-			case "disconnect", "conflict", "queued-disconnect", "queued-conflict":
+			case "disconnect", "server-error", "conflict", "queued-disconnect", "queued-conflict":
 				if !capture.writePCM(make([]byte, audio.VADFrameBytes)) {
 					t.Fatal("audio refused")
 				}
@@ -194,6 +203,9 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 				s := waitStatus(func(s Status) bool { return s.State == Failed })
 				if s.Transcript != "First." || !s.CanCopy || !strings.Contains(s.Message, "has not been removed") {
 					t.Fatalf("%+v", s)
+				}
+				if mode == "server-error" && (strings.Contains(s.Message, realtime.KindResponse+": ") || strings.Contains(s.Message, "private server error")) {
+					t.Fatal("copy recovery exposed an internal classification or server text")
 				}
 			default:
 				if err := c.Stop(); err != nil {

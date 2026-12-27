@@ -64,6 +64,14 @@ function httpFailure(status: number): Pick<Failure, "cause" | "text"> {
 }
 
 const KINDS: Record<string, Pick<Failure, "cause" | "text">> = {
+  invalid_settings: {
+    cause: "other",
+    text: "Review the server and model settings. If the server uses an API key, re-enter it in Servers without spaces or tabs at either end.",
+  },
+  invalid_file: {
+    cause: "other",
+    text: "Freehand could not read the audio. Try again, or select the file again if it changed.",
+  },
   network: {
     cause: "unreachable",
     text: "Could not reach the server. Check that it is running.",
@@ -106,6 +114,25 @@ const KINDS: Record<string, Pick<Failure, "cause" | "text">> = {
   },
 };
 
+const LIVE_KINDS: Record<string, Pick<Failure, "cause" | "text">> = {
+  timeout: {
+    cause: "timeout",
+    text: "The server took too long to answer. Check the server and try recording again.",
+  },
+  cancelled: {
+    cause: "other",
+    text: "Live transcription was cancelled.",
+  },
+  response: {
+    cause: "server",
+    text: "The server reported a live transcription error.",
+  },
+  credential_reflection: {
+    cause: "server",
+    text: "Freehand discarded the server’s answer because it contained the API key.",
+  },
+};
+
 /**
  * Turns a bounded backend failure ("http (401): …") into a sentence. Messages
  * the application already wrote for people pass through unchanged.
@@ -124,20 +151,21 @@ export function explainFailure(
       detail: microphone,
     };
   const live = /^Live transcription: (.+)$/s.exec(text)?.[1];
+  const detail = live ?? text;
+  const match = /^([a-z_]+)(?: \((\d{3})\))?: /.exec(detail);
+  if (match) {
+    const kind = match[1];
+    const known =
+      kind === "http" && match[2]
+        ? httpFailure(Number(match[2]))
+        : (live ? LIVE_KINDS[kind] : undefined) ?? KINDS[kind];
+    if (known) return { ...known, detail };
+  }
   if (live)
     return {
       cause: "unreachable",
       text: "Live transcription stopped. Check that the server is running, accepts your key, and supports live transcription for this model.",
       detail: live,
     };
-  const match = /^([a-z_]+)(?: \((\d{3})\))?: /.exec(text);
-  const known =
-    match?.[1] === "http" && match[2]
-      ? httpFailure(Number(match[2]))
-      : match
-        ? KINDS[match[1]]
-        : undefined;
-  return known
-    ? { ...known, detail: text }
-    : { cause: "other", text, detail: "" };
+  return { cause: "other", text, detail: "" };
 }

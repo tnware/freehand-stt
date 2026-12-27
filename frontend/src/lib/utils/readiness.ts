@@ -9,6 +9,8 @@ import {
   type Settings,
 } from "$lib/state";
 import {
+  connectionCancelled,
+  connectionDescription,
   connectionStatusLabel,
   connectionSucceeded,
 } from "$lib/utils/connection";
@@ -173,7 +175,9 @@ export function appReadiness(
           ? `${connectionStatusLabel(connection!)} in ${connection!.latencyMilliseconds.toLocaleString()} ms. No model was invoked.`
           : `${connectionStatusLabel(connection!)}. No model was invoked.`
         : connection
-          ? `${connectionStatusLabel(connection)}. Review the server settings and try again.`
+          ? connectionCancelled(connection)
+            ? connectionDescription(connection)
+            : `${connectionStatusLabel(connection)}. Review the server settings and try again.`
           : initialSetup
             ? "Run one metadata-only check before finishing setup."
             : "Not checked during this session.",

@@ -44,6 +44,8 @@ export function serverAddresses(value: string, profile: ID): string[] {
 
 /** Why a server could not be used, in terms of what to change. */
 export function serverProblem(result: ConnectionResult, key: boolean): string {
+  if (result.errorKind === ConnectionErrorKind.ConnectionErrorCancelled)
+    return "The server check was cancelled. Try again.";
   if ([401, 403].includes(result.httpStatus))
     return key
       ? "The server did not accept this API key."

@@ -8,6 +8,7 @@
   import StatusBadge from "$lib/components/common/StatusBadge.svelte";
   import { CheckStatus } from "$bindings/connection";
   import {
+    connectionCancelled,
     connectionDescription,
     connectionStatusLabel,
     connectionSucceeded,
@@ -95,11 +96,13 @@
       </p>
     {:else if current}
       <StatusBadge
-        tone={connectionSucceeded(current)
-          ? attention.length
-            ? "warning"
-            : "success"
-          : "danger"}
+        tone={connectionCancelled(current)
+          ? "neutral"
+          : connectionSucceeded(current)
+            ? attention.length
+              ? "warning"
+              : "success"
+            : "danger"}
         dot
       >
         {connectionStatusLabel(current)}
