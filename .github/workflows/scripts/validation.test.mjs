@@ -160,13 +160,13 @@ test("CI validates PRs without repeating every merge or scheduling extra runs", 
   assert.match(workflow, /CI_FORCE_FULL:.*inputs\.ref != ''.*github\.event_name == 'workflow_dispatch'/);
 });
 
-test("release and Pages retain main-push work independently of PR validation", () => {
-  for (const name of ["release", "pages"]) {
-    const workflow = readFileSync(new URL(`../${name}.yml`, import.meta.url), "utf8");
-    assert.match(workflow.split("\npermissions:")[0], /  push:\n    branches: \[main\]/);
-  }
+test("only a release publishes the app and the website", () => {
+  const pages = readFileSync(new URL("../pages.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(pages.split("\npermissions:")[0], /^  push:/m);
   const release = readFileSync(new URL("../release.yml", import.meta.url), "utf8");
+  assert.match(release.split("\npermissions:")[0], /  push:\n    branches: \[main\]/);
   assert.match(release, /uses: \.\/\.github\/workflows\/ci\.yml/);
+  assert.match(release, /needs: \[release-please, publish\][\s\S]*uses: \.\/\.github\/workflows\/pages\.yml/);
   assert.match(release, /ref: \$\{\{ needs\.release-please\.outputs\.tag-name \}\}/);
   assert.match(release, /expected-version: \$\{\{ needs\.release-please\.outputs\.version \}\}/);
 });

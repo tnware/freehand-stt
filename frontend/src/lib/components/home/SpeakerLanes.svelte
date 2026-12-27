@@ -3,7 +3,7 @@
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import type { FileSpeakers } from "$lib/stores/file-speakers.svelte";
   import {
-    speakerTime,
+    speakerClock,
     type speakerTimeline,
   } from "$lib/utils/speakerTimeline";
   import { Button } from "$lib/components/ui/button";
@@ -99,7 +99,7 @@
   {#if timeline.end}
     <div class="scale" aria-hidden="true">
       {#each [0, 0.25, 0.5, 0.75, 1] as fraction (fraction)}
-        <span>{speakerTime(timeline.end * fraction)}</span>
+        <span>{speakerClock(timeline.end * fraction)}</span>
       {/each}
     </div>
   {/if}

@@ -86,7 +86,7 @@ runs:
         } >> "$GITHUB_OUTPUT"
         printf '%s\n' "$bin_dir" >> "$GITHUB_PATH"
 
-    # Only main saves (Cache, and Pages for its own scope), so every PR restores
+    # Only main saves, through Cache or a release's Pages run, so every PR restores
     # one shared set. A PR's own caches are invisible to other PRs and only use up quota.
     #
     # The Wails CLI is keyed by its exact version with no fallback, so a changed

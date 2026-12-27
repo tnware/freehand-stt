@@ -18,6 +18,11 @@ export function speakerTime(seconds: number): string {
   );
 }
 
+/** Whole seconds, for scanning. Exact times stay in ranges and copied text. */
+export function speakerClock(seconds: number): string {
+  return speakerTime(Math.floor(seconds));
+}
+
 /** Each lane uses at most two SVG paths regardless of recording length. */
 export function speakerTimeline(result: SpeakerResult, activityView: boolean) {
   const activity = result.activity ?? [];

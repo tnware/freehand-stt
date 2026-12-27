@@ -8,7 +8,11 @@
   import TranscriptText from "$lib/components/common/TranscriptText.svelte";
   import type { SpeakerResult } from "$bindings/filetranscription";
   import type { FileSpeakers } from "$lib/stores/file-speakers.svelte";
-  import { speakerTime, speakerTimeline } from "$lib/utils/speakerTimeline";
+  import {
+    speakerClock,
+    speakerTime,
+    speakerTimeline,
+  } from "$lib/utils/speakerTimeline";
   import SpeakerLanes from "./SpeakerLanes.svelte";
 
   let {
@@ -33,7 +37,7 @@
     Math.max(
       5,
       ...page.map((row) =>
-        row.timing ? speakerTime(row.timing.start).length : 0,
+        row.timing ? speakerClock(row.timing.start).length : 0,
       ),
     ),
   );
@@ -152,7 +156,7 @@
         >
           {#if speakers.view === "combined"}
             <span class="time" title={span}>
-              {row.timing ? speakerTime(row.timing.start) : "—"}
+              {row.timing ? speakerClock(row.timing.start) : "—"}
             </span>
           {/if}
           {#if timeline.measured}
