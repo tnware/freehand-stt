@@ -39,6 +39,46 @@ Choose **Change** for a different file or **Again** to transcribe the same file
 again. Optional [Cleanup](../post-processing/) runs after a successful completed
 transcript. **Listen** is available when [text to speech](../text-to-speech/) is enabled.
 
+## Label speakers in a recording
+
+Choose **Label speakers** before **Transcribe** to see who said what.
+Leave it off for ordinary transcription. This option uses a completed request,
+even if you normally stream results. Freehand sends the file once to your
+selected transcription server and skips cleanup so the words still match
+the timing. Labelled files never change Voice dictation.
+
+- For [Local models](../local-runtime/#add-speaker-labels), add a speaker model
+  to a running or installed NeMo transcription model. **Nemotron 3 Diarization**
+  separates up to eight speakers. Select that local model
+  under **Audio file → Transcription**.
+- For a [server you manage](../../backends/nemo-speech/#speaker-labels),
+  choose **NeMo-Speech.cpp** with the matching **Nemotron 3.5 ASR streaming**
+  or **Parakeet TDT v3** profile. Use WAV and load a compatible diarizer on the server.
+  A profile describes what can be requested. A server without the companion
+  may reject the request or return text without usable labels.
+
+Choose **Words only** for the original text, **Who spoke when** for time
+ranges, or **Combined** for labelled turns. NeMo supplies word times in this
+request. The colored ranges span each turn's words and can include pauses.
+They do not measure continuous speech. Missing times stay unavailable.
+An **Unknown** turn has no reliable speaker label.
+
+Edit a name beside its lane to update every turn for that speaker. Clear the
+name to restore its default. To fix one turn, use the speaker picker on its
+row. **Undo speaker change** restores that turn. **Reset turn assignments**
+keeps your names. In **Combined**, choose whether to include timestamps,
+then use **Preview copied text** and **Copy**.
+
+You can edit names with history off. They apply only to this result, and
+Freehand never learns a voice identity for later files. If you enabled
+[History](../history/), the retained text follows your edits while it fits.
+**Listen** uses the original words in both Audio file and History. Names you
+add to a result stay out of requests to your text-to-speech server.
+Copy your result before replacing it or running transcription again.
+
+If the server returns usable text without matching labels, copy the original
+text. Check the loaded models before retrying. Each retry uploads the file again.
+
 ## Choose a response mode
 
 <Tabs>

@@ -347,9 +347,11 @@
     })),
   ]);
 
+  const fileRuntimeID = $derived(session.editor.applied?.managedInstanceID);
   const fileSelectionBlocked = $derived(
     voiceActive ||
       fileWorking ||
+      (!!fileRuntimeID && session.runtime.isBusy(fileRuntimeID)) ||
       session.files.selectionBusy ||
       [TTSPhase.Generating, TTSPhase.Playing, TTSPhase.Paused].includes(
         session.speech.status.phase,

@@ -16,6 +16,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"go.tnw.sh/freehand/diarization"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -31,7 +32,7 @@ type transcriptProcessor interface {
 
 type Service struct {
 	settings                 settings.Source
-	profiles                 settings.ProfileSource
+	profiles                 settings.FileProfileSource
 	client                   *inference.Client
 	processor                transcriptProcessor
 	history                  *history.Store
@@ -52,6 +53,8 @@ type Service struct {
 	fileTranscript           strings.Builder
 	fileTranscriptRevision   uint64
 	fileTranscriptLimitHit   bool
+	fileSpeakers             *diarization.Result
+	fileSpeakerHistoryID     uint64
 	fileStreamingUnsupported map[fileStreamingCapabilityKey]string
 	lifecycleMu              sync.RWMutex
 	rootContext              context.Context
@@ -62,7 +65,7 @@ type Service struct {
 	shutdownDone             chan struct{}
 }
 
-func NewService(source settings.Source, profiles settings.ProfileSource, client *inference.Client, processor transcriptProcessor, transcripts *history.Store, input insertion.Platform, pickAudioFile func() (string, error), changed func(FileTranscriptionStatus), delta func(FileTranscriptionDelta), admission *activity.Coordinator, logger *slog.Logger) *Service {
+func NewService(source settings.Source, profiles settings.FileProfileSource, client *inference.Client, processor transcriptProcessor, transcripts *history.Store, input insertion.Platform, pickAudioFile func() (string, error), changed func(FileTranscriptionStatus), delta func(FileTranscriptionDelta), admission *activity.Coordinator, logger *slog.Logger) *Service {
 	if admission == nil {
 		admission = activity.New(activity.Sources{})
 	}
@@ -86,11 +89,11 @@ func (s *Service) current() config.Settings {
 	return s.settings.Current()
 }
 
-func (s *Service) captureRequestProfile() (settings.RequestProfile, error) {
+func (s *Service) captureRequestProfile(withSpeakers bool) (settings.RequestProfile, error) {
 	if s.profiles == nil {
 		return settings.RequestProfile{}, errors.New("transcription profile is unavailable")
 	}
-	return s.profiles.Capture()
+	return s.profiles(withSpeakers)
 }
 
 func Active(service *Service) bool {

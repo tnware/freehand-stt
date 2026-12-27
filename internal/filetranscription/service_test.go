@@ -181,7 +181,7 @@ func TestCancellationOwnsLatePostProcessingSuccess(t *testing.T) {
 	transcripts := history.NewStore(true, nil)
 	service := NewService(
 		settings.Source(func() config.Settings { return cfg }),
-		settings.ProfileSource(func() (settings.RequestProfile, error) {
+		settings.FileProfileSource(func(bool) (settings.RequestProfile, error) {
 			return settings.RequestProfile{Settings: cfg}, nil
 		}),
 		inference.NewWithHTTPClient(server.Client()),

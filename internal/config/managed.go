@@ -14,6 +14,11 @@ func ManagedContract(s Settings, id string, role compatibility.Role) (managedrun
 	for _, i := range s.ManagedRuntimes {
 		if i.ID == id {
 			c, e := managedruntime.Qualify(i.Provider, i.ModelForRole(role), role)
+			// Qualify describes a model's potential. ResolveFor advertises
+			// speaker labels only when the companion is actually loaded.
+			if role == compatibility.Transcription && i.DiarizationModel == "" {
+				c.Behavior.Capabilities.FileDiarization = false
+			}
 			return i, c, e
 		}
 	}

@@ -60,7 +60,11 @@ func (s *Service) ChooseAudioFile() (result FileTranscriptionStatus, err error) 
 	}
 	if strings.TrimSpace(path) == "" {
 		outcome = "cancelled"
-		return s.CurrentFileTranscription(), nil
+		// Cancellation keeps the current selection. A catalog check can
+		// temporarily fence a running model while the picker is open.
+		s.fileMu.Lock()
+		defer s.fileMu.Unlock()
+		return s.snapshotFileStatusLocked(), nil
 	}
 	return s.selectAudioFile(path)
 }

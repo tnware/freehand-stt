@@ -33,7 +33,8 @@ network, and optional cleanup stage.
   transcript into the original application when the target remains safe.
   Otherwise, the result stays available to copy.
 - **Audio file transcription** — select a recording, transcribe it, and copy
-  the result explicitly. No microphone or recording shortcut is required.
+  the result explicitly. With a compatible server, label speakers, edit their
+  names, and correct individual turns. No microphone or recording shortcut is required.
 - **Text to speech** — enter text, generate spoken audio, and play or explicitly
   save it. This optional task uses its own speech-generation service; it does
   not require a transcription connection.

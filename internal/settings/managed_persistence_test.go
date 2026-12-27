@@ -79,6 +79,13 @@ func TestRecoveryReconcilesManagedInstances(t *testing.T) {
 	if !reflect.DeepEqual(applied, next.ManagedRuntimes) {
 		t.Fatal("recovery did not publish inventory")
 	}
+	// Recovery reopens managed admission, so files refresh without a config change.
+	s.configuration.RecoveryRequired = true
+	refreshed := false
+	s.fileSettingsChanged = func(config.Settings) { refreshed = !s.configuration.RecoveryRequired }
+	if _, err := s.RetryConfiguration(); err != nil || !refreshed {
+		t.Fatalf("recovery left file availability stale: %v", err)
+	}
 	st.loadErr = errors.New("corrupt")
 	_, _ = s.RetryConfiguration()
 	if _, err := s.ResetConfiguration(); err != nil {

@@ -38,9 +38,11 @@ export function runtimeConnectionModels(
   const primary = selectedModel(instance?.model);
   const speech = selectedModel(instance?.speechModel);
   const cleanup = selectedModel(instance?.cleanupModel);
+  const diarization = selectedModel(instance?.diarizationModel);
   const companions = [
     { name: "Speech model", model: speech },
     { name: "Cleanup model", model: cleanup },
+    { name: "Speaker model", model: diarization },
   ].flatMap(({ name, model }) => (model ? [{ name, model }] : []));
   const downloaded =
     !!instance &&
@@ -64,5 +66,12 @@ export function runtimeConnectionModels(
       ? "Models not downloaded"
       : `${missing[0]?.name ?? "Model"} not downloaded`;
   };
-  return { primary, speech, cleanup, downloaded, summary: summary() };
+  return {
+    primary,
+    speech,
+    cleanup,
+    diarization,
+    downloaded,
+    summary: summary(),
+  };
 }

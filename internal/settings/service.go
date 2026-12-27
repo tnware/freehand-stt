@@ -145,6 +145,16 @@ func (s *Service) RetryHoldShortcut() (SettingsDTO, error) {
 }
 
 func (s *Service) publishSettingsChange(old, next config.Settings, result SettingsDTO) {
+	s.publishSettings(old, next, result, fileSettingsDiffer(old, next))
+}
+
+// publishRecoveredSettings always refreshes files: leaving recovery restores
+// managed admission even when the reloaded configuration is identical.
+func (s *Service) publishRecoveredSettings(old, next config.Settings, result SettingsDTO) {
+	s.publishSettings(old, next, result, true)
+}
+
+func (s *Service) publishSettings(old, next config.Settings, result SettingsDTO, filesChanged bool) {
 	if s.managedChanged != nil {
 		s.managedChanged(slices.Clone(next.ManagedRuntimes))
 	}
@@ -154,7 +164,7 @@ func (s *Service) publishSettingsChange(old, next config.Settings, result Settin
 	if s.historyEnabledChanged != nil {
 		s.historyEnabledChanged(next.HistoryEnabled)
 	}
-	if s.fileSettingsChanged != nil {
+	if filesChanged && s.fileSettingsChanged != nil {
 		s.fileSettingsChanged(next)
 	}
 	if s.updateChecksChanged != nil {
@@ -163,6 +173,32 @@ func (s *Service) publishSettingsChange(old, next config.Settings, result Settin
 	if s.settingsChanged != nil {
 		s.settingsChanged(result)
 	}
+}
+
+// fileSettingsDiffer reports whether a save can change what the audio file task
+// offers. Its observer resolves the live endpoint, which the runtime manager
+// withholds while it saves inventory or checks files. An unrelated save must
+// not turn that pause into a lost capability. Runtime starts, stops and failures
+// have their own status events, and every request resolves its endpoint again.
+func fileSettingsDiffer(old, next config.Settings) bool {
+	return old.BaseURL != next.BaseURL ||
+		old.Model != next.Model ||
+		old.CompatibilityProfile != next.CompatibilityProfile ||
+		old.ModelProfile != next.ModelProfile ||
+		old.ManagedInstanceID != next.ManagedInstanceID ||
+		managedSelection(old) != managedSelection(next)
+}
+
+// managedSelection returns the audio file runtime without the fields that leave
+// its running process alone. Any other difference counts as a new selection.
+func managedSelection(v config.Settings) managedruntime.Instance {
+	for _, i := range v.ManagedRuntimes {
+		if v.ManagedInstanceID != "" && i.ID == v.ManagedInstanceID {
+			i.Name, i.AutoStart = "", false
+			return i
+		}
+	}
+	return managedruntime.Instance{}
 }
 
 func overlaySettingsDiffer(old, next config.Settings) bool {

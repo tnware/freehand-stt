@@ -130,6 +130,7 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
   },
   compatibilityProfile: ID.Generic,
   compatibilityProfiles: {
+    diarization: [],
     transcription: [],
     postProcessing: [],
     speech: [],
@@ -435,6 +436,7 @@ it("accepts a catalog-declared server-loaded model without a client model ID", (
       description: "Native server",
       available: true,
       capabilities: {
+        fileDiarization: false,
         nemoTranscriptionControls: false,
         speechInstructions: false,
         speechLanguage: false,

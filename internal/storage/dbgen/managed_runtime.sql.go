@@ -19,7 +19,7 @@ func (q *Queries) DeleteManagedInstance(ctx context.Context, id string) error {
 }
 
 const listManagedInstances = `-- name: ListManagedInstances :many
-SELECT id, name, provider, model, auto_start, speech_model, cleanup_model FROM managed_runtime_instances ORDER BY id LIMIT 9
+SELECT id, name, provider, model, auto_start, speech_model, cleanup_model, diarization_model FROM managed_runtime_instances ORDER BY id LIMIT 9
 `
 
 func (q *Queries) ListManagedInstances(ctx context.Context) ([]ManagedRuntimeInstance, error) {
@@ -39,6 +39,7 @@ func (q *Queries) ListManagedInstances(ctx context.Context) ([]ManagedRuntimeIns
 			&i.AutoStart,
 			&i.SpeechModel,
 			&i.CleanupModel,
+			&i.DiarizationModel,
 		); err != nil {
 			return nil, err
 		}
@@ -54,17 +55,22 @@ func (q *Queries) ListManagedInstances(ctx context.Context) ([]ManagedRuntimeIns
 }
 
 const putManagedInstance = `-- name: PutManagedInstance :exec
-INSERT INTO managed_runtime_instances(id,name,provider,model,auto_start,speech_model,cleanup_model) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,provider=excluded.provider,model=excluded.model,auto_start=excluded.auto_start,speech_model=excluded.speech_model,cleanup_model=excluded.cleanup_model
+INSERT INTO managed_runtime_instances(id,name,provider,model,auto_start,speech_model,cleanup_model,diarization_model)
+VALUES(?,?,?,?,?,?,?,?)
+ON CONFLICT(id) DO UPDATE SET name=excluded.name,provider=excluded.provider,model=excluded.model,
+    auto_start=excluded.auto_start,speech_model=excluded.speech_model,cleanup_model=excluded.cleanup_model,
+    diarization_model=excluded.diarization_model
 `
 
 type PutManagedInstanceParams struct {
-	ID           string
-	Name         string
-	Provider     string
-	Model        string
-	AutoStart    int64
-	SpeechModel  string
-	CleanupModel string
+	ID               string
+	Name             string
+	Provider         string
+	Model            string
+	AutoStart        int64
+	SpeechModel      string
+	CleanupModel     string
+	DiarizationModel string
 }
 
 func (q *Queries) PutManagedInstance(ctx context.Context, arg PutManagedInstanceParams) error {
@@ -76,6 +82,7 @@ func (q *Queries) PutManagedInstance(ctx context.Context, arg PutManagedInstance
 		arg.AutoStart,
 		arg.SpeechModel,
 		arg.CleanupModel,
+		arg.DiarizationModel,
 	)
 	return err
 }

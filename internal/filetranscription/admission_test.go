@@ -34,7 +34,7 @@ func TestShutdownIncludesAdmittedFileWorkerBeforeStartPublication(t *testing.T) 
 	entered, gate := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	release := func() { once.Do(func() { close(gate) }) }
-	service := NewService(source, func() (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }, client, nil, nil, nil, nil, func(status FileTranscriptionStatus) {
+	service := NewService(source, func(bool) (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }, client, nil, nil, nil, nil, func(status FileTranscriptionStatus) {
 		if status.Phase == FileTranscriptionUploading {
 			close(entered)
 			<-gate

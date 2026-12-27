@@ -162,9 +162,9 @@
   const recordingAvailability = $derived(
     engineState ??
       manualVoiceAvailability(
-          voiceConnection,
-          session.editor.voiceConnectionChecked,
-        ),
+        voiceConnection,
+        session.editor.voiceConnectionChecked,
+      ),
   );
   function startRuntime() {
     if (instanceID) void session.runtime.run(instanceID, "Start");
@@ -431,19 +431,19 @@
       >
         {#snippet actions()}
           {#if !workbench?.primaryVisible}<WorkflowSettingsButton
-            label={inputMode === "file"
-              ? "Audio file settings"
-              : inputMode === "tts"
-                ? "Text to speech settings"
-                : "Voice settings"}
-            disabled={!session.editor.draft || session.editor.saving}
-            onclick={() =>
-              inputMode === "file"
-                ? onOpenServerSettings()
+              label={inputMode === "file"
+                ? "Audio file settings"
                 : inputMode === "tts"
-                  ? onOpenSpeechSettings()
-                  : onOpenSettingsSection("voice-transcription")}
-          />{/if}
+                  ? "Text to speech settings"
+                  : "Voice settings"}
+              disabled={!session.editor.draft || session.editor.saving}
+              onclick={() =>
+                inputMode === "file"
+                  ? onOpenServerSettings()
+                  : inputMode === "tts"
+                    ? onOpenSpeechSettings()
+                    : onOpenSettingsSection("voice-transcription")}
+            />{/if}
         {/snippet}
       </PaneHeader>
       {#if inputMode === "voice" && session.editor.draft && !readiness?.initialSetup}
@@ -484,6 +484,7 @@
             starting={session.files.starting}
             cancelling={session.files.cancelling}
             clearing={session.files.clearing}
+            bind:labelSpeakers={session.files.labelSpeakers}
             blocked={voiceActive || ttsWorking
               ? "Finish the current job first"
               : engineState?.blocked
@@ -595,6 +596,9 @@
             <div class="task-main">
               {#if session.editor.draft && inputMode !== "tts" && !stage && (!showReadiness || (inputMode === "file" ? session.files.status.transcript : session.dictation.status.transcript))}
                 <CurrentResult
+                  speakers={inputMode === "file"
+                    ? session.files.speakers
+                    : undefined}
                   live={inputMode === "voice" &&
                     session.dictation.status.live &&
                     (session.dictation.status.state === "recording" ||
@@ -794,12 +798,8 @@
                     {/snippet}
                   </ReadinessPanel>
                 {:else if !runtimeSettings?.historyEnabled && !(workbench?.bottomVisible && workbench.tab === "recent")}
-                  <div
-                    class="history-note"
-                  >
-                    <span
-                      >History is off. Only the latest result is kept.</span
-                    >
+                  <div class="history-note">
+                    <span>History is off. Only the latest result is kept.</span>
                     <button
                       type="button"
                       class="text-accent-text underline-offset-2 hover:underline"

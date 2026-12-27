@@ -15,6 +15,9 @@ func testInstance() managedruntime.Instance {
 }
 func readyManagedEndpoint(i managedruntime.Instance, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
 	c, err := managedruntime.Qualify(i.Provider, i.Model, role)
+	if role == compatibility.Transcription && i.DiarizationModel == "" {
+		c.Behavior.Capabilities.FileDiarization = false
+	}
 	return managedruntime.ResolvedEndpoint{InstanceID: i.ID, Provider: i.Provider, CatalogModel: i.Model, Generation: 1, BaseURL: "http://127.0.0.1:43210/v1", Model: "served-model", Contract: c}, err
 }
 func TestManagedFilesDoNotOverrideManualVoice(t *testing.T) {

@@ -136,7 +136,7 @@ func TestFileProcessingOutcomes(t *testing.T) {
 					processor = postprocess.New(client, slog.New(slog.NewTextHandler(&processingLogs, nil)))
 				}
 				input := &processingInput{}
-				service := NewService(settings.Source(func() config.Settings { return cfg }), settings.ProfileSource(func() (settings.RequestProfile, error) {
+				service := NewService(settings.Source(func() config.Settings { return cfg }), settings.FileProfileSource(func(bool) (settings.RequestProfile, error) {
 					p := settings.RequestProfile{Settings: cfg, PostProcessingCredential: "[REDACTED]"}
 					if mode == "managed-unavailable" {
 						p.PostProcessingUnavailable = settings.ErrManagedUnavailable

@@ -129,20 +129,29 @@ export class LocalSetup {
    */
   async #restore(plan: LocalSetupPlan) {
     const saved = plan.instance?.instance;
-    if (!plan.stopFirst || !saved) return;
+    if (!saved) return;
+    // Even a stopped engine must remain startable after an optional speaker
+    // model fails to download. Only restart an engine we stopped ourselves.
+    const addingSpeakers =
+      !!plan.diarizationModel &&
+      plan.diarizationModel !== saved.diarizationModel;
+    if (!plan.stopFirst && !addingSpeakers) return;
     const row = await this.runtime.settled(saved.id);
     if (this.#disposed || !row || row.status.state === "running") return;
     if (
       row.instance.model !== saved.model ||
       (row.instance.speechModel ?? "") !== (saved.speechModel ?? "") ||
       (row.instance.cleanupModel ?? "") !== (saved.cleanupModel ?? "") ||
+      (row.instance.diarizationModel ?? "") !==
+        (saved.diarizationModel ?? "") ||
       row.instance.autoStart !== saved.autoStart
     ) {
       if (!(await this.runtime.saveInstance({ ...saved }))) return;
       await this.runtime.settled(saved.id);
     }
-    if (this.#disposed) return;
-    if (this.#released) await this.#select(Purpose.Transcription, this.#released);
+    if (this.#disposed || !plan.stopFirst) return;
+    if (this.#released)
+      await this.#select(Purpose.Transcription, this.#released);
     this.#released = "";
     await this.runtime.run(saved.id, "Start");
     await this.runtime.settled(saved.id);
@@ -268,6 +277,7 @@ export class LocalSetup {
       model: plan.model,
       ...(plan.speechModel ? { speechModel: plan.speechModel } : {}),
       cleanupModel: plan.cleanupModel,
+      diarizationModel: plan.diarizationModel,
       autoStart: plan.autoStart,
     };
     if (
@@ -275,6 +285,7 @@ export class LocalSetup {
       saved.model !== next.model ||
       (saved.speechModel ?? "") !== (next.speechModel ?? "") ||
       (saved.cleanupModel ?? "") !== plan.cleanupModel ||
+      (saved.diarizationModel ?? "") !== plan.diarizationModel ||
       saved.autoStart !== next.autoStart
     )
       await operate(() => this.runtime.saveInstance(next));

@@ -10,18 +10,29 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
+	"github.com/tnware/freehand-stt/internal/settings"
 	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/diarization"
 	"go.tnw.sh/freehand/inference"
 )
 
 // StartFileTranscription uploads the selected file using completed or streamed
 // response mode while keeping the file path and bytes out of the renderer.
 func (s *Service) StartFileTranscription(stream bool) error {
+	return s.startFileTranscription(stream, false)
+}
+
+// StartFileTranscriptionWithSpeakers opts into one completed request for
+// attribution. No second upload, streaming retry or cleanup is performed.
+func (s *Service) StartFileTranscriptionWithSpeakers() error {
+	return s.startFileTranscription(false, true)
+}
+
+func (s *Service) startFileTranscription(stream, withSpeakers bool) error {
 	if s.closed.Load() {
 		return errors.New("application is shutting down")
 	}
@@ -49,7 +60,7 @@ func (s *Service) StartFileTranscription(stream bool) error {
 		return errors.New("choose an audio file first")
 	}
 
-	profile, err := s.captureRequestProfile()
+	profile, err := s.captureRequestProfile(withSpeakers)
 	if err != nil {
 		return err
 	}
@@ -57,13 +68,18 @@ func (s *Service) StartFileTranscription(stream bool) error {
 		profile.STTCredential = ""
 		profile.PostProcessingCredential = ""
 	}()
+	if withSpeakers {
+		if !fileDiarizationAvailable(profile.Settings) {
+			return errors.New("the selected audio file model is unavailable or does not support speaker labels")
+		}
+		profile.Settings.PostProcessing.Enabled = false
+		profile.PostProcessingCredential = ""
+	}
 	cfg := profile.Settings
 	file, info, err := selection.open()
 	if err != nil {
 		return err
 	}
-	key := profile.STTCredential
-	processingKey := profile.PostProcessingCredential
 	ctx, cancel := s.operationContext()
 	done := make(chan struct{})
 
@@ -72,8 +88,6 @@ func (s *Service) StartFileTranscription(stream bool) error {
 		s.fileMu.Unlock()
 		cancel()
 		_ = file.Close()
-		key = ""
-		processingKey = ""
 		return errors.New("the selected audio file changed before transcription started")
 	}
 	s.fileGeneration++
@@ -89,13 +103,14 @@ func (s *Service) StartFileTranscription(stream bool) error {
 	s.fileLastPublish = time.Time{}
 	s.workers.Add(1)
 	s.fileStatus = FileTranscriptionStatus{
-		Generation: generation,
-		Phase:      FileTranscriptionUploading,
-		FileName:   info.Name(),
-		FileSize:   info.Size(),
-		Streaming:  effectiveStream,
-		Message:    "Uploading audio",
-		CanCancel:  true,
+		Generation:           generation,
+		Phase:                FileTranscriptionUploading,
+		FileName:             info.Name(),
+		FileSize:             info.Size(),
+		Streaming:            effectiveStream,
+		DiarizationRequested: withSpeakers,
+		Message:              "Uploading audio",
+		CanCancel:            true,
 	}
 	s.resetFileTranscriptLocked("")
 	s.applyFileStreamingCapabilityLocked(&s.fileStatus, cfg)
@@ -105,14 +120,32 @@ func (s *Service) StartFileTranscription(stream bool) error {
 	s.publishFileStatus(changed, status)
 	s.log().Info("audio file transcription started", "generation", generation, "server", connectionServer(cfg.BaseURL), "bytes", info.Size(), "streaming_requested", stream, "streaming_effective", effectiveStream, "timeout_seconds", cfg.FileTranscriptionTimeoutSeconds, "post_processing_timeout_seconds", cfg.PostProcessing.TimeoutSeconds)
 
+	job := fileJob{
+		generation: generation, file: file, size: info.Size(), profile: profile,
+		stream: effectiveStream, withSpeakers: withSpeakers, done: done,
+	}
 	go func() {
 		defer s.workers.Done()
-		s.runFileTranscription(ctx, generation, file, info.Size(), key, processingKey, cfg, effectiveStream, done, profile.PostProcessingUnavailable)
+		defer cancel()
+		s.runFileTranscription(ctx, job)
 	}()
 	return nil
 }
 
-func (s *Service) runFileTranscription(ctx context.Context, generation uint64, file *os.File, size int64, key, processingKey string, cfg config.Settings, stream bool, done chan struct{}, processingUnavailable error) {
+type fileJob struct {
+	generation   uint64
+	file         *os.File
+	size         int64
+	profile      settings.RequestProfile
+	stream       bool
+	withSpeakers bool
+	done         chan struct{}
+}
+
+func (s *Service) runFileTranscription(ctx context.Context, job fileJob) {
+	generation, file, size := job.generation, job.file, job.size
+	cfg, stream, done := job.profile.Settings, job.stream, job.done
+	key, processingKey := job.profile.STTCredential, job.profile.PostProcessingCredential
 	started := time.Now()
 	startedAt := started.UTC()
 	responseMode := history.HistoryResponseCompleted
@@ -154,13 +187,14 @@ func (s *Service) runFileTranscription(ctx context.Context, generation uint64, f
 		requestCtx, requestCancel := context.WithTimeout(ctx, time.Duration(cfg.FileTranscriptionTimeoutSeconds)*time.Second)
 		defer requestCancel()
 		result, err := s.client.TranscribeFile(requestCtx, inference.FileTranscriptionRequest{
-			Endpoint: inference.Endpoint{BaseURL: cfg.BaseURL, AllowInsecureHTTP: cfg.AllowInsecureHTTP, APIKey: key, Headers: cfg.Headers},
-			Model:    cfg.Model,
-			Language: cfg.Language,
-			Filename: filepath.Base(file.Name()),
-			Size:     size,
-			Reader:   io.LimitReader(file, size),
-			Stream:   streaming,
+			Endpoint:    inference.Endpoint{BaseURL: cfg.BaseURL, AllowInsecureHTTP: cfg.AllowInsecureHTTP, APIKey: key, Headers: cfg.Headers},
+			Model:       cfg.Model,
+			Language:    cfg.Language,
+			Filename:    filepath.Base(file.Name()),
+			Size:        size,
+			Reader:      io.LimitReader(file, size),
+			Stream:      streaming,
+			Diarization: job.withSpeakers,
 			Callbacks: inference.FileTranscriptionCallbacks{
 				UploadProgress: func(sent, _ int64) { s.updateFileUpload(generation, sent, false) },
 				UploadComplete: func() {
@@ -234,7 +268,7 @@ func (s *Service) runFileTranscription(ctx context.Context, generation uint64, f
 	processingFallback := false
 	processingFallbackKind := ""
 	historyID := uint64(0)
-	if text != "" && s.history != nil {
+	if !job.withSpeakers && text != "" && s.history != nil {
 		historyID = s.history.Begin(text, history.HistoryTranscribed, details.Processing.Requested, time.Now().UTC(), details)
 	}
 	if err == nil && text != "" && cfg.PostProcessing.Enabled {
@@ -258,7 +292,7 @@ func (s *Service) runFileTranscription(ctx context.Context, generation uint64, f
 		if details.Transcription != nil {
 			detectedLanguages = details.Transcription.DetectedLanguages
 		}
-		processingErr = processingUnavailable
+		processingErr = job.profile.PostProcessingUnavailable
 		if processingErr == nil {
 			processingErr = postprocess.ValidateLanguage(cfg.PostProcessing, cfg.Language, detectedLanguages)
 		}
@@ -284,15 +318,25 @@ func (s *Service) runFileTranscription(ctx context.Context, generation uint64, f
 		text = processing.Text
 	}
 
+	var labelled string
+	var speakers *diarization.Result
+	if job.withSpeakers && err == nil && text != "" {
+		speakers, labelled = speakerPresentation(transcription.Diarization)
+	}
+	available := fileDiarizationAvailable(s.current())
 	s.fileMu.Lock()
 	if s.closed.Load() || s.fileStatus.Generation != generation {
 		s.fileMu.Unlock()
 		s.log().Info("audio file transcription cancelled", "generation", generation, "duration_ms", time.Since(started).Milliseconds(), "outcome", "cancelled", "error_kind", "cancelled")
 		return
 	}
+	s.fileStatus.DiarizationAvailable = available
+	if job.withSpeakers && (ctx.Err() != nil || s.fileStatus.Phase == FileTranscriptionCancelling) {
+		err = context.Canceled
+	}
 	s.fileCancel = nil
 	if err != nil {
-		if errors.Is(ctx.Err(), context.Canceled) {
+		if errors.Is(ctx.Err(), context.Canceled) || s.fileStatus.Phase == FileTranscriptionCancelling {
 			s.fileStatus.Phase = FileTranscriptionSelected
 			s.fileStatus.Message = "Transcription cancelled"
 			s.replaceFileTranscriptLocked("")
@@ -331,6 +375,17 @@ func (s *Service) runFileTranscription(ctx context.Context, generation uint64, f
 			s.fileStatus.Message = "No speech detected"
 		} else {
 			s.fileStatus.Message = "Transcription complete"
+		}
+		if job.withSpeakers && text != "" {
+			if speakers != nil {
+				s.fileSpeakers = speakers
+				s.fileStatus.SpeakerRevision = 1
+			} else {
+				s.fileStatus.Message = "Speaker labels were unavailable. The original transcript is ready to copy."
+			}
+			if s.history != nil {
+				s.fileSpeakerHistoryID = s.history.RetainSpeakerFile(text, labelled, details)
+			}
 		}
 		s.fileStatus.CanStart = true
 		s.fileStatus.CanCancel = false

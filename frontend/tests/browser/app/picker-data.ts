@@ -10,6 +10,7 @@ export function configurePickerFixture(settings: Settings) {
       "Use the standard transcription options supported by this connection.",
     reasoningOffRequired: false,
     capabilities: {
+      fileDiarization: false,
       nemoTranscriptionControls: false,
       realtime: false,
       serverLoadedModel: false,

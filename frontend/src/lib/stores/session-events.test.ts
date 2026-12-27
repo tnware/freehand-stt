@@ -187,6 +187,96 @@ describe("shared session event composition", () => {
     }
   });
 
+  it("refreshes retained labels once per accepted speaker revision", async () => {
+    const TranscriptHistory = vi.fn(() => CancellablePromise.resolve([]));
+    const session = new Session(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        history: { TranscriptHistory },
+        files: {
+          CurrentFileSpeakers: (generation) =>
+            CancellablePromise.resolve({
+              generation,
+              revision: 2,
+              speakers: [],
+              turns: [],
+              activity: [],
+            }),
+        },
+      }),
+    );
+    const events = eventSource();
+    const off = subscribeSessionEvents(session, events.on);
+    try {
+      const status = {
+        ...streaming,
+        streaming: false,
+        canCancel: false,
+        phase: FileTranscriptionPhase.FileTranscriptionCompleted,
+        diarizationRequested: true,
+        speakerRevision: 1,
+      };
+      events.emit("file-transcription:status", status);
+      const edited = { ...status, speakerRevision: 2, transcript: "" };
+      events.emit("file-transcription:status", edited);
+      events.emit("file-transcription:status", edited);
+      events.emit("file-transcription:status", status);
+      expect(TranscriptHistory).toHaveBeenCalledTimes(2);
+      expect(session.files.status.transcript).toBe(status.transcript);
+      await vi.waitFor(() =>
+        expect(session.files.speakers?.result?.revision).toBe(2),
+      );
+    } finally {
+      off();
+      session.dispose();
+    }
+  });
+
+  it("recovers a full snapshot if a speaker edit arrives before the completed result", async () => {
+    const completed = {
+      ...streaming,
+      generation: streaming.generation + 1,
+      phase: FileTranscriptionPhase.FileTranscriptionCompleted,
+      canCancel: false,
+      canCopy: true,
+      streaming: false,
+      transcript: "different recording",
+      speakerRevision: 2,
+    };
+    const CurrentFileTranscription = vi.fn(() =>
+      CancellablePromise.resolve(completed),
+    );
+    const session = new Session(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        files: {
+          CurrentFileTranscription,
+          CurrentFileSpeakers: (generation) =>
+            CancellablePromise.resolve({
+              generation,
+              revision: 2,
+              speakers: [],
+              turns: [],
+              activity: null,
+            }),
+        },
+      }),
+    );
+    const events = eventSource();
+    const off = subscribeSessionEvents(session, events.on);
+    try {
+      events.emit("file-transcription:status", streaming);
+      events.emit("file-transcription:status", {
+        ...completed,
+        transcript: "",
+      });
+      expect(CurrentFileTranscription).toHaveBeenCalledTimes(1);
+      expect(session.files.status).toEqual(streaming);
+      await vi.waitFor(() => expect(session.files.status).toEqual(completed));
+    } finally {
+      off();
+      session.dispose();
+    }
+  });
+
   it("routes a delta gap to the file owner's authoritative snapshot", async () => {
     const snapshot =
       CancellablePromise.withResolvers<FileTranscriptionStatus>();
@@ -286,6 +376,11 @@ describe("shared session event composition", () => {
     const session = new Session(
       serviceWithStatus(() => CancellablePromise.resolve(idle)),
     );
+    session.editor.applySettingsSnapshot({
+      ...settings,
+      managedInstanceID: "local",
+    });
+    const refresh = vi.spyOn(session.files, "refresh").mockResolvedValue();
     const events = eventSource();
     const off = subscribeSessionEvents(session, events.on);
     const status: SessionEventMap["managed-runtime:status"] = {
@@ -316,6 +411,13 @@ describe("shared session event composition", () => {
     };
     events.emit("managed-runtime:status", status);
     expect(session.runtime.statusFor("local")).toEqual(status);
+    events.emit("managed-runtime:status", status);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    events.emit("managed-runtime:status", {
+      ...status,
+      status: { ...status.status, selectedDiarizationModel: "synthetic" },
+    });
+    expect(refresh).toHaveBeenCalledTimes(2);
     off();
     events.emit("managed-runtime:status", {
       ...status,
@@ -323,6 +425,150 @@ describe("shared session event composition", () => {
     });
     expect(session.runtime.statusFor("local")?.status.state).toBe("running");
     session.dispose();
+  });
+
+  it("keeps speaker choices through saves and catalog checks but clears them on stop or a new file", async () => {
+    let selected: FileTranscriptionStatus = {
+      ...streaming,
+      phase: FileTranscriptionPhase.FileTranscriptionSelected,
+      streaming: false,
+      transcriptRevision: 0,
+      transcript: "",
+      canStart: true,
+      canCancel: false,
+      diarizationAvailable: true,
+    };
+    let available = true;
+    const CurrentFileTranscription = vi.fn(() =>
+      CancellablePromise.resolve({
+        ...selected,
+        diarizationAvailable: available,
+      }),
+    );
+    const StartFileTranscription = vi.fn(() => CancellablePromise.resolve());
+    const StartFileTranscriptionWithSpeakers = vi.fn(() =>
+      CancellablePromise.resolve(),
+    );
+    const session = new Session(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        files: {
+          CurrentFileTranscription,
+          StartFileTranscription,
+          StartFileTranscriptionWithSpeakers,
+        },
+      }),
+    );
+    const events = eventSource();
+    const off = subscribeSessionEvents(session, events.on);
+    const instance = {
+      id: "local",
+      name: "Local",
+      provider: ProviderID.NeMoSpeechCPP,
+      model: "nemotron-3.5",
+      diarizationModel: "sortformer",
+      autoStart: false,
+    };
+    const running: SessionEventMap["managed-runtime:status"] = {
+      instance,
+      activeModel: "served-model",
+      status: {
+        acquisition: { phase: "", bytes: 0, totalBytes: 0 },
+        operation: { id: 0, kind: "", model: "", outcome: "", error: "" },
+        supported: true,
+        state: "running",
+        enabled: true,
+        selectedModel: instance.model,
+        selectedDiarizationModel: instance.diarizationModel,
+        realtime: true,
+        backend: "cpu",
+        version: "v0.1.0",
+        progress: -1,
+        updateAvailable: false,
+        phase: "",
+        error: "",
+        models: [],
+      },
+    };
+    const saved = {
+      ...settings,
+      managedInstanceID: instance.id,
+      managedRuntimes: [instance],
+    };
+    try {
+      events.emit("settings:changed", saved);
+      events.emit("file-transcription:status", selected);
+      events.emit("managed-runtime:status", running);
+      await vi.waitFor(() =>
+        expect(CurrentFileTranscription).toHaveBeenCalledTimes(1),
+      );
+      session.files.labelSpeakers = true;
+
+      // The backend sends exactly these two events for "Start when Freehand
+      // launches". Neither may drop the choice or fetch the transcript again.
+      const autoStart = { ...instance, autoStart: true };
+      events.emit("settings:changed", {
+        ...saved,
+        managedRuntimes: [autoStart],
+      });
+      events.emit("managed-runtime:status", {
+        ...running,
+        instance: autoStart,
+      });
+      expect(CurrentFileTranscription).toHaveBeenCalledTimes(1);
+      expect(session.files.labelSpeakers).toBe(true);
+      await session.files.startFileTranscription();
+      expect(StartFileTranscriptionWithSpeakers).toHaveBeenCalledOnce();
+      expect(StartFileTranscription).not.toHaveBeenCalled();
+
+      // Checking a running model leaves the choice untouched. A new file
+      // picked mid-check needs one refresh after that same model is ready.
+      const checking = {
+        ...running,
+        status: { ...running.status, phase: "catalog" },
+      };
+      events.emit("managed-runtime:status", checking);
+      events.emit("managed-runtime:status", running);
+      expect(CurrentFileTranscription).toHaveBeenCalledTimes(1);
+      expect(session.files.labelSpeakers).toBe(true);
+      events.emit("managed-runtime:status", checking);
+      selected = { ...selected, generation: selected.generation + 1 };
+      events.emit("file-transcription:status", {
+        ...selected,
+        diarizationAvailable: false,
+      });
+      events.emit("managed-runtime:status", checking);
+      expect(CurrentFileTranscription).toHaveBeenCalledTimes(1);
+      events.emit("managed-runtime:status", running);
+      await vi.waitFor(() =>
+        expect(session.files.status.diarizationAvailable).toBe(true),
+      );
+      expect(CurrentFileTranscription).toHaveBeenCalledTimes(2);
+      expect(session.files.labelSpeakers).toBe(false);
+      session.files.labelSpeakers = true;
+
+      available = false;
+      events.emit("managed-runtime:status", {
+        ...running,
+        instance: autoStart,
+        activeModel: "",
+        status: { ...running.status, state: "stopped" },
+      });
+      await vi.waitFor(() =>
+        expect(session.files.status.diarizationAvailable).toBe(false),
+      );
+      expect(session.files.labelSpeakers).toBe(false);
+
+      // Returning capability does not opt the file in again.
+      available = true;
+      events.emit("managed-runtime:status", running);
+      await vi.waitFor(() =>
+        expect(session.files.status.diarizationAvailable).toBe(true),
+      );
+      expect(session.files.labelSpeakers).toBe(false);
+    } finally {
+      off();
+      session.dispose();
+    }
   });
 });
 import { ProviderID } from "$bindings/managedruntime";

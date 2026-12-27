@@ -63,6 +63,9 @@ func TestManagedUpgradePreservesManualState(t *testing.T) {
 			if got.LiveInsert {
 				t.Fatal("upgrade enabled live insertion for an existing user")
 			}
+			if got.ManagedRuntimes[0].DiarizationModel != "" {
+				t.Fatal("upgrade opted an existing installation into speaker identification")
+			}
 			if got.Language != "fr" || got.VoiceTranscription.Language != "de" {
 				t.Fatal("task languages lost")
 			}

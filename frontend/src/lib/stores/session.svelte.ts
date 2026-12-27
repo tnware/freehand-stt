@@ -117,6 +117,7 @@ export class Session {
     if (this.#disposed) return;
     this.#disposed = true;
     this.resources.dispose();
+    this.files.dispose();
     this.localSetup.dispose();
     this.runtime.dispose();
     this.speech.draft = "";

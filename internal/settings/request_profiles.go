@@ -35,11 +35,22 @@ func (source ProfileSource) Capture() (RequestProfile, error) { return source() 
 func CurrentSource(service *Service) Source { return service.effectiveCurrent }
 
 func DictationProfiles(service *Service) ProfileSource {
-	return func() (RequestProfile, error) { return service.captureProfile(true) }
+	return func() (RequestProfile, error) { return service.captureProfile(voiceRequest) }
 }
 
-func RequestProfiles(service *Service) ProfileSource {
-	return service.captureRequestProfile
+// FileProfileSource captures just the credentials used by one file operation.
+// Speaker attribution always applies to the original transcript.
+type FileProfileSource func(withSpeakers bool) (RequestProfile, error)
+
+func (source FileProfileSource) Capture() (RequestProfile, error) { return source(false) }
+
+func RequestProfiles(service *Service) FileProfileSource {
+	return func(withSpeakers bool) (RequestProfile, error) {
+		if withSpeakers {
+			return service.captureProfile(speakerFileRequest)
+		}
+		return service.captureProfile(fileRequest)
+	}
 }
 
 type TextToSpeechProfile struct {
@@ -87,9 +98,15 @@ func cloneHeaders(m map[string]string) map[string]string {
 	return o
 }
 
-func (s *Service) captureRequestProfile() (RequestProfile, error) { return s.captureProfile(false) }
+type transcriptionRequest uint8
 
-func (s *Service) captureProfile(dictation bool) (RequestProfile, error) {
+const (
+	fileRequest transcriptionRequest = iota
+	speakerFileRequest
+	voiceRequest
+)
+
+func (s *Service) captureProfile(request transcriptionRequest) (RequestProfile, error) {
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	if s.closed.Load() {
@@ -99,6 +116,12 @@ func (s *Service) captureProfile(dictation bool) (RequestProfile, error) {
 		return RequestProfile{}, errors.New("saved settings must be recovered before transcription can start")
 	}
 	profile := RequestProfile{Settings: s.current()}
+	dictation := request == voiceRequest
+	if request == speakerFileRequest {
+		// Cleanup rewrites words, invalidating both timing and attribution. Do not
+		// resolve the cleanup model or access its credential for this request.
+		profile.Settings.PostProcessing.Enabled = false
+	}
 	var managedErr error
 	profile.Settings, managedErr = s.managedSettings(profile.Settings, dictation)
 	if managedErr != nil {
