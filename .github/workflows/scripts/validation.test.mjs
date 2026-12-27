@@ -50,6 +50,9 @@ test("README-only changes skip application and site workloads", (t) => {
 for (const [path, app, site] of [
   ["site/src/pages/index.astro", false, true],
   ["branding/README.md", false, false],
+  ["AGENTS.md", false, false],
+  ["CONTRIBUTING.md", false, false],
+  ["THIRD_PARTY_NOTICES.md", true, false],
   ["frontend/src/App.svelte", true, false],
   ["build/scripts/compatibility/catalog_test.go", true, true],
   ["build/scripts/compatibility/main.go", true, true],

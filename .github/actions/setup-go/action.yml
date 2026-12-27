@@ -5,6 +5,9 @@ inputs:
   scope:
     description: 'Workload cache namespace: go, storage, frontend, windows, macos, or site.'
     required: true
+  save:
+    description: Save caches after the job. Set only by workflows that run on main, never by CI.
+    default: 'false'
 
 outputs:
   bin-dir:
@@ -13,9 +16,6 @@ outputs:
   toolchain:
     description: Actual Go toolchain version reported by go env GOVERSION.
     value: ${{ steps.go-env.outputs.toolchain }}
-  dependencies-cache-hit:
-    description: Whether the exact immutable module/tool cache was restored.
-    value: ${{ steps.dependencies.outputs.cache-hit }}
 
 runs:
   using: composite
@@ -66,6 +66,12 @@ runs:
         fi
         toolchain="$(go env GOVERSION)"
         target="$(go env GOOS)-$(go env GOARCH)"
+        # Read the pin without downloading modules, which are not restored yet.
+        wails="$(awk '$1 == "github.com/wailsapp/wails/v3" { print $2 }' go.mod | tr -d '\r')"
+        if [[ -z "$wails" ]]; then
+          printf '%s\n' '::error::go.mod does not pin github.com/wailsapp/wails/v3'
+          exit 1
+        fi
         # Forward slashes work for both cache paths and GITHUB_PATH on Windows.
         module_dir="${module_dir//\\//}"
         build_dir="${build_dir//\\//}"
@@ -75,34 +81,58 @@ runs:
           printf 'build-dir=%s\n' "$build_dir"
           printf 'bin-dir=%s\n' "$bin_dir"
           printf 'toolchain=%s\n' "$toolchain"
-          printf 'prefix=freehand-go-v1-%s-%s-%s-%s\n' "$CACHE_SCOPE" "$RUNNER_PLATFORM" "$target" "$toolchain"
+          printf 'wails=%s\n' "$wails"
+          printf 'prefix=freehand-go-v2-%s-%s-%s-%s\n' "$CACHE_SCOPE" "$RUNNER_PLATFORM" "$target" "$toolchain"
         } >> "$GITHUB_OUTPUT"
         printf '%s\n' "$bin_dir" >> "$GITHUB_PATH"
 
-    # Keep modules and installed CLIs together, separate from compiled packages.
-    # No partial restores: a changed Wails/sqlc pin must not expose an old CLI.
-    # Successful jobs save these paths in the action's post step, after installs.
-    - name: Restore immutable Go dependencies and tools
-      id: dependencies
+    # Only main saves (Cache, and Pages for its own scope), so every PR restores
+    # one shared set. A PR's own caches are invisible to other PRs and only use up quota.
+    #
+    # The Wails CLI is keyed by its exact version with no fallback, so a changed
+    # pin never exposes an old CLI and other dependency updates keep the new one.
+    - name: Restore the pinned Wails CLI
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.go-env.outputs.bin-dir }}
+        key: ${{ steps.go-env.outputs.prefix }}-wails-${{ steps.go-env.outputs.wails }}
+    - name: Restore and save the pinned Wails CLI
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: |
-          ${{ steps.go-env.outputs.module-dir }}
-          ${{ steps.go-env.outputs.bin-dir }}
-        key: ${{ steps.go-env.outputs.prefix }}-deps-${{ hashFiles('go.mod', 'go.sum', 'build/scripts/storage/main.go', '.github/workflows/ci.yml') }}
-        enableCrossOsArchive: false
+        path: ${{ steps.go-env.outputs.bin-dir }}
+        key: ${{ steps.go-env.outputs.prefix }}-wails-${{ steps.go-env.outputs.wails }}
 
-    # Source hashes refresh compiled packages without a new archive on every
-    # rerun or docs-only commit. Prefix restores never cross workload, platform,
-    # or toolchain. Go validates reused entries itself. GitHub isolates PR writes
-    # while allowing PRs to restore main's warm caches. Source revisions consume
-    # quota until eviction; measure Windows restore costs rather than assuming a win.
-    - name: Restore refreshable Go compiled packages
+    # Module directories are named by version and checked against go.sum, so an
+    # older set is a safe starting point. Saving starts clean to stay small.
+    - name: Restore Go modules
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.go-env.outputs.module-dir }}
+        key: ${{ steps.go-env.outputs.prefix }}-modules-${{ hashFiles('go.mod', 'go.sum', 'build/scripts/storage/main.go') }}
+        restore-keys: ${{ steps.go-env.outputs.prefix }}-modules-
+    - name: Restore and save Go modules
+      if: inputs.save == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.go-env.outputs.module-dir }}
+        key: ${{ steps.go-env.outputs.prefix }}-modules-${{ hashFiles('go.mod', 'go.sum', 'build/scripts/storage/main.go') }}
+
+    # Compiled packages are mostly dependencies, so they are refreshed with the
+    # dependencies rather than on each source change. Go validates every entry.
+    # Prefix restores never cross workload, platform, or toolchain.
+    - name: Restore compiled Go packages
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.go-env.outputs.build-dir }}
+        key: ${{ steps.go-env.outputs.prefix }}-build-${{ hashFiles('go.mod', 'go.sum', 'build/scripts/storage/main.go') }}
+        restore-keys: ${{ steps.go-env.outputs.prefix }}-build-
+    - name: Restore and save compiled Go packages
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.go-env.outputs.build-dir }}
-        key: ${{ steps.go-env.outputs.prefix }}-build-${{ hashFiles('go.mod', 'go.sum', 'build/scripts/storage/main.go', '.github/workflows/ci.yml') }}-${{ hashFiles('*.go', 'internal/**/*.go', 'internal/**/*.m', 'internal/**/*.h', 'internal/**/*.sql', 'build/scripts/**/*.go', 'sqlc.yaml', 'sqlc.yml', 'Taskfile.yml', 'build/**/*.yml', 'frontend/src/**', 'frontend/package.json', 'frontend/package-lock.json', '.github/workflows/*.yml', '.github/actions/setup-go/action.yml') }}
-        restore-keys: |
-          ${{ steps.go-env.outputs.prefix }}-build-${{ hashFiles('go.mod', 'go.sum', 'build/scripts/storage/main.go', '.github/workflows/ci.yml') }}-
-          ${{ steps.go-env.outputs.prefix }}-build-
-        enableCrossOsArchive: false
+        key: ${{ steps.go-env.outputs.prefix }}-build-${{ hashFiles('go.mod', 'go.sum', 'build/scripts/storage/main.go') }}

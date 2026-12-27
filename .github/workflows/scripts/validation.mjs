@@ -12,7 +12,8 @@ function changes() {
   // Diff failure (including an unavailable baseline) fails the job, never skips it.
   const files = execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"], { encoding: "utf8" }).split("\0").filter(Boolean);
   // Only known prose/site inputs are exempt; unknown paths fail toward coverage.
-  const app = files.some((path) => !path.startsWith("site/") && path !== "README.md" && path !== "branding/README.md");
+  const prose = ["README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "TRADEMARKS.md", "branding/README.md"];
+  const app = files.some((path) => !path.startsWith("site/") && !prose.includes(path));
   const site = files.some((path) =>
     ["site/", ".github/", "build/scripts/compatibility/", "branding/providers/"].some((prefix) => path.startsWith(prefix)) ||
     ["branding/freehand-mark.svg", "go.mod", "go.sum"].includes(path),

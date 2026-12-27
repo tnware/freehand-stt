@@ -27,6 +27,7 @@ jobs:
       - uses: ./.github/actions/setup-go
         with:
           scope: site
+          save: ${{ inputs.upload && github.ref == 'refs/heads/main' }}
       - name: Verify app and public backend catalog agree
         run: go test ./build/scripts/compatibility
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0

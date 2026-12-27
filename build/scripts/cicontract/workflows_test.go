@@ -1,6 +1,7 @@
 package cicontract
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,9 +29,10 @@ type job struct {
 		} `yaml:"matrix"`
 	} `yaml:"strategy"`
 	Steps []struct {
-		Run  string         `yaml:"run"`
-		Uses string         `yaml:"uses"`
-		With map[string]any `yaml:"with"`
+		Run  string            `yaml:"run"`
+		Uses string            `yaml:"uses"`
+		With map[string]any    `yaml:"with"`
+		Env  map[string]string `yaml:"env"`
 	} `yaml:"steps"`
 }
 
@@ -80,6 +82,45 @@ func TestValidationAlwaysReportsAndIncludesSelectedWorkloads(t *testing.T) {
 		if !slices.Contains(needs, name) {
 			t.Errorf("gate does not depend on %s", name)
 		}
+	}
+}
+
+func TestOnlyMainSavesSharedCaches(t *testing.T) {
+	const setup = "./.github/actions/setup-go"
+	for name, job := range load(t, "ci").Jobs {
+		for _, step := range job.Steps {
+			if step.Uses == setup && step.With["save"] != nil {
+				t.Errorf("CI job %s saves caches other PRs cannot read", name)
+			}
+		}
+	}
+	cache := load(t, "cache")
+	for event := range cache.On {
+		if event != "push" && event != "workflow_dispatch" {
+			t.Errorf("unexpected %s trigger fills shared caches", event)
+		}
+	}
+	if cache.On["push"]["paths"] == nil {
+		t.Error("caches must not be rebuilt on every merge")
+	}
+	fill := cache.Jobs["fill"]
+	if fill.If != "github.ref == 'refs/heads/main'" {
+		t.Error("caches can be filled outside main")
+	}
+	saves := false
+	var macEnv map[string]string
+	for _, step := range fill.Steps {
+		saves = saves || step.Uses == setup && step.With["save"] == "true"
+		if step.Env["MACOSX_DEPLOYMENT_TARGET"] != "" {
+			macEnv = step.Env
+		}
+	}
+	if !saves {
+		t.Error("the Cache workflow does not save")
+	}
+	// Different compiler settings would leave the macOS job recompiling everything.
+	if !maps.Equal(macEnv, load(t, "ci").Jobs["macos"].Env) {
+		t.Errorf("macOS cache settings differ from CI: %v", macEnv)
 	}
 }
 
