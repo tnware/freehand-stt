@@ -122,9 +122,7 @@
   <div class="transport-row">
     <div class="transport-status">
       <p
-        class="transport-label"
-        class:text-destructive={failed}
-        class:text-warning={recovery || (inactive && availability?.attention)}
+        class={["transport-label", { "text-destructive": failed, "text-warning": recovery || (inactive && availability?.attention) }]}
         role="status"
         aria-label="Voice capture status"
       >

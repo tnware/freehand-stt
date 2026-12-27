@@ -186,9 +186,7 @@
   swapping a flex child in and out of the layout would jump.
 -->
 <section
-  class="history-card rounded-sm border border-hairline bg-layer-fill"
-  class:open
-  class:bare={!collapsible}
+  class={["history-card rounded-sm border border-hairline bg-layer-fill", { open, bare: !collapsible }]}
   aria-label="Transcript history"
 >
   {#if collapsible}

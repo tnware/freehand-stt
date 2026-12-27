@@ -152,7 +152,7 @@
 {/snippet}
 
 {#snippet coverageValue(reported = 0, requests = 1)}
-  {@const complete = reported >= requests}
+  {const complete = $derived(reported >= requests)}
   <Badge
     variant="secondary"
     class={`h-auto min-h-5 max-w-full whitespace-normal [overflow-wrap:anywhere] ${coverageClass(complete)}`}

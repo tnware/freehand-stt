@@ -55,9 +55,7 @@
 
 <!-- Caption rectangles must not span any interactive descendants. -->
 <header
-  class="title-bar border-b border-hairline bg-well"
-  class:windows={activePlatform === "windows"}
-  class:mac={activePlatform === "darwin"}
+  class={["title-bar border-b border-hairline bg-well", { windows: activePlatform === "windows", mac: activePlatform === "darwin" }]}
 >
   <div class="title-identity">
     <BrandMark />

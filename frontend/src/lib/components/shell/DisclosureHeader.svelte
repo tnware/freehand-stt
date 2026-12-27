@@ -38,8 +38,7 @@
 <div class="workbench-header w-full gap-1 pr-1.5">
   <button
     type="button"
-    class="disclosure-trigger head-trigger -ml-1 h-full min-h-0 flex-1 items-center py-0 pr-2 pl-1"
-    class:fade={fadeWhenOpen}
+    class={["disclosure-trigger head-trigger -ml-1 h-full min-h-0 flex-1 items-center py-0 pr-2 pl-1", { fade: fadeWhenOpen }]}
     aria-expanded={open}
     aria-controls={controls}
     onclick={onToggle}

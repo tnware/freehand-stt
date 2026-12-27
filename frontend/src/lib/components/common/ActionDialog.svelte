@@ -67,10 +67,10 @@
     <div class="min-h-0 overflow-y-auto p-5">
       <Dialog.Header>
         <div class="flex items-start gap-3">
-          <div class="dialog-icon" class:danger={tone === "danger"}>
+          <div class={["dialog-icon", { danger: tone === "danger" }]}>
             <Icon class="size-5" aria-hidden="true" />
           </div>
-          <div class="min-w-0 flex-1" class:pr-7={canDismiss}>
+          <div class={["min-w-0 flex-1", { "pr-7": canDismiss }]}>
             <Dialog.Title
               class="break-words text-base leading-snug font-semibold"
               >{title}</Dialog.Title

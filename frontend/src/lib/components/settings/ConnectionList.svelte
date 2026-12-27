@@ -131,28 +131,28 @@
     class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
   >
     {#each entries as connection (connection.id)}
-      {@const active = connectionWorkflows.filter(
+      {const active = $derived(connectionWorkflows.filter(
         (role) => catalog.selected?.[role.id] === connection.id,
-      )}
-      {@const instance = instances.find(
+      ))}
+      {const instance = $derived(instances.find(
         (item) => item.instance.id === connection.details.managedInstanceID,
-      )}
-      {@const runtimeView = runtimePresentation(
+      ))}
+      {const runtimeView = $derived(runtimePresentation(
         instance?.status,
         undefined,
         pendingFor(connection.details.managedInstanceID ?? ""),
-      )}
-      {@const runtimeModels = runtimeConnectionModels(
+      ))}
+      {const runtimeModels = $derived(runtimeConnectionModels(
         instance?.instance,
         instance?.status,
-      )}
-      {@const metadata = connection.details.managedInstanceID
+      ))}
+      {const metadata = $derived(connection.details.managedInstanceID
         ? ["Managed runtime", runtimeView.backend].filter(Boolean).join(" · ")
-        : connection.details.compatibilityProfile || "OpenAI-compatible"}
-      {@const usedBy = active.map((role) => role.label).join(", ")}
-      {@const endpoint = connection.details.managedInstanceID
+        : connection.details.compatibilityProfile || "OpenAI-compatible")}
+      {const usedBy = $derived(active.map((role) => role.label).join(", "))}
+      {const endpoint = $derived(connection.details.managedInstanceID
         ? endpointHost(connection.details.baseURL ?? "")
-        : connectionTargetLabel(connection, instances)}
+        : connectionTargetLabel(connection, instances))}
       <button
         type="button"
         disabled={busy}

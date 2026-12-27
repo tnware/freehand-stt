@@ -173,9 +173,9 @@
         No matching settings.
       </p>{/if}
     {#each groups as group (group)}
-      {@const groupSections = matches.filter(
+      {const groupSections = $derived(matches.filter(
         (section) => section.group === group,
-      )}
+      ))}
       {#if groupSections.length}
         <div class="flex shrink-0 flex-col">
           <p

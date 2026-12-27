@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import ButtonIcon from "$lib/components/ui/button/ButtonIcon.svelte";
   import Volume2Icon from "@lucide/svelte/icons/volume-2";
   import CopyIcon from "@lucide/svelte/icons/copy";
@@ -137,20 +138,18 @@
   <div class="flex min-h-0 flex-1 flex-col">
     <div
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
-      use:followTranscript={{
+      {@attach fromAction(followTranscript, () => ({
         key: resultKey,
         content: `${text}\n${liveFinal}\n${livePartial}`,
         streaming: live || working,
         jump,
         onFollowingChange: (value) => (following = value),
-      }}
+      }))}
     >
       <div class="flex min-h-full flex-col">
         {#if message || recovery}
           <p
-            class="border-b border-hairline bg-layer-fill px-3 py-2 text-xs leading-relaxed"
-            class:text-warning={recovery}
-            class:text-destructive={failed && !recovery}
+            class={["border-b border-hairline bg-layer-fill px-3 py-2 text-xs leading-relaxed", { "text-warning": recovery, "text-destructive": failed && !recovery }]}
             role="status"
           >
             {message ||

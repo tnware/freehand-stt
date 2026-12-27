@@ -773,8 +773,7 @@
   </div>
   {#if !layout}
     <div
-      class="flex shrink-0 flex-col border-t border-hairline"
-      class:h-56={!panelCollapsed}
+      class={["flex shrink-0 flex-col border-t border-hairline", { "h-56": !panelCollapsed }]}
     >
       <PanelTabs
         tabs={[{ id: "output", label: "Engine output" }]}

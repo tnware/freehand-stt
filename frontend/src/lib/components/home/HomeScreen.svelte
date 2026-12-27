@@ -371,8 +371,7 @@
 />
 
 <main
-  class="home"
-  class:onboarding={showReadiness}
+  class={["home", { onboarding: showReadiness }]}
   aria-label="Freehand workspace"
 >
   {#if !workbench && compact.current && session.editor.draft && (inputMode === "tts" || !readiness?.initialSetup)}
@@ -388,7 +387,7 @@
       <span class="ml-auto text-xs text-muted-foreground">{paneTitle}</span>
     </div>
   {/if}
-  <div class="workspace" class:fallback={!workbench}>
+  <div class={["workspace", { fallback: !workbench }]}>
     {#if !workbench && compact.current && taskSettingsOpen}<button
         type="button"
         class="settings-backdrop"
@@ -396,12 +395,12 @@
         onclick={() => (taskSettingsOpen = false)}
       ></button>{/if}
     {#if session.editor.draft && (workbench || !compact.current || taskSettingsOpen) && (inputMode === "tts" || openSection || !readiness?.initialSetup)}
-      {@const workflowSection =
-        inputMode === "file"
+      {const workflowSection =
+        $derived(inputMode === "file"
           ? "server"
           : inputMode === "tts"
             ? "speech"
-            : "voice-transcription"}
+            : "voice-transcription")}
       <SidebarContribution id="workflow">
         <div class={workbench ? "workflow-sidebar-shell" : "contents"}>
           <WorkflowSidebar
@@ -448,7 +447,7 @@
         {/snippet}
       </PaneHeader>
       {#if inputMode === "voice" && session.editor.draft && !readiness?.initialSetup}
-        <div class="transport-frame" class:stage>
+        <div class={["transport-frame", { stage }]}>
           <VoiceBar
             {stage}
             showSettings={false}
@@ -476,7 +475,7 @@
         </div>
       {/if}
       {#if inputMode === "file" && session.editor.draft && !readiness?.initialSetup && !(showReadiness && !readiness?.connectionSelected && session.files.status.phase === FileTranscriptionPhase.FileTranscriptionEmpty)}
-        <div class="transport-frame" class:stage>
+        <div class={["transport-frame", { stage }]}>
           <FileBar
             {stage}
             showSettings={false}

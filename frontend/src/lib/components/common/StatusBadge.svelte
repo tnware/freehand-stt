@@ -46,8 +46,7 @@
 >
   {#if dot}<span
       aria-hidden="true"
-      class="size-1.5 shrink-0 rounded-full bg-current"
-      class:motion-safe:animate-pulse={pulse}
+      class={["size-1.5 shrink-0 rounded-full bg-current", { "motion-safe:animate-pulse": pulse }]}
     ></span>{/if}
   <span class="min-w-0">{@render children()}</span>
 </span>

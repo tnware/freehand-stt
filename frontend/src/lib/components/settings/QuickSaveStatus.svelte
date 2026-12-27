@@ -30,11 +30,8 @@
 </script>
 
 <p
-  class="flex min-h-4 items-start gap-1.5 text-xs leading-4"
-  class:text-destructive={failure && !saving}
-  class:text-success={!saving && !failure && !!saved && fields.includes(saved)}
-  class:text-muted-foreground={saving ||
-    (!failure && (!saved || !fields.includes(saved)))}
+  class={["flex min-h-4 items-start gap-1.5 text-xs leading-4", { "text-destructive": failure && !saving, "text-success": !saving && !failure && !!saved && fields.includes(saved), "text-muted-foreground": saving ||
+    (!failure && (!saved || !fields.includes(saved))) }]}
   role="status"
   aria-atomic="true"
 >

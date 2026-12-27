@@ -55,7 +55,7 @@
       class="pointer-events-auto max-h-[min(40vh,24rem)] space-y-2 overflow-y-auto overscroll-contain rounded-md"
     >
       {#each orderedMessages as message (message.id)}
-        {@const Icon = icons[message.tone]}
+        {const Icon = $derived(icons[message.tone])}
         <div class="rounded-md bg-popover shadow-float">
           <div
             class="flex items-start gap-2.5 rounded-md border px-3 py-2.5 text-xs leading-relaxed {tones[
@@ -66,8 +66,7 @@
           >
             <Icon class="mt-px size-[14px] shrink-0 {marks[message.tone]}" />
             <p
-              class="min-w-0 flex-1 break-words text-card-foreground"
-              class:line-clamp-2={message.tone === "error"}
+              class={["min-w-0 flex-1 break-words text-card-foreground", { "line-clamp-2": message.tone === "error" }]}
             >
               {message.text}
             </p>

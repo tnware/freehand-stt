@@ -361,13 +361,13 @@
       {/if}
 
       {#each entries as entry (entry.id)}
-        {@const isExpanded = reader || expanded(entry.id)}
-        {@const hasCleaned = hasProcessedTranscript(entry)}
-        {@const isComparing =
-          isExpanded && hasCleaned && disclosure.comparing.includes(entry.id)}
-        {@const finalVersion = hasCleaned
+        {const isExpanded = $derived(reader || expanded(entry.id))}
+        {const hasCleaned = $derived(hasProcessedTranscript(entry))}
+        {const isComparing =
+          $derived(isExpanded && hasCleaned && disclosure.comparing.includes(entry.id))}
+        {const finalVersion = $derived(hasCleaned
           ? HistoryTextVersion.HistoryTextProcessed
-          : HistoryTextVersion.HistoryTextFinal}
+          : HistoryTextVersion.HistoryTextFinal)}
         {#snippet entryHeading()}
           <span
             class={cn(
@@ -478,11 +478,11 @@
           {#if isExpanded}
             <div id={`${uid}-history-entry-${entry.id}-content`}>
               {#if isComparing}
-                {@const processedText = entry.processedText ?? entry.text}
-                {@const comparison = compareTranscriptText(
+                {const processedText = $derived(entry.processedText ?? entry.text)}
+                {const comparison = $derived(compareTranscriptText(
                   entry.rawText,
                   processedText,
-                )}
+                ))}
                 <div
                   class="comparison-layout mt-3 overflow-hidden border-y border-hairline bg-background"
                 >
