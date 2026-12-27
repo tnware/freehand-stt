@@ -65,8 +65,6 @@
     </SettingRow>
   {/each}
   <p class="form-note">
-    Toggle and Show Freehand shortcuts do not need Accessibility or Input
-    Monitoring. After changing access, return here to refresh. macOS may ask you
-    to quit and reopen Freehand.
+    macOS may ask you to quit and reopen Freehand after a change.
   </p>
 </SettingsCard>

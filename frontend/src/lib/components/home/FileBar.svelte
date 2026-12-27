@@ -10,6 +10,8 @@
   import { Button } from "$lib/components/ui/button";
   import { Switch } from "$lib/components/ui/switch";
   import { Label } from "$lib/components/ui/label";
+  import { clockLabel } from "$lib/utils/captureClock.svelte";
+  import { explainFailure } from "$lib/utils/failure";
   import FeedbackDetails from "$lib/components/common/FeedbackDetails.svelte";
   import WorkflowSettingsButton from "./WorkflowSettingsButton.svelte";
   import {
@@ -19,6 +21,7 @@
 
   let {
     status,
+    startedAt = 0,
     choosing = false,
     starting = false,
     cancelling = false,
@@ -38,6 +41,8 @@
     stage = false,
   }: {
     status: FileTranscriptionStatus;
+    /** Start of the current run in epoch milliseconds; 0 when nothing runs. */
+    startedAt?: number;
     choosing?: boolean;
     starting?: boolean;
     cancelling?: boolean;
@@ -85,16 +90,30 @@
     size > 0 ? Math.min(100, Math.round((uploaded / size) * 100)) : 0,
   );
 
+  // Servers rarely report progress, so a long file at least shows its clock.
+  let now = $state(Date.now());
+  $effect(() => {
+    if (!startedAt) return;
+    now = Date.now();
+    const timer = setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  const elapsed = $derived(
+    clockLabel(Math.max(0, Math.floor((now - startedAt) / 1000))),
+  );
+
   // Details keeps the exact error; this line is for deciding what to do next.
   const failure = $derived.by(() => {
-    const code = /^http \((\d{3})\)/.exec(status.message ?? "")?.[1];
+    const explained = explainFailure(
+      status.message,
+      "The server did not return a transcript.",
+    );
     // Servers refuse an overlong or unreadable file with 400.
-    if (code === "400")
+    if (/^http \(400\)/.test(status.message ?? ""))
       return status.diarizationRequested
         ? "The server refused this file (400). It may be too long, or no speaker model is loaded."
         : "The server refused this file (400). It may be too long or in a format the server can't read.";
-    if (code) return `The server answered with an error (${code}).`;
-    return status.message || "The endpoint did not return a transcript.";
+    return explained.text;
   });
 
   function formatBytes(bytes: number): string {
@@ -131,7 +150,7 @@
           <span class="content-meta block truncate tabular-nums">
             {formatBytes(size) || "size unknown"}{uploading
               ? ` · ${percent}% sent`
-              : ""}
+              : ""}{working && startedAt ? ` · ${elapsed}` : ""}
           </span>
         </span>
         {#if !working}
@@ -267,7 +286,7 @@
       ><FeedbackDetails
         title="Transcription failed"
         label="File transcription error details"
-        message={status.message || "The endpoint did not return a transcript."}
+        message={status.message || "The server did not return a transcript."}
         actionLabel="Transcription settings"
         onAction={onOpenSettings}
       />
@@ -277,6 +296,7 @@
     <p
       class={completed &&
       status.transcript &&
+      !status.transcriptKept &&
       !blocked &&
       !(status.diarizationRequested && !status.speakerRevision)
         ? "sr-only"

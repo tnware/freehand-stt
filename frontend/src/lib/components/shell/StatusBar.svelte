@@ -24,6 +24,7 @@
     toggleShortcut = "",
     setupCompleted = true,
     unavailable = "",
+    unavailableAttention = false,
     connectionState,
     connectionDetails,
     disabled = false,
@@ -40,6 +41,8 @@
     setupCompleted?: boolean;
     /** Why recording cannot start yet, empty when it can. */
     unavailable?: string;
+    /** The reason is a problem, not a step still to take. */
+    unavailableAttention?: boolean;
     connectionState: TaskConnectionStatus;
     connectionDetails: TaskConnectionDetails;
     disabled?: boolean;
@@ -64,7 +67,8 @@
       !(unavailable && connectionDetails.purpose === Purpose.Voice),
   );
   const healthy = $derived(
-    !!connectionDetails.result &&
+    !connectionState.failed &&
+      !!connectionDetails.result &&
       !connectionDetails.busy &&
       !connectionDetails.stale &&
       connectionDetails.runtime?.ready !== false &&
@@ -104,7 +108,7 @@
         return {
           label: setupCompleted ? unavailable || "Ready" : "Not set up yet",
           live: false,
-          tone: "idle",
+          tone: setupCompleted && unavailableAttention ? "warn" : "idle",
         };
     }
   });
@@ -153,6 +157,7 @@
 
     <Popover.Root bind:open>
       <Popover.Trigger
+        title={connectionState.failed ? connectionState.title : undefined}
         aria-label={`${connectionState.scope} connection status: ${connectionState.label}`}
         class="flex h-6 min-w-0 items-center gap-2 rounded-sm px-1.5 text-left transition-colors hover:bg-subtle-fill-hover aria-expanded:bg-subtle-fill-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
@@ -181,6 +186,7 @@
         {#key `${connectionDetails.purpose}:${connectionDetails.selected?.id ?? ""}`}
           <TaskConnectionPanel
             details={connectionDetails}
+            requestFailure={connectionState.failed ? connectionState.title : ""}
             {disabled}
             {onCheck}
             onEdit={() => void navigate(onEdit)}

@@ -176,7 +176,6 @@ const settings: Settings = {
   holdAvailable: true,
   holdAvailabilityReason: "",
   micaActive: false,
-  appearanceModeActive: AppearanceMode.AppearanceModeSystem,
 };
 settings.rememberedModels.defaults = {
   [Purpose.Voice]: modelOptions(settings, Purpose.Voice),

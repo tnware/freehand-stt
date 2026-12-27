@@ -78,7 +78,7 @@ func TestValidateNestedFieldErrors(t *testing.T) {
 		{"transcription profile", "modelProfile", func(s *Settings) { s.ModelProfile = "rejected-value" }},
 		{"language", "language", func(s *Settings) { s.Language = "rejected-value\n" }},
 		{"overlay", "overlayEnabled", func(s *Settings) { s.OverlaySizePercent = 0 }},
-		{"shortcuts", "toggleShortcut", func(s *Settings) { s.ShowShortcut = s.ToggleShortcut }},
+		{"shortcuts", "showShortcut", func(s *Settings) { s.ShowShortcut = s.ToggleShortcut }},
 		{"cleanup profile", "postProcessing.preset", func(s *Settings) { s.PostProcessing.Preset = "rejected-value" }},
 		{"cleanup connection", "postProcessing.baseURL", func(s *Settings) { s.PostProcessing.Enabled = true }},
 		{"cleanup HTTP", "postProcessing.baseURL", func(s *Settings) {

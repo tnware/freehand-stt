@@ -120,7 +120,7 @@ test("local runtime status follows its owner without changing runtime or model s
   await expect(config).toContainText("Stopped");
   await expect(page.getByRole("status")).toHaveText("Voice setup needed");
   await config
-    .getByRole("button", { name: "Manage runtime", exact: true })
+    .getByRole("button", { name: "Open local models", exact: true })
     .click();
   expect(await calls(page)).toEqual(["settings:local-runtime"]);
   expect(await page.evaluate(() => window.testRuntime.calls)).toEqual([]);

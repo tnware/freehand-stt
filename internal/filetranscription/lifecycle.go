@@ -64,6 +64,7 @@ func (s *Service) shutdown(ctx context.Context) error {
 			s.fileStatus = FileTranscriptionStatus{Generation: s.fileGeneration, Phase: FileTranscriptionEmpty}
 			s.fileSelection = nil
 			s.resetFileTranscriptLocked("")
+			s.fileKept = keptTranscript{}
 			s.fileMu.Unlock()
 			s.workers.Wait()
 			close(s.shutdownDone)

@@ -51,6 +51,7 @@ type Service struct {
 	fileDone                 chan struct{}
 	fileLastPublish          time.Time
 	fileTranscript           strings.Builder
+	fileKept                 keptTranscript
 	fileTranscriptRevision   uint64
 	fileTranscriptLimitHit   bool
 	fileSpeakers             *diarization.Result

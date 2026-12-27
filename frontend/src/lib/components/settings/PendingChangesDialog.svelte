@@ -29,7 +29,8 @@
     saveLabel?: string;
     onKeepEditing: () => void;
     onDiscard: () => void;
-    onSave: () => void;
+    /** Left out where there is nothing complete enough to save. */
+    onSave?: () => void;
   } = $props();
 </script>
 
@@ -50,12 +51,14 @@
       data-dialog-initial-focus
       onclick={onKeepEditing}>Keep editing</Button
     >
-    <Button variant={discardVariant} disabled={busy} onclick={onDiscard}
-      >{discardLabel}</Button
+    <Button
+      variant={onSave ? discardVariant : "default"}
+      disabled={busy}
+      onclick={onDiscard}>{discardLabel}</Button
     >
-    <Button disabled={busy} onclick={onSave}>
-      <ButtonIcon icon={SaveIcon} {busy} />
-      {busy ? "Saving…" : saveLabel}
-    </Button>
+    {#if onSave}<Button disabled={busy} onclick={onSave}>
+        <ButtonIcon icon={SaveIcon} {busy} />
+        {busy ? "Saving…" : saveLabel}
+      </Button>{/if}
   {/snippet}
 </ActionDialog>

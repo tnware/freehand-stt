@@ -50,6 +50,8 @@
     onSave,
     onClear,
     onOpenSettings,
+    onTurnOn,
+    turningOn = false,
     optionsDisabled = false,
     showSettings = true,
   }: {
@@ -70,6 +72,9 @@
     onSave: () => void;
     onClear: () => void;
     onOpenSettings: () => void;
+    /** Everything is chosen and only the switch is off. */
+    onTurnOn?: () => void;
+    turningOn?: boolean;
     optionsDisabled?: boolean;
     showSettings?: boolean;
   } = $props();
@@ -93,14 +98,15 @@
       status.phase !== TTSPhase.Idle &&
       status.phase !== TTSPhase.Cancelled,
   );
-  const configured = $derived(
-    settings.enabled &&
-      Boolean(
-        (settings.managedInstanceID || settings.baseURL.trim()) &&
-        settings.model.trim() &&
-        settings.voice.trim(),
-      ),
+  const complete = $derived(
+    Boolean(
+      (settings.managedInstanceID || settings.baseURL.trim()) &&
+      settings.model.trim() &&
+      settings.voice.trim(),
+    ),
   );
+  const configured = $derived(settings.enabled && complete);
+  const justOff = $derived(complete && !settings.enabled && !!onTurnOn);
   const canSpeak = $derived(
     configured &&
       !unavailable &&
@@ -161,10 +167,20 @@
           id={setupGuidanceID}
           class="min-w-0 flex-1"
         >
-          Set up a voice before you press Speak.
+          {justOff
+            ? "Text to speech is turned off."
+            : "Set up a voice before you press Speak."}
         </p>
-        <Button size="sm" data-action="configure" onclick={onOpenSettings}>Configure speech</Button
-        >
+        {#if justOff}<Button
+            size="sm"
+            aria-busy={turningOn}
+            disabled={turningOn || optionsDisabled}
+            onclick={onTurnOn}>Turn on</Button
+          >{:else}<Button
+            size="sm"
+            data-action="configure"
+            onclick={onOpenSettings}>Set up a voice</Button
+          >{/if}
       </div>
     {/if}
     <label for="speech-composer-text" class="sr-only">Text to speak</label>

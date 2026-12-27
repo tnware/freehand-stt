@@ -60,7 +60,7 @@ the intended destination was not focused at recording start.
 
 ### Hold to talk
 
-Assign a chord in **Settings → Shortcuts**, hold it while speaking, then release
+Assign a shortcut in **Settings → Shortcuts**, hold it while speaking, then release
 it to finish. Automatic silence ending does not stop a held recording. Supported
 modifier-only combinations and conflict recovery are covered in
 [Keyboard shortcuts](../../reference/shortcuts/).
@@ -117,8 +117,11 @@ clears when Freehand exits. Copy text you want to keep before quitting.
 
 **Current result** holds the latest transcript even with history off. **Copy**
 recovers a result after failed insertion; **Clear** removes it; **Listen** plays
-it when speech is enabled. Starting another recording replaces the Voice result.
-Clear or replace a selected file to remove its file result.
+it when speech is enabled. Your next dictation replaces the Voice result. If that
+recording is cancelled, fails, or contains no speech, the earlier transcript stays.
+Transcribing a file again works the same way: its earlier result, with any speaker
+names, stays until the new one replaces it. Clear or replace a selected file to
+remove its result.
 
 The left sidebar lists the workflow's pages. Open **Transcription** to choose a
 connection and model, or another page for its options, then choose **Save**. Changing settings does not alter work already running.

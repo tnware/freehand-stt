@@ -8,20 +8,6 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 )
 
-func TestMacAppearanceIgnoresWindowsMica(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("native macOS settings projection")
-	}
-	cfg := config.Default()
-	cfg.UseMica = true
-	cfg.AppearanceMode = config.AppearanceModeDark
-	s := NewService(nil, cfg, &keyFake{}, nil, nil, func() (bool, string) { return false, "" }, nil, nil, nil, nil, nil, nil)
-	got := s.GetSettings()
-	if got.MicaActive || got.AppearanceModeActive != config.AppearanceModeDark {
-		t.Fatalf("native appearance mica=%v mode=%q", got.MicaActive, got.AppearanceModeActive)
-	}
-}
-
 func TestSettingsSnapshotReportsNativePlatform(t *testing.T) {
 	s := NewService(nil, config.Default(), &keyFake{}, nil, nil, func() (bool, string) { return false, "" }, nil, nil, nil, nil, nil, nil)
 	data, err := json.Marshal(s.GetSettings())

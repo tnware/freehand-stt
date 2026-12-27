@@ -1,7 +1,6 @@
 import type { InstanceStatus } from "$bindings/managedruntime";
 import { Events } from "@wailsio/runtime";
 import {
-  FileTranscriptionPhase,
   State,
   type FileTranscriptionDelta,
   type FileTranscriptionStatus,
@@ -9,6 +8,8 @@ import {
   type Status,
   type TTSStatus,
 } from "$lib/state";
+import { explainFailure } from "$lib/utils/failure";
+import { fileWorking } from "./files.svelte";
 import type { Session } from "./session.svelte";
 
 export interface SessionEventMap {
@@ -24,12 +25,6 @@ export type SubscribeSessionEvent = <K extends keyof SessionEventMap>(
   name: K,
   callback: (event: { data: SessionEventMap[K] }) => void,
 ) => () => void;
-
-const fileActive = (phase: FileTranscriptionPhase) =>
-  phase === FileTranscriptionPhase.FileTranscriptionUploading ||
-  phase === FileTranscriptionPhase.FileTranscriptionProcessing ||
-  phase === FileTranscriptionPhase.FileTranscriptionStreaming ||
-  phase === FileTranscriptionPhase.FileTranscriptionCancelling;
 
 /**
  * Shared per-window event wiring. Subscribe before loading snapshots; feature
@@ -59,8 +54,12 @@ export function subscribeSessionEvents(
     subscribe("dictation:status", ({ data }) => {
       const previous = session.dictation.status;
       if (!session.dictation.applyStatus(data)) return;
-      if (data.state === State.Idle || data.state === State.Failed)
+      if (data.state === State.Idle || data.state === State.Failed) {
         void session.history.refresh();
+        void session.editor.recheckDevices(
+          explainFailure(data.message).cause === "microphone",
+        );
+      }
       dictationChanged(data, previous);
     });
     subscribe("file-transcription:status", ({ data }) => {
@@ -90,8 +89,8 @@ export function subscribeSessionEvents(
       // Rejected generations/revisions cannot trigger history side effects.
       if (
         accepted &&
-        !fileActive(data.phase) &&
-        (fileActive(previous.phase) ||
+        !fileWorking(data.phase) &&
+        (fileWorking(previous.phase) ||
           (data.speakerRevision ?? 0) > (previous.speakerRevision ?? 0))
       )
         void session.history.refresh();
@@ -103,6 +102,11 @@ export function subscribeSessionEvents(
     subscribe("managed-runtime:status", ({ data }) => {
       const previous = session.runtime.statusFor(data.instance.id);
       session.runtime.applyStatus(data);
+      if (
+        data.status.state === "running" &&
+        previous?.status.state !== "running"
+      )
+        session.dictation.dismissRejection();
       // A file picked during a catalog check can see a temporarily fenced
       // endpoint. Recheck once on completion, never on check progress.
       const recoverSpeakers =
@@ -115,7 +119,7 @@ export function subscribeSessionEvents(
       // Download progress must not repeatedly fetch the file transcript.
       if (
         session.editor.applied?.managedInstanceID === data.instance.id &&
-        !fileActive(session.files.status.phase) &&
+        !fileWorking(session.files.status.phase) &&
         (recoverSpeakers ||
           previous?.status.state !== data.status.state ||
           previous?.status.selectedDiarizationModel !==
@@ -125,9 +129,10 @@ export function subscribeSessionEvents(
         void session.files.refresh();
     });
     subscribe("tts:status", ({ data }) => session.speech.applyStatus(data));
-    subscribe("settings:changed", ({ data }) =>
-      session.editor.applySettingsSnapshot(data),
-    );
+    subscribe("settings:changed", ({ data }) => {
+      session.editor.applySettingsSnapshot(data);
+      session.dictation.dismissRejection();
+    });
   } catch (cause) {
     dispose();
     throw cause;

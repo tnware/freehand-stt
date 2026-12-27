@@ -52,8 +52,12 @@ func TestReplacementRegistersBeforeUnregisterAndPreservesOnConflict(t *testing.T
 	f.fail = "Ctrl+Alt+B"
 	bad := next
 	bad.ToggleShortcut = f.fail
-	if err := c.Configure(bad); err == nil || !f.active["Ctrl+Alt+A"] {
+	err := c.Configure(bad)
+	if err == nil || !f.active["Ctrl+Alt+A"] {
 		t.Fatalf("working binding not preserved: %v", f.active)
+	}
+	if field, ok := errors.AsType[*config.FieldError](err); !ok || field.Field != "toggleShortcut" {
+		t.Fatalf("refusal does not name its shortcut: %v", err)
 	}
 }
 

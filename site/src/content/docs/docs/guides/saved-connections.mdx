@@ -22,17 +22,17 @@ To add another one:
 
 1. **Open the task's Transcription page**, **Voice and speed** for speech, or
    **Cleanup** for cleanup. Choose **Add server…** under **Runs on**.
-2. **Enter the server details.** Choose **Server type**, then enter the address
-   and authentication. A name is optional. The task you came from is already selected as a use.
-3. **Review what it is used for.** Expand **Used for …** only to
-   enable other operations your deployment exposes. This does not select it for
-   those tasks. For an `http://` address on another computer, turn on
-   **Allow an unencrypted connection** only if you trust the network.
-4. **Choose Save and return.** The server is saved and selected for this task.
-5. **Choose the model and model profile**, then **Save**.
-   whisper.cpp uses its server-loaded model. Choose **Done** to return.
+2. **Enter the address**, a key if the server needs one, and the **Server type**.
+   The task you came from is already chosen. For an `http://` address on another
+   computer, turn on **Allow an unencrypted connection** only if you trust the network.
+3. **Choose Connect.** Freehand reads the server's model list. Nothing is saved
+   and no audio is sent.
+4. **Pick a model** and finish. The server is saved and selected for this task.
 
 </Steps>
+
+If the server is off right now, choose **Enter details without checking**, fill in
+the details yourself, and save.
 
 A failed save leaves the previous server active and keeps the draft. Correct
 the indicated error and retry. When leaving unsaved edits, **Discard** keeps the
@@ -40,13 +40,12 @@ active server unchanged; **Keep editing** returns to the draft.
 
 ## Save a server without using it yet
 
-Open **Servers → Add server**, fill in server details and supported uses,
-and set **After saving → Save for later**. Choose **Save server** to create
-an inactive entry. To use it immediately, choose a workflow under **After saving**
-and use **Save and return** instead.
+Open **Servers → Add server**, enter the address, and leave the use on **Nothing
+yet, just save it**. **Connect and save** checks the server and keeps it for later.
+Pick a task instead to start using it there.
 
-If Save is unavailable, check the message for a missing address or supported
-use. Existing entries use **Save server** for edits and **Cancel** to leave.
+Edits to a saved server are kept only when you choose **Save server**; **Cancel**
+drops them.
 
 ## What goes where?
 
@@ -61,7 +60,7 @@ use. Existing entries use **Save server** for edits and **Cancel** to leave.
 :::caution[Shared edits affect every task using the server]
 Renaming or replacing a key keeps remembered model options. Changing the address or
 server type clears model selections and remembered options; choose models again for
-the new server. Requests already running keep their original settings.
+the new server. A task the new server type cannot do is left without a server. Requests already running keep their original settings.
 :::
 
 <span id="built-in-local-connections"></span>

@@ -788,7 +788,7 @@
       class={["flex shrink-0 flex-col border-t border-hairline", { "h-56": !panelCollapsed }]}
     >
       <PanelTabs
-        tabs={[{ id: "output", label: "Engine output" }]}
+        tabs={[{ id: "output", label: "Runtime output" }]}
         bind:active={panelTab}
         bind:collapsed={panelCollapsed}
         note="memory only · not written to disk"

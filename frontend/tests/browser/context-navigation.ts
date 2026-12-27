@@ -6,9 +6,9 @@ const labels: Record<SettingsSectionID, string> = {
   server: "Audio-file transcription",
   processing: "Cleanup",
   speech: "Text to speech",
-  audio: "Audio",
-  connections: "Connections",
-  "local-runtime": "Local runtime",
+  audio: "Microphone",
+  connections: "Servers",
+  "local-runtime": "Local models",
   history: "History",
   general: "General",
   shortcuts: "Shortcuts",
@@ -22,5 +22,9 @@ export async function openSection(page: Page, id: SettingsSectionID) {
   const command = page.getByRole("combobox", { name: "Command", exact: true });
   await expect(command).toBeVisible();
   await command.fill(labels[id]);
-  await page.locator(`[id="command-settings:${id}"]`).click();
+  // Servers and local models are places of their own, not settings pages.
+  const place = { connections: "go:connections", "local-runtime": "go:runtimes" };
+  const target =
+    id in place ? place[id as keyof typeof place] : `settings:${id}`;
+  await page.locator(`[id="command-${target}"]`).click();
 }

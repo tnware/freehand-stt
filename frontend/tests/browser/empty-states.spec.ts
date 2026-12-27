@@ -89,7 +89,7 @@ for (const theme of ["light", "dark"] as const) {
     const empty = page
       .getByRole("region", { name: "Transcript history", exact: true })
       .locator('[data-slot="empty-state"]');
-    await expect(empty.getByText("No matching transcripts.")).toBeInViewport();
+    await expect(empty.getByText("No matching transcripts")).toBeInViewport();
     await page.screenshot({
       path: info.outputPath(`history-empty-${theme}.png`),
     });

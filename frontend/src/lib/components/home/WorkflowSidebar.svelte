@@ -174,7 +174,7 @@
         id: "general" as const,
         label: "Text delivery",
         name: "Output settings",
-        value: settings.autoInsert ? "Direct input" : "Manual copy",
+        value: settings.autoInsert ? "Type into app" : "Copy myself",
       },
       {
         id: "overlay" as const,
@@ -236,9 +236,10 @@
               <span class="min-w-0 [overflow-wrap:anywhere]"
                 >{!connection
                   ? "Choose a model"
-                  : !managed && serverLoaded
-                    ? "Server-loaded model"
-                    : modelName || "Choose a model"}</span
+                  : modelName ||
+                    (!managed && serverLoaded
+                      ? "Server-loaded model"
+                      : "Choose a model")}</span
               >
             </span>
             <span class="[overflow-wrap:anywhere]"

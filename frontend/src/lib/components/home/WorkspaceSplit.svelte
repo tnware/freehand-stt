@@ -53,7 +53,7 @@
   const roomy = new MediaQuery("(min-height: 560px)");
   const tabs = $derived([
     { id: "recent", label: hasHistory ? `Recent · ${historyCount}` : "Recent" },
-    ...(output ? [{ id: "output", label: "Engine output" }] : []),
+    ...(output ? [{ id: "output", label: "Runtime output" }] : []),
     ...(diagnostics ? [{ id: "diagnostics", label: "Diagnostics" }] : []),
   ]);
   // A new capture returns the compact view to its transcript. The user can

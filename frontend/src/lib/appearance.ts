@@ -3,10 +3,12 @@ import { AppearanceMode, type Settings } from "$lib/state";
 
 export type RendererAppearanceMode = "system" | "light" | "dark";
 
-export function activeAppearanceMode(
-  settings: Pick<Settings, "appearanceModeActive"> | null | undefined,
+/** The mode pages show now. Mica is system material, so its pages follow it. */
+export function pageAppearanceMode(
+  settings: Pick<Settings, "micaActive" | "appearanceMode"> | null | undefined,
 ): RendererAppearanceMode {
-  switch (settings?.appearanceModeActive) {
+  if (settings?.micaActive) return "system";
+  switch (settings?.appearanceMode) {
     case AppearanceMode.AppearanceModeLight:
       return "light";
     case AppearanceMode.AppearanceModeDark:
@@ -16,22 +18,12 @@ export function activeAppearanceMode(
   }
 }
 
+/** Only the window material is fixed when Freehand starts. */
 export function appearanceRestartRequired(
-  settings: Pick<
-    Settings,
-    | "platform"
-    | "useMica"
-    | "micaActive"
-    | "appearanceMode"
-    | "appearanceModeActive"
-  >,
+  settings: Pick<Settings, "platform" | "useMica" | "micaActive">,
 ): boolean {
-  if (platformPresentation(settings.platform).mac) {
-    return settings.appearanceMode !== settings.appearanceModeActive;
-  }
   return (
-    settings.useMica !== settings.micaActive ||
-    (!settings.useMica &&
-      settings.appearanceMode !== settings.appearanceModeActive)
+    !platformPresentation(settings.platform).mac &&
+    settings.useMica !== settings.micaActive
   );
 }

@@ -242,13 +242,16 @@ func validate(s Settings, stored bool) error {
 		return fieldError("segmentSilenceMilliseconds", "Enter a segment silence delay from 200 to 3000 milliseconds.", errors.New("segment silence must be between 200 and 3000 milliseconds"))
 	}
 	if len(s.MicrophoneID) > 1024 {
-		return fieldError("microphoneID", "Choose a microphone with an identifier of at most 1024 bytes.", errors.New("microphone identifier is too long"))
+		return fieldError("microphoneID", "This microphone cannot be used. Choose another.", errors.New("microphone identifier is too long"))
 	}
 	if err := hotkey.ValidateAssignments(hotkey.ShortcutAssignments{
 		ToggleRecording: s.ToggleShortcut,
 		ShowFreehand:    s.ShowShortcut,
 		HoldToTalk:      s.HoldShortcut,
 	}); err != nil {
+		if rejection, ok := errors.AsType[*hotkey.Rejection](err); ok {
+			return ShortcutFieldError(rejection.Action, rejection.Error()+".", err)
+		}
 		return fieldError("toggleShortcut", "Choose valid, distinct shortcuts for recording, showing Freehand, and hold-to-talk.", fmt.Errorf("invalid shortcut settings: %w", err))
 	}
 	if err := modelprofile.ValidateCleanup(modelprofile.ID(s.PostProcessing.Preset), s.PostProcessing.CompatibilityProfile, s.PostProcessing.GenerationOptions); err != nil {

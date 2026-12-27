@@ -27,6 +27,7 @@ const reachable: ConnectionResult = {
 };
 const connection: TaskConnectionDetails = {
   purpose: Purpose.Voice,
+  missing: "",
   runtime: null,
   platform: "windows",
   task: "Voice transcription",
@@ -84,6 +85,16 @@ describe("Voice connection availability", () => {
         false,
       ).blocked,
     ).toBe(true);
+  });
+
+  it("blocks recording with nothing to transcribe it, even when the server answers", () => {
+    for (const missing of ["server", "model"] as const)
+      expect(
+        manualVoiceAvailability(
+          { ...connection, missing, result: reachable },
+          true,
+        ),
+      ).toMatchObject({ blocked: true, busy: false, attention: true });
   });
 
   it("allows a recording after an unsupported metadata endpoint, with a visible retry action", () => {

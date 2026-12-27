@@ -101,7 +101,7 @@
       {voices}
       {voicesBusy}
       {busy}
-      models={connectionStale ? [] : (connection?.modelIDs ?? [])}
+      models={connection?.modelIDs ?? []}
       modelsBusy={connectionBusy}
       {onEnter}
       {metadataStatus}

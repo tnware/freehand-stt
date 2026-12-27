@@ -80,7 +80,7 @@ may retain audio or text under its own policy.
 
 | Text | Where it lives | When it clears |
 | --- | --- | --- |
-| Latest dictation result | Memory; available with history off | Next recording, Clear, or exit |
+| Latest dictation result | Memory; available with history off | The next transcript, Clear, or exit |
 | Current file result | Memory; available with history off | Clear/replace the file, another transcription, or exit |
 | Unsent speech-composer draft | Current window session; survives task/settings navigation | Window reload or exit |
 | Optional transcript history | Memory; **off by default**, at most **20 entries and 2 MiB** | Removal, disabled/cleared history, retention limits, or exit |

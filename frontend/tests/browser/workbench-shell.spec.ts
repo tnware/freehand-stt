@@ -48,6 +48,12 @@ test("native connection requests preserve purpose and hiding clears the credenti
       "tts",
     ),
   );
+  await page
+    .getByRole("button", {
+      name: "Enter details without checking",
+      exact: true,
+    })
+    .click();
   await expect(page.locator("#connection-name")).toBeVisible();
   await page.locator("#connection-name").fill("Hidden draft");
   await page.locator("#connection-auth").click();
@@ -70,6 +76,12 @@ test("native connection requests preserve purpose and hiding clears the credenti
       "tts",
     ),
   );
+  await page
+    .getByRole("button", {
+      name: "Enter details without checking",
+      exact: true,
+    })
+    .click();
   await expect(page.locator("#connection-name")).toHaveValue("");
   await page.locator("#connection-auth").click();
   await page.getByRole("option", { name: "API key", exact: true }).click();

@@ -32,6 +32,7 @@
   } from "$lib/state";
   import { cn } from "$lib/utils";
   import { processingProfileName } from "$lib/utils/processingProfiles";
+  import { completedLabel } from "$lib/utils/historyBrowser";
   import { compareTranscriptText } from "$lib/utils/textDiff";
 
   let {
@@ -106,22 +107,6 @@
       dateStyle: "medium",
       timeStyle: "short",
     });
-
-  const completedLabel = (completedAt: string): string => {
-    const completed = new Date(completedAt);
-    const now = new Date();
-    if (completed.toDateString() === now.toDateString()) {
-      return completed.toLocaleTimeString([], {
-        hour: "numeric",
-        minute: "2-digit",
-      });
-    }
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    if (completed.toDateString() === yesterday.toDateString())
-      return "Yesterday";
-    return completed.toLocaleDateString([], { month: "short", day: "numeric" });
-  };
 
   const characterLabel = (count: number): string =>
     `${count.toLocaleString()} ${count === 1 ? "char" : "chars"}`;

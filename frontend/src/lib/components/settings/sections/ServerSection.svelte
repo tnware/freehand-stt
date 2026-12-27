@@ -78,7 +78,7 @@
       savedModels={rememberedModels(settings, Purpose.Transcription).map(
         (e) => e.model,
       )}
-      models={connectionStale ? [] : (connection?.modelIDs ?? [])}
+      models={connection?.modelIDs ?? []}
       serverLoaded={!!compatibility?.capabilities.serverLoadedModel &&
         !settings.compatibilityProfiles.transcription?.find(
           (p) => p.id === settings.compatibilityProfile,

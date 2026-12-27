@@ -279,10 +279,10 @@ for (const width of [1100, 520]) {
       ).toBeVisible();
       await openSection(page, "general");
       await expect(
-        page.getByText("Direct input", { exact: true }),
+        page.getByText("Type into app", { exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByText("Manual copy", { exact: true }),
+        page.getByText("Copy myself", { exact: true }),
       ).toBeVisible();
       await expect(
         page.getByText("Clipboard paste", { exact: true }),

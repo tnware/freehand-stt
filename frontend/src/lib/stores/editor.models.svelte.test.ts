@@ -108,6 +108,23 @@ describe("remembered model settings", () => {
       settings.postProcessing.model,
     );
   });
+  it("turns a feature on with its first model, and never again after that", () => {
+    const { editor } = createEditor(
+      serviceWithStatus(() => CancellablePromise.resolve(idle)),
+    );
+    const fresh = configured();
+    fresh.postProcessing = {
+      ...fresh.postProcessing,
+      model: "",
+      enabled: false,
+    };
+    editor.applySettingsSnapshot(fresh);
+    editor.chooseModel(Purpose.Cleanup, "s1");
+    expect(editor.draft!.postProcessing.enabled).toBe(true);
+    editor.draft!.postProcessing.enabled = false;
+    editor.chooseModel(Purpose.Cleanup, "new");
+    expect(editor.draft!.postProcessing.enabled).toBe(false);
+  });
   it("quick model selection saves restored options rather than previous model options", async () => {
     const bindings = serviceWithStatus(() => CancellablePromise.resolve(idle));
     bindings.settings.SaveSettings = vi.fn((request) =>

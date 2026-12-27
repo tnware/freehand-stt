@@ -27,11 +27,6 @@
   let deliveryMode = $derived(
     settings.autoInsert ? InsertionMode.DirectInput : InsertionMode.ManualCopy,
   );
-  let appearanceRestartRequired = $derived(
-    !mica &&
-      (!native.supportsMica || settings.useMica === settings.micaActive) &&
-      settings.appearanceMode !== settings.appearanceModeActive,
-  );
 
   const appearanceModes = $derived([
     {
@@ -115,15 +110,9 @@
     <SettingRow
       title="Color mode"
       description={mica
-        ? "Mica follows the Windows light or dark setting. Your solid-window preference is preserved for when Mica is off."
-        : `${native.followSystem} or keep Freehand independently light or dark. Applies after restarting the app.`}
+        ? "Mica follows the Windows light or dark setting."
+        : `${native.followSystem}, or keep Freehand light or dark.`}
     >
-      {#snippet control()}
-        {#if appearanceRestartRequired}
-          <Badge variant="secondary">Restart required</Badge>
-        {/if}
-      {/snippet}
-
       <ToggleGroup.Root
         layout="segments"
         class="grid-cols-3"
@@ -149,12 +138,12 @@
       <SettingRow
         controlID="use-mica"
         title="Use Windows Mica backdrop"
-        description="Show the Windows system material through the app shell where supported. Mica always follows the Windows light or dark setting and applies after restarting the app."
+        description="Shows a hint of your desktop behind the window. Changes when Freehand restarts."
       >
         {#snippet control()}
           <div class="flex items-center gap-3">
             {#if settings.useMica !== settings.micaActive}
-              <Badge variant="secondary">Restart required</Badge>
+              <Badge variant="secondary">Restart to apply</Badge>
             {/if}
             <Switch
               id="use-mica"
@@ -188,11 +177,11 @@
     >
       <ToggleGroup.Item
         id="delivery-direct-input"
-        value={InsertionMode.DirectInput}>Direct input</ToggleGroup.Item
+        value={InsertionMode.DirectInput}>Type into app</ToggleGroup.Item
       >
       <ToggleGroup.Item
         id="delivery-manual-copy"
-        value={InsertionMode.ManualCopy}>Manual copy</ToggleGroup.Item
+        value={InsertionMode.ManualCopy}>Copy myself</ToggleGroup.Item
       >
     </ToggleGroup.Root>
   </SettingRow>
@@ -205,7 +194,10 @@
     {#snippet control()}
       <Switch
         id="live-insert"
-        bind:checked={settings.liveInsert}
+        bind:checked={
+          () => settings.liveInsert && !liveInsertionReason,
+          (value) => (settings.liveInsert = value)
+        }
         disabled={!!liveInsertionReason}
         aria-label="Type words as you speak"
       />

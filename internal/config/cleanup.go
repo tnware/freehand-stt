@@ -84,13 +84,13 @@ func validatePostProcessingOptions(s PostProcessingSettings) error {
 		return fieldError("postProcessing.timeoutSeconds", fmt.Sprintf("Enter a cleanup timeout from %d to %d seconds.", MinRequestTimeoutSeconds, MaxRequestTimeoutSeconds), err)
 	}
 	if strings.TrimSpace(s.Model) == "" || len(s.Model) > 200 {
-		return fieldError("postProcessing.model", "Choose a cleanup model of at most 200 characters.", errors.New("post-processing model is required and must be at most 200 characters"))
+		return fieldError("postProcessing.model", cleanupModelMessage(s.Model), errors.New("post-processing model is required and must be at most 200 characters"))
 	}
 	if len(s.SystemPrompt) > MaxPromptBytes {
-		return fieldError("postProcessing.systemPrompt", fmt.Sprintf("Enter a cleanup system instruction of at most %d bytes.", MaxPromptBytes), fmt.Errorf("post-processing system prompt must be at most %d bytes", MaxPromptBytes))
+		return fieldError("postProcessing.systemPrompt", "The cleanup instruction is too long. Shorten it to save.", fmt.Errorf("post-processing system prompt must be at most %d bytes", MaxPromptBytes))
 	}
 	if len(s.Styling) > 32 || len(s.Structure) > 32 || len(s.Context) > 32 {
-		return fieldError("postProcessing", "Keep each cleanup profile control to at most 32 bytes.", errors.New("post-processing profile controls must be at most 32 bytes"))
+		return fieldError("postProcessing", "Choose the cleanup options again.", errors.New("post-processing profile controls must be at most 32 bytes"))
 	}
 	switch s.Preset {
 	case PostProcessingPresetGeneric:

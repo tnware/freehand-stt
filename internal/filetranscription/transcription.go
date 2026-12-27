@@ -100,6 +100,7 @@ func (s *Service) startFileTranscription(stream, withSpeakers bool) error {
 	effectiveStream := stream && !streamingUnavailable && contractErr == nil && contract.Capabilities.FileStreaming
 	s.fileCancel = cancel
 	s.fileDone = done
+	s.keepFileTranscriptLocked()
 	s.fileLastPublish = time.Time{}
 	s.workers.Add(1)
 	s.fileStatus = FileTranscriptionStatus{
@@ -343,6 +344,10 @@ func (s *Service) runFileTranscription(ctx context.Context, job fileJob) {
 			s.fileStatus.CanStart = true
 			s.fileStatus.CanCancel = false
 			s.fileStatus.CanCopy = false
+			if s.restoreKeptTranscriptLocked() {
+				s.fileStatus.Phase = FileTranscriptionCompleted
+				s.fileStatus.CanCopy = true
+			}
 		} else {
 			s.fileStatus.Phase = FileTranscriptionFailed
 			if text != "" {
@@ -353,6 +358,7 @@ func (s *Service) runFileTranscription(ctx context.Context, job fileJob) {
 				}
 			} else {
 				s.fileStatus.Message = err.Error()
+				s.restoreKeptTranscriptLocked()
 			}
 			s.fileStatus.CanStart = true
 			s.fileStatus.CanCancel = false
@@ -373,6 +379,7 @@ func (s *Service) runFileTranscription(ctx context.Context, job fileJob) {
 			}
 		} else if text == "" {
 			s.fileStatus.Message = "No speech detected"
+			s.restoreKeptTranscriptLocked()
 		} else {
 			s.fileStatus.Message = "Transcription complete"
 		}
@@ -389,8 +396,9 @@ func (s *Service) runFileTranscription(ctx context.Context, job fileJob) {
 		}
 		s.fileStatus.CanStart = true
 		s.fileStatus.CanCancel = false
-		s.fileStatus.CanCopy = text != ""
+		s.fileStatus.CanCopy = s.fileTranscript.Len() != 0
 	}
+	s.fileKept = keptTranscript{}
 	status := s.snapshotFileStatusLocked()
 	changed := s.fileChanged
 	s.fileMu.Unlock()

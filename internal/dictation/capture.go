@@ -59,15 +59,15 @@ func (c *recorder) watchRecording(gen uint64, ctx context.Context, limit time.Du
 		if !ok {
 			cause = audio.ErrDeviceInterrupted
 		}
-		c.captureInterrupted(gen, cause)
+		c.captureInterrupted(gen, microphoneFailure, cause)
 	case <-realtimeFailed(live):
-		c.captureInterrupted(gen, errors.New("live transcription connection failed"))
+		c.captureInterrupted(gen, liveFailure, errors.New("live transcription connection failed"))
 	case <-segmentedReady(segmented):
 		result := segmented.wait()
 		if result.err == nil {
 			result.err = errors.New("silence-aware processor stopped unexpectedly")
 		}
-		c.captureInterrupted(gen, result.err)
+		c.captureInterrupted(gen, "", result.err)
 	case <-ctx.Done():
 	}
 }
@@ -86,7 +86,15 @@ func segmentedAutoStop(run *segmentedRun) <-chan struct{} {
 	return run.autoStop
 }
 
-func (c *recorder) captureInterrupted(gen uint64, cause error) {
+// Failure messages name their source when it is not the transcription request,
+// so the interface can say what to check. A server problem must never be
+// reported as a microphone problem.
+const (
+	microphoneFailure = "Microphone: "
+	liveFailure       = "Live transcription: "
+)
+
+func (c *recorder) captureInterrupted(gen uint64, source string, cause error) {
 	c.transition.Lock()
 	c.mu.Lock()
 	if c.closed.Load() || c.status.Generation != gen || c.status.State != Recording {
@@ -111,10 +119,12 @@ func (c *recorder) captureInterrupted(gen uint64, cause error) {
 		result := segmented.wait()
 		if cause == nil || errors.Is(cause, context.Canceled) {
 			cause = result.err
+			source = ""
 		}
 	}
 	if cause == nil {
 		cause = cleanupErr
+		source = microphoneFailure
 	}
 	if cause == nil {
 		cause = audio.ErrDeviceInterrupted
@@ -131,13 +141,14 @@ func (c *recorder) captureInterrupted(gen uint64, cause error) {
 	delete(c.runProfiles, gen)
 	delete(c.runDetails, gen)
 	c.pending = ""
-	c.status = Status{State: Failed, Generation: gen, Message: "Microphone: " + cause.Error()}
+	c.status = Status{State: Failed, Generation: gen, Message: source + cause.Error()}
 	if typed.final != "" {
 		c.pending = typed.final
 		c.status.Transcript = typed.final
 		c.status.CanCopy = true
 		c.status.Message = liveRecoveryMessage(c.status.Message)
 	}
+	c.attachKeptLocked()
 	s := c.status
 	c.mu.Unlock()
 	c.transition.Unlock()
@@ -206,7 +217,7 @@ func (c *recorder) stopCapture(gen uint64, limit, automatic bool) (*stoppedRecor
 		profile.VoiceCredential = ""
 		profile.PostProcessingCredential = ""
 		c.logger.Error("dictation capture stop failed", "generation", gen, "error_kind", diagnostics.ErrorKind(err))
-		c.fail(gen, "Microphone: "+err.Error())
+		c.fail(gen, microphoneFailure+err.Error())
 		if live != nil {
 			_ = live.Wait()
 		}

@@ -23,14 +23,13 @@ type SettingsDTO struct {
 	TranscriptionLanguages []speechlanguage.Option `json:"transcriptionLanguages"`
 	CompatibilityProfiles  compatibility.Catalog   `json:"compatibilityProfiles"`
 	config.Settings
-	Configuration                      ConfigurationStatus   `json:"configuration"`
-	CredentialConfigured               bool                  `json:"credentialConfigured"`
-	PostProcessingCredentialConfigured bool                  `json:"postProcessingCredentialConfigured"`
-	TextToSpeechCredentialConfigured   bool                  `json:"textToSpeechCredentialConfigured"`
-	HoldAvailable                      bool                  `json:"holdAvailable"`
-	HoldAvailabilityReason             string                `json:"holdAvailabilityReason"`
-	MicaActive                         bool                  `json:"micaActive"`
-	AppearanceModeActive               config.AppearanceMode `json:"appearanceModeActive"`
+	Configuration                      ConfigurationStatus `json:"configuration"`
+	CredentialConfigured               bool                `json:"credentialConfigured"`
+	PostProcessingCredentialConfigured bool                `json:"postProcessingCredentialConfigured"`
+	TextToSpeechCredentialConfigured   bool                `json:"textToSpeechCredentialConfigured"`
+	HoldAvailable                      bool                `json:"holdAvailable"`
+	HoldAvailabilityReason             string              `json:"holdAvailabilityReason"`
+	MicaActive                         bool                `json:"micaActive"`
 }
 
 // ConfigurationStatus describes whether the durable settings database is
@@ -79,7 +78,6 @@ func (s *Service) settingsSnapshotLocked() SettingsDTO {
 		HoldAvailable:                      ok,
 		HoldAvailabilityReason:             reason,
 		MicaActive:                         s.micaActive,
-		AppearanceModeActive:               s.appearanceModeActive,
 	}
 }
 

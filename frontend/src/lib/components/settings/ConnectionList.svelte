@@ -212,7 +212,7 @@
             >
               {runtimeModels.summary}
             </span>
-          {:else if active.length}
+          {:else if active.length && !sidebar}
             <StatusBadge tone="accent" class="shrink-0 whitespace-nowrap"
               >In use</StatusBadge
             >
@@ -220,9 +220,8 @@
           {#if sidebar}
             <span
               class="min-w-0 break-words text-xs leading-relaxed text-muted-foreground"
-              title={usedBy || "Not in use"}
             >
-              {usedBy || "Not in use"}
+              {usedBy ? `Used for ${usedBy}` : "Not in use"}
             </span>
           {/if}
         </span>
@@ -234,15 +233,12 @@
             ? "No matching servers."
             : "No servers yet. Add your own, or an online provider."}
         </p>
-        <Button
-          variant="outline"
-          size="xs"
-          disabled={busy}
-          onclick={() => {
-            if (query) query = "";
-            else onAdd();
-          }}>{query ? "Clear search" : "Add server"}</Button
-        >
+        {#if query}<Button
+            variant="outline"
+            size="xs"
+            disabled={busy}
+            onclick={() => (query = "")}>Clear search</Button
+          >{/if}
       </div>
     {/each}
   </nav>

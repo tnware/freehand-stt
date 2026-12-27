@@ -30,7 +30,7 @@ describe("Go validation presentation targets", () => {
     ["textToSpeech.timeoutSeconds", "speech", "tts-timeout"],
     ["textToSpeech.voice", "speech", "tts-voice"],
     ["textToSpeech.speed", "speech", "tts-speed"],
-    ["toggleShortcut", "shortcuts", null],
+    ["toggleShortcut", "shortcuts", "toggle-shortcut"],
     ["overlayEnabled", "overlay", null],
     ["appearanceMode", "general", null],
   ])("maps %s to its settings surface", (field, section, control) => {

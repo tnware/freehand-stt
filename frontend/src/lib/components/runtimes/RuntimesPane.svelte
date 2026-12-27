@@ -173,15 +173,18 @@
       >
         {#each rows as row (row.entry.id)}
           {const on = $derived(row.entry.id === active)}
+          <div
+            class="border-l-2 transition-colors {on
+              ? 'border-primary bg-accent-wash-strong'
+              : 'border-transparent hover:bg-subtle-fill-hover'}"
+          >
           <button
             type="button"
             aria-pressed={on}
             aria-describedby={row.problem
               ? `${uid}-${row.entry.id}-error`
               : undefined}
-            class="flex min-h-11 items-center gap-2.5 border-l-2 pl-2.5 pr-3 py-1.5 text-left transition-colors hover:bg-subtle-fill-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring {on
-              ? 'border-primary bg-accent-wash-strong'
-              : 'border-transparent'}"
+            class="flex min-h-11 w-full items-center gap-2.5 py-1.5 pl-2.5 pr-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             onclick={() => {
                     selected = row.entry.id;
               recoveryID = "";
@@ -230,10 +233,11 @@
           </button>
           {#if row.problem}<p
               id={`${uid}-${row.entry.id}-error`}
-              class="break-words px-2.5 pb-2 text-xs leading-relaxed text-destructive"
+              class="break-words pb-2 pl-11 pr-3 text-xs leading-relaxed text-destructive"
             >
               {row.problem}
             </p>{/if}
+          </div>
         {/each}
         {#if !rows.length}
           <p class="px-3 py-3 text-xs text-muted-foreground" role="status">

@@ -20,7 +20,7 @@ for (const width of [520, 1000]) {
     await panel(page)
       .getByRole("button", { name: "Check connection", exact: true })
       .click();
-    await expect(panel(page)).toContainText("Model list received");
+    await expect(panel(page)).toContainText("Reachable");
     await expect(
       panel(page).getByText("HTTP 200", { exact: true }),
     ).not.toBeVisible();
@@ -56,7 +56,7 @@ for (const width of [520, 1000]) {
     await panel(page)
       .getByRole("button", { name: "Check connection", exact: true })
       .click();
-    await expect(panel(page)).toContainText("Model list received");
+    await expect(panel(page)).toContainText("Reachable");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Audio file", exact: true }).click();
     await status(page).click();
@@ -87,7 +87,7 @@ test("a failed check can be retried from the footer", async ({
   await panel(page)
     .getByRole("button", { name: "Check again", exact: true })
     .click();
-  await expect(panel(page)).toContainText("Model list received");
+  await expect(panel(page)).toContainText("Reachable");
 });
 
 test("draft checks are not displayed as checks of the applied connection", async ({
@@ -106,7 +106,7 @@ test("draft checks are not displayed as checks of the applied connection", async
   await panel(page)
     .getByRole("button", { name: "Check again", exact: true })
     .click();
-  await expect(panel(page)).toContainText("Model list received");
+  await expect(panel(page)).toContainText("Reachable");
 });
 
 test("disabled speech and missing connections offer setup without probing", async ({

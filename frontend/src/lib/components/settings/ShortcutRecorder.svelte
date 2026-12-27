@@ -4,6 +4,11 @@
   import XIcon from "@lucide/svelte/icons/x";
   import { Button } from "$lib/components/ui/button";
   import ShortcutKeys from "$lib/components/common/ShortcutKeys.svelte";
+  import { getContext, untrack } from "svelte";
+  import {
+    SETTINGS_VALIDATION,
+    type SettingsValidationContext,
+  } from "$lib/utils/settingsValidation";
   import type { ShortcutFeedback } from "$lib/stores/shortcutCapture.svelte";
 
   let {
@@ -44,11 +49,29 @@
     onRestore: () => void;
   } = $props();
 
+  const validation = getContext<SettingsValidationContext | undefined>(
+    SETTINGS_VALIDATION,
+  );
+  // A refused save outranks "Captured", which is no longer the news.
+  const issue = $derived(
+    validation?.issue?.control === id ? validation.issue : null,
+  );
+  $effect(() => {
+    if (issue) return untrack(() => validation?.showAtField());
+  });
+  const shown = $derived<ShortcutFeedback | null>(
+    issue ? { state: "error", message: issue.message } : feedback,
+  );
+  function change(action?: () => void) {
+    if (issue) validation?.clear();
+    action?.();
+  }
+
   const displayedValue = $derived(capturing ? preview : value);
   const feedbackTone = $derived(
-    feedback?.state === "error"
+    shown?.state === "error"
       ? "text-destructive"
-      : feedback?.state === "captured" || feedback?.state === "saved"
+      : shown?.state === "captured" || shown?.state === "saved"
         ? "text-success"
         : "text-muted-foreground",
   );
@@ -79,7 +102,7 @@
         <Button
           variant="ghost"
           size="icon-sm"
-          onclick={onRestore}
+          onclick={() => change(onRestore)}
           {disabled}
           aria-label={`Restore recommended ${title} shortcut`}
           title="Restore recommended shortcut"
@@ -91,7 +114,7 @@
         <Button
           variant="ghost"
           size="icon-sm"
-          onclick={onClear}
+          onclick={() => change(onClear)}
           {disabled}
           aria-label={`Clear ${title} shortcut`}
           title="Clear shortcut"
@@ -102,7 +125,7 @@
       <Button
         variant="outline"
         size="sm"
-        onclick={capturing ? onCancel : onRecord}
+        onclick={capturing ? onCancel : () => change(onRecord)}
         disabled={disabled || (!capturing && captureUnavailable)}
         aria-label={capturing ? "Cancel capture" : `Record ${title} shortcut`}
         aria-describedby={`${id}-requirement`}
@@ -128,12 +151,12 @@
       <p class="pb-3 text-accent-text" role="status">
         Listening. Press Escape to cancel; these keys will not trigger anything.
       </p>
-    {:else if feedback}
+    {:else if shown}
       <p
         class={`pb-3 ${feedbackTone}`}
-        role={feedback.state === "error" ? "alert" : "status"}
+        role={shown.state === "error" ? "alert" : "status"}
       >
-        {feedback.message}
+        {shown.message}
       </p>
     {/if}
   </div>

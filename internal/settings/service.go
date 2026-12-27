@@ -86,7 +86,6 @@ type Service struct {
 	settingsChanged        func(SettingsDTO)
 	logger                 *slog.Logger
 	micaActive             bool
-	appearanceModeActive   config.AppearanceMode
 	closed                 atomic.Bool
 }
 
@@ -106,7 +105,6 @@ func NewService(st ConfigStore, cfg config.Settings, k credential.Store, process
 		settingsChanged:        settingsChanged,
 		logger:                 logger.With("component", "settings"),
 		micaActive:             cfg.UseMica && runtime.GOOS == "windows",
-		appearanceModeActive:   config.EffectiveAppearanceMode(cfg.UseMica && runtime.GOOS == "windows", cfg.AppearanceMode),
 	}
 	for _, option := range options {
 		option(service)

@@ -237,7 +237,8 @@
         : embedded || sttOpen
           ? latency(connection, true, sttHealthStale)
           : collapsedConnectionSummary(
-              serverLoadedModel ? "Server-loaded model" : settings.model,
+              settings.model ||
+                (serverLoadedModel ? "Server-loaded model" : ""),
               connection,
               true,
               sttHealthStale,

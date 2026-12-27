@@ -88,7 +88,7 @@
   });
   const choices = $derived([
     ...[...matches, ...others].map((c) => ({ value: c.id, label: c.name })),
-    ...(!query.trim() ? [{ value: "none", label: "None selected" }] : []),
+    ...(selected && !query.trim() ? [{ value: "none", label: "None selected" }] : []),
   ]);
   async function select(value: string) {
     if (disabled || choosing) return;
@@ -218,12 +218,12 @@
           ? "Nothing matches."
           : "Nothing set up for this yet."}
       </p>{/if}
-    {#if !query.trim()}<Picker.Item
+    {#if selected && !query.trim()}<Picker.Item
         value="none"
         label="None selected"
-        class="mt-1 justify-between border-t border-hairline py-2 text-xs text-muted-foreground"
+        class="mt-1 border-t border-hairline py-2 text-xs text-muted-foreground"
       >
-        None selected {#if !selected}<CheckIcon class="size-3.5" />{/if}
+        None selected
       </Picker.Item>{/if}
     {#snippet footer()}
       {#if onAdd}<Button

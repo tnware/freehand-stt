@@ -17,7 +17,7 @@
 <div
   {@attach fromAction(transcriptReader, () => content)}
   class={cn(
-    "transcript-text select-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+    "transcript-text select-text rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
     className,
   )}
   tabindex="0"

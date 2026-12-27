@@ -49,6 +49,7 @@ import {
   SYSTEM_DEFAULT_MICROPHONE,
   microphoneChoiceFor,
   microphoneIDFor,
+  microphoneMissing,
   usableDevices,
 } from "$lib/utils/microphone";
 import type { SessionMessages } from "./messages.svelte";
@@ -85,6 +86,7 @@ export type QuickSettingsField =
   | "silence-splitting"
   | "delivery"
   | "history-enabled"
+  | "appearance"
   | "overlay-enabled"
   | "stt-model"
   | "stt-language"
@@ -494,6 +496,29 @@ export class SettingsEditor {
     }
   }
 
+  /**
+   * Looks again when the list says the chosen microphone is missing, since it
+   * may be back, or when a recording just lost its microphone. It works behind
+   * the page, so it reports nothing and leaves a good list alone.
+   */
+  async recheckDevices(lost = false): Promise<void> {
+    if (this.#disposed || this.devicesBusy || !this.applied) return;
+    const missing =
+      !this.devices.length ||
+      microphoneMissing(
+        microphoneChoiceFor(this.applied.microphoneID),
+        this.devices,
+      );
+    if (!missing && !lost) return;
+    try {
+      const devices = await this.#service.input.ListMicrophones();
+      if (!this.#disposed && !this.devicesBusy)
+        this.devices = usableDevices(devices);
+    } catch {
+      // The warning already on screen, or the failed recording, says enough.
+    }
+  }
+
   async load(): Promise<boolean> {
     if (this.#disposed) return false;
     const results = await Promise.all([
@@ -865,9 +890,9 @@ export class SettingsEditor {
       this.#invalidateTTSConnection();
       // Choosing a connection shows its own result on the page.
       if (change.action === Action.Delete)
-        this.#announceSettingsSaved(saved, "Connection deleted.");
+        this.#announceSettingsSaved(saved, "Server deleted.");
       else if (change.action !== Action.Select && !change.activateFor)
-        this.#announceSettingsSaved(saved, "Connection saved.");
+        this.#announceSettingsSaved(saved, "Server saved.");
       return true;
     } catch (cause) {
       if (!this.#disposed) this.#messages.fail(cause);
@@ -920,6 +945,9 @@ export class SettingsEditor {
       return false;
     model = model.trim();
     if (model === modelFor(this.draft, purpose)) return true;
+    // Choosing the first model is setting the feature up, so it starts out on.
+    // The switch is on the same page and nothing applies before Save.
+    const first = !modelFor(this.draft, purpose) && !!model;
     this.#retainModelDraft(purpose);
     const cached = this.#modelDrafts.find(
       (e) =>
@@ -929,6 +957,10 @@ export class SettingsEditor {
     );
     if (cached) applyModelOptions(this.draft, purpose, model, cached.options);
     else if (!applyModel(this.draft, purpose, model)) return false;
+    if (first && purpose === Purpose.Cleanup)
+      this.draft.postProcessing.enabled = true;
+    if (first && purpose === Purpose.Speech)
+      this.draft.textToSpeech.enabled = true;
     return true;
   }
 

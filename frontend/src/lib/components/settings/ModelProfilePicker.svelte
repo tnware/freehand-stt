@@ -2,7 +2,7 @@
   import { ID, type Profile } from "$bindings/modelprofile";
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
   import FieldHelp from "./FieldHelp.svelte";
-  import { getContext } from "svelte";
+  import { getContext, untrack } from "svelte";
   import {
     SETTINGS_VALIDATION,
     type SettingsValidationContext,
@@ -31,6 +31,9 @@
   const issue = $derived(
     validation?.issue?.control === id ? validation.issue : null,
   );
+  $effect(() => {
+    if (issue) return untrack(() => validation?.showAtField());
+  });
   const selected = $derived(
     profiles.find((p) => p.id === (value || ID.Generic)),
   );

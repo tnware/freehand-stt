@@ -35,6 +35,15 @@ const EMPTY_FILE: FileTranscriptionStatus = {
   canCopy: false,
 };
 
+export function fileWorking(phase: FileTranscriptionPhase): boolean {
+  return [
+    FileTranscriptionPhase.FileTranscriptionUploading,
+    FileTranscriptionPhase.FileTranscriptionProcessing,
+    FileTranscriptionPhase.FileTranscriptionStreaming,
+    FileTranscriptionPhase.FileTranscriptionCancelling,
+  ].includes(phase);
+}
+
 /** Owns stored-file selection state and snapshot/delta reconciliation. */
 export class FileTranscriptionState {
   readonly #service: FileTranscriptionStateService;
@@ -47,6 +56,10 @@ export class FileTranscriptionState {
     this.#messages = messages;
   }
   status = $state<FileTranscriptionStatus>(EMPTY_FILE);
+  /** The transcript already on screen, readable while its file runs again. */
+  previous = $state("");
+  /** When the current run was first seen, in epoch milliseconds. */
+  startedAt = $state(0);
   choosing = $state(false);
   starting = $state(false);
   cancelling = $state(false);
@@ -86,6 +99,13 @@ export class FileTranscriptionState {
     }
     if (!status.diarizationAvailable && !status.canCancel)
       this.labelSpeakers = false;
+    if (!fileWorking(status.phase)) {
+      this.previous = "";
+      this.startedAt = 0;
+    } else if (!fileWorking(this.status.phase)) {
+      this.previous = this.status.transcript ?? "";
+      this.startedAt = Date.now();
+    }
     this.#fileStatusRevision++;
     this.status = status;
     if (status.speakerRevision) {

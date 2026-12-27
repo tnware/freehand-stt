@@ -786,7 +786,7 @@ html.dark[data-material="mica"] #app {
 }
 .transport-status {
   min-width: 0;
-  flex: 1 1 14rem;
+  flex: 1 1 12rem;
 }
 .transport-file {
   display: flex;
@@ -836,10 +836,38 @@ html.dark[data-material="mica"] #app {
 .transport-actions:empty {
   display: none;
 }
+.transport-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.transport-secondary:empty {
+  display: none;
+}
+/* Beside the clock and the buttons, so recording never pushes the transcript. */
 .transport-wave {
   display: flex;
+  min-width: 0;
+  flex: 2 1 5rem;
   align-items: center;
   gap: 12px;
+  --meter-height: 2rem;
+}
+.transport:not([data-stage]) .transport-primary {
+  min-width: 9.5rem;
+}
+/* Shortcut keys are taller than text; keep the bar one height without them. */
+.transport:not([data-stage]) .transport-meta {
+  min-height: 22px;
+}
+.transport-microphone {
+  max-width: 10rem;
+}
+@container (max-width: 760px) {
+  .transport:not([data-stage]) .transport-microphone {
+    display: none;
+  }
 }
 .transport[data-stage] {
   width: 100%;
@@ -887,6 +915,8 @@ html.dark[data-material="mica"] #app {
 }
 .transport[data-stage] .transport-meta {
   justify-content: center;
+  max-width: 32rem;
+  text-align: center;
   margin-top: 8px;
   font-size: 13px;
 }
@@ -895,11 +925,15 @@ html.dark[data-material="mica"] #app {
 }
 .transport[data-stage] .transport-wave {
   width: min(26rem, 100%);
+  /* Meter, gap and microphone name: reserved even while nothing is recorded. */
+  height: 5.25rem;
+  flex: none;
   flex-direction: column;
   align-items: stretch;
   text-align: center;
+  --meter-height: 3rem;
 }
-.transport[data-stage] .transport-wave .content-meta {
+.transport[data-stage] .transport-microphone {
   max-width: none;
 }
 .transport[data-stage] .transport-primary {
@@ -912,6 +946,9 @@ html.dark[data-material="mica"] #app {
   flex-wrap: wrap;
   gap: 4px 8px;
   border-bottom: 0;
+}
+.result-note {
+  padding-block: 0 8px;
 }
 .result-body {
   width: 100%;

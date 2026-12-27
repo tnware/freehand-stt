@@ -4,6 +4,7 @@
   import SettingsCard from "./SettingsCard.svelte";
   import * as Field from "$lib/components/ui/field";
   import { Textarea } from "$lib/components/ui/textarea";
+  import { lengthNote } from "$lib/utils/settingsValidation";
   import { instructionBytes, instructionError } from "$lib/utils/processingProfiles";
 
   let {
@@ -49,7 +50,7 @@
     </Field.Field>
     <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
     <span class="text-xs tabular-nums text-muted-foreground" aria-live="polite">
-      {bytes.toLocaleString()} / {maximumBytes.toLocaleString()} UTF-8 bytes
+      {error ? "" : lengthNote(bytes, maximumBytes)}
     </span>
     <Button
       type="button"

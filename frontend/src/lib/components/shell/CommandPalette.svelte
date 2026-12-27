@@ -2,6 +2,7 @@
   import type { Component } from "svelte";
   import { tick } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog";
+  import { searchEntries } from "$lib/utils/commandSearch";
   import SearchIcon from "@lucide/svelte/icons/search";
 
   export type Command = {
@@ -10,6 +11,8 @@
     group: string;
     /** Extra words people actually type for this, beyond the label. */
     keywords?: string;
+    /** Running text about it, matched last. */
+    description?: string;
     /** The current value, shown right-aligned: which model, which connection. */
     detail?: string;
     icon: Component;
@@ -28,15 +31,11 @@
   let results = $state<HTMLDivElement | null>(null);
 
   const matches = $derived.by(() => {
-    const needle = query.trim().toLowerCase();
     const usable = commands.filter((command) => !command.disabled);
-    if (!needle) return usable;
-    return usable.filter((command) =>
-      `${command.label} ${command.group} ${command.keywords ?? ""}`
-        .toLowerCase()
-        .includes(needle),
-    );
+    return searchEntries(usable, query);
   });
+  // Ranked results mix groups, so each row names its own.
+  const searching = $derived(!!query.trim());
 
   $effect(() => {
     matches.length;
@@ -126,7 +125,7 @@
       role="listbox"
     >
       {#each matches as command, position (command.id)}
-        {#if position === 0 || matches[position - 1].group !== command.group}
+        {#if !searching && (position === 0 || matches[position - 1].group !== command.group)}
           <p class="content-kicker px-2.5 pt-2 pb-1">
             {command.group}
           </p>
@@ -148,9 +147,9 @@
           <span class="min-w-0 flex-1 truncate text-[13px]"
             >{command.label}</span
           >
-          {#if command.detail}
+          {#if command.detail || searching}
             <span class="max-w-[40%] truncate text-xs text-ink-quiet"
-              >{command.detail}</span
+              >{command.detail || command.group}</span
             >
           {/if}
         </button>

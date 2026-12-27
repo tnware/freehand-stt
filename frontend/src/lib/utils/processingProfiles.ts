@@ -28,7 +28,7 @@ export function instructionBytes(instruction: string): number {
 export function instructionError(instruction: string, maximumBytes: number): string {
   if (!instruction.trim()) return "Enter an instruction before saving this profile.";
   if (maximumBytes > 0 && instructionBytes(instruction) > maximumBytes) {
-    return `Keep the instruction at or below ${maximumBytes.toLocaleString()} UTF-8 bytes.`;
+    return "This instruction is too long. Shorten it to save.";
   }
   return "";
 }

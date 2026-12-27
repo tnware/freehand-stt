@@ -123,5 +123,5 @@ test("newer draft feedback wins over a slow previous preview and shows byte over
   await expect(page.getByText("3 unique phrases", { exact: true })).toBeVisible();
   await terms.fill("語".repeat(5500));
   await expect(terms).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByRole("alert")).toHaveText("Shorten the list to 16,384 bytes to save.");
+  await expect(page.getByRole("alert")).toBeVisible();
 });

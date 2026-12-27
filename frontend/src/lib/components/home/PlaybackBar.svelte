@@ -1,5 +1,6 @@
 <script lang="ts">
   import { cn } from "$lib/utils";
+  import { explainFailure } from "$lib/utils/failure";
   import FeedbackDetails from "$lib/components/common/FeedbackDetails.svelte";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import PauseIcon from "@lucide/svelte/icons/pause";
@@ -59,6 +60,10 @@
   );
   const generating = $derived(status.phase === TTSPhase.Generating);
   const failed = $derived(status.phase === TTSPhase.Failed);
+  const failure = $derived(
+    explainFailure(status.message, "Speech could not be generated or played.")
+      .text,
+  );
   const percent = $derived(
     status.durationMilliseconds > 0
       ? Math.min(
@@ -164,7 +169,7 @@
           </p>
         {:else if failed}
           <p class="truncate text-xs text-destructive" role="alert">
-            {status.message || "Speech could not be generated or played."}
+            {failure}
           </p>
         {:else}
           {@render timeline()}
@@ -320,7 +325,7 @@
     <div class="mt-1">
       {#if failed}
         <p class="truncate text-xs text-destructive" role="alert">
-          {status.message || "Speech could not be generated or played."}
+          {failure}
         </p>
       {:else if generating}
         <p class="h-4 text-xs text-muted-foreground">

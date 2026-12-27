@@ -49,8 +49,11 @@ func validateTextToSpeech(s TextToSpeechSettings, requireConnection, managedPref
 	if err := validateTimeout("speech generation", s.TimeoutSeconds, MinRequestTimeoutSeconds, MaxRequestTimeoutSeconds); err != nil {
 		return fieldError("textToSpeech.timeoutSeconds", fmt.Sprintf("Enter a speech timeout from %d to %d seconds.", MinRequestTimeoutSeconds, MaxRequestTimeoutSeconds), err)
 	}
-	if (requireConnection && strings.TrimSpace(s.Voice) == "") || len(s.Voice) > 200 {
-		return fieldError("textToSpeech.voice", "Choose a speech voice of at most 200 characters.", errors.New("speech playback voice is required and must be at most 200 characters"))
+	if requireConnection && strings.TrimSpace(s.Voice) == "" {
+		return fieldError("textToSpeech.voice", "Choose a voice.", errors.New("speech playback voice is required"))
+	}
+	if len(s.Voice) > 200 {
+		return fieldError("textToSpeech.voice", "Use a voice name of at most 200 characters.", errors.New("speech playback voice is required and must be at most 200 characters"))
 	}
 	if managedPreferences {
 		if err := validateManagedTransport(s.BaseURL, s.AllowInsecureHTTP, s.AuthenticationMode, "", nil); err != nil {

@@ -5,14 +5,17 @@
   import * as WindowingService from "$bindings/windowing/service";
   import { Session } from "$lib/stores/session.svelte";
   import { subscribeSessionEvents } from "$lib/stores/session-events";
-  import { activeAppearanceMode } from "$lib/appearance";
+  import { pageAppearanceMode } from "$lib/appearance";
   import { State } from "$lib/state";
   import { Purpose } from "$bindings/savedconnection";
   import {
+    emptyOutcomeNote,
     isCopyRequired,
     isDeliveryProblem,
-    statusMessage,
+    isFailure,
+    outcomeNote,
   } from "$lib/utils/status";
+  import { explainFailure } from "$lib/utils/failure";
   import { CopyFeedback } from "$lib/utils/copyFeedback.svelte";
   import { runtimePresentation } from "$lib/utils/managedRuntime";
   import { appReadiness } from "$lib/utils/readiness";
@@ -84,9 +87,8 @@
       ? local.selected?.name ||
           runtime?.instance.model ||
           "No local model selected"
-      : serverLoaded
-        ? "Server-loaded model"
-        : settings?.voiceTranscription.model || "No model selected",
+      : settings?.voiceTranscription.model ||
+          (serverLoaded ? "Server-loaded model" : "No model selected"),
   );
   const readiness = $derived(
     settings
@@ -110,12 +112,17 @@
           !!settings.voiceTranscription.baseURL &&
           (!!settings.voiceTranscription.model || serverLoaded)),
   );
-  const text = $derived(recording || working ? "" : (status.transcript ?? ""));
-  const resultKey = $derived(String(status.generation));
-  const error = $derived(
-    session.messages.error ||
-      (isDeliveryProblem(status) ? status.message || "" : statusMessage(status)),
+  const text = $derived(
+    recording || working
+      ? session.dictation.previous
+      : (status.transcript ?? ""),
   );
+  const resultKey = $derived(String(status.generation));
+  // Only problems with the window itself get their own box. What happened to a
+  // dictation is told once, in the status card.
+  const error = $derived(session.messages.error);
+  const failed = $derived(isFailure(status));
+  const note = $derived(outcomeNote(status));
   const needsCopy = $derived(isCopyRequired(status));
   const shortcut = $derived(
     settings?.toggleShortcut || settings?.holdShortcut || "",
@@ -138,20 +145,24 @@
                 ? "Cancelling dictation"
                 : needsCopy
                   ? "Transcript ready to copy"
-                  : error
-                    ? "Needs attention"
+                  : failed
+                    ? status.startRejected
+                      ? "Recording could not start"
+                      : "Dictation could not be completed"
+                    : error
+                      ? "Needs attention"
                     : !configured
                       ? "Voice setup needed"
                       : !shortcut
                         ? "Set a recording shortcut"
-                        : "Ready to dictate",
+                        : emptyOutcomeNote(status) || "Ready to dictate",
   );
   const tone = $derived(
     recording
       ? "recording"
       : isDeliveryProblem(status)
         ? "warning"
-        : error
+        : failed || error
           ? "danger"
           : loading || working
             ? "accent"
@@ -165,9 +176,15 @@
       : working
         ? "Return to your original destination while processing finishes."
         : needsCopy
-          ? status.copyExpected
+          ? status.copyExpected && !status.attention
             ? "Copy the result below."
-            : "Copy the result below. Check your destination for any text already inserted before pasting."
+            : status.message ||
+              "Copy the result below. Check your destination for any text already inserted before pasting."
+          : failed
+            ? explainFailure(
+                status.message,
+                "The recording could not be transcribed.",
+              ).text
           : !configured
             ? "Open Voice settings to finish setup or resolve the connection."
             : !shortcut
@@ -179,7 +196,7 @@
   );
 
   $effect(() => {
-    const mode = activeAppearanceMode(settings);
+    const mode = pageAppearanceMode(settings);
     untrack(() => setMode(mode));
   });
   onMount(() => {
@@ -324,7 +341,7 @@
     {#if error}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Long error details support keyboard scrolling.) -->
       <div
-        class={["tray-error", { recovery: needsCopy && !session.messages.error }]}
+        class="tray-error"
         role="alert"
         tabindex="0"
       >
@@ -370,7 +387,7 @@
           {#if instanceID}<button
               class="runtime-link"
               onclick={() => open(() => windows.OpenSettings("local-runtime"))}
-              >Manage runtime</button
+              >Open local models</button
             >{/if}
         </div>
       </section>
@@ -380,7 +397,10 @@
         <h2
           class="flex items-center gap-1.5 text-xs font-medium text-secondary-foreground"
         >
-          <FileTextIcon class="size-3.5" aria-hidden="true" />Latest dictation
+          <FileTextIcon class="size-3.5" aria-hidden="true"
+          />{status.transcriptKept || session.dictation.previous
+            ? "Previous dictation"
+            : "Latest dictation"}
         </h2>
         <Button
           variant={needsCopy ? "soft" : "ghost"}
@@ -402,6 +422,12 @@
         >
           {text}
         </div>
+        {#if note && !status.transcriptKept}<p
+            class="text-xs text-muted-foreground"
+            role="status"
+          >
+            {note}
+          </p>{/if}
       {:else}<div class="result-empty">
           <FileTextIcon
             class="size-5 text-muted-foreground"
@@ -549,19 +575,16 @@
     line-height: 1.5;
     color: var(--destructive);
   }
-  .tray-error.recovery {
-    border-color: var(--warning);
-    color: var(--warning);
-  }
   .result {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    flex: 1 0 112px;
+    flex: 1 1 112px;
     min-width: 0;
+    min-height: 112px;
   }
   .transcript {
-    min-height: 60px;
+    min-height: 48px;
     max-height: 140px;
     overflow: auto;
     overflow-wrap: anywhere;

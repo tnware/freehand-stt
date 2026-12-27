@@ -257,7 +257,6 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
   holdAvailable: true,
   holdAvailabilityReason: "",
   micaActive: false,
-  appearanceModeActive: AppearanceMode.AppearanceModeSystem,
   ...overrides,
 });
 

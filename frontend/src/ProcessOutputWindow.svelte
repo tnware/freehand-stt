@@ -9,7 +9,7 @@
   import ProcessOutputTerminal from "$lib/components/ProcessOutputTerminal.svelte";
   import { Button } from "$lib/components/ui/button";
   import StatusBadge from "$lib/components/common/StatusBadge.svelte";
-  import { activeAppearanceMode } from "$lib/appearance";
+  import { pageAppearanceMode } from "$lib/appearance";
   import { windowMaterial } from "$lib/platform";
   import type { Settings } from "$lib/state";
 
@@ -20,7 +20,7 @@
   let runtimeName = $state("");
 
   function appearance(settings: Settings) {
-    setMode(activeAppearanceMode(settings));
+    setMode(pageAppearanceMode(settings));
     document.documentElement.dataset.material = windowMaterial(settings);
   }
   async function close() {

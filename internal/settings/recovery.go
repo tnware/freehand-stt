@@ -115,7 +115,7 @@ func (s *Service) applyRecoveredSettingsLocked(next config.Settings, persist boo
 		var err error
 		rollbackShortcuts.run, err = s.shortcutChanged(next)
 		if err != nil {
-			return SettingsDTO{}, config.Settings{}, rollback(fmt.Errorf("shortcuts were not changed: %w", err), rollbackShortcuts)
+			return SettingsDTO{}, config.Settings{}, rollback(shortcutFailure(err), rollbackShortcuts)
 		}
 	}
 	rollbackStartup := rollbackStep{name: "startup", run: func() error {

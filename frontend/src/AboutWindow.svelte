@@ -20,7 +20,7 @@
     type Status as UpdateStatus,
   } from "$bindings/updates";
   import type { Settings } from "$lib/state";
-  import { activeAppearanceMode } from "$lib/appearance";
+  import { pageAppearanceMode } from "$lib/appearance";
 
   let settings = $state<Settings | null>(null);
   let build = $state<BuildInfo | null>(null);
@@ -94,7 +94,7 @@
       "settings:changed",
       (event: { data: Settings }) => {
         settings = event.data;
-        setMode(activeAppearanceMode(settings));
+        setMode(pageAppearanceMode(settings));
       },
     );
     const offUpdates = Events.On(
@@ -106,7 +106,7 @@
     void SettingsService.GetSettings()
       .then((current) => {
         settings = current;
-        setMode(activeAppearanceMode(settings));
+        setMode(pageAppearanceMode(settings));
       })
       .catch((cause) => (error = String(cause)));
     void BuildInfoService.Current()
@@ -207,15 +207,13 @@
         class="flex flex-col gap-3 px-1 text-[13px] leading-relaxed text-muted-foreground"
       >
         <p>
-          Speech is captured locally, sent to the endpoint you configure, and
-          inserted only while the original destination remains safe. If delivery
-          cannot finish, the text stays available to copy. Check for partially
-          inserted text before pasting again.
+          Your speech goes only to the server or local model you choose. Text is
+          typed only into the app where you started recording; otherwise it stays
+          ready to copy.
         </p>
         <p>
-          Your API key is stored in {credentialStore} and is never returned to this
-          screen. Recorded audio is deleted after every request, including failures
-          and cancellation.
+          API keys are kept in {credentialStore}. Recorded audio is deleted
+          after every request.
         </p>
       </div>
       <Disclosure

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CancellablePromise } from "@wailsio/runtime";
 import { ID } from "$bindings/compatibility";
-import { Action, Purpose } from "$bindings/savedconnection";
+import { Action, Purpose, type Change } from "$bindings/savedconnection";
 import {
   AuthenticationMode,
   ConnectionErrorKind,
@@ -78,6 +78,33 @@ describe("connecting a server", () => {
     );
     expect(editor.reuseConnection).toHaveBeenCalledWith(Purpose.Transcription);
     expect(setup.apiKey).toBe("");
+  });
+
+  it("can save a server that nothing uses yet", async () => {
+    const { editor } = prepare();
+    editor.applied.compatibilityProfiles = {
+      transcription: [{ id: ID.Generic, available: true }],
+    } as never;
+    const setup = new ServerSetup(editor as never, () => null);
+    setup.address = "https://speech.example/v1";
+    await setup.connect();
+    expect(await setup.finish()).toBe(true);
+    const change = editor.changeConnection.mock.calls[0][0] as Change;
+    expect(change.activateFor).toBeUndefined();
+    expect(change.uses).toContain(Purpose.Voice);
+    expect(editor.updateQuickSettings).not.toHaveBeenCalled();
+    expect(editor.reuseConnection).not.toHaveBeenCalled();
+  });
+
+  it("does not add the server twice when only its model failed to save", async () => {
+    const { editor, setup } = prepare();
+    editor.updateQuickSettings.mockResolvedValueOnce(false);
+    setup.address = "https://speech.example/v1";
+    await setup.connect();
+    setup.model = "other";
+    expect(await setup.finish()).toBe(false);
+    expect(await setup.finish()).toBe(true);
+    expect(editor.changeConnection).toHaveBeenCalledTimes(1);
   });
 
   it("finds the API below a bare address", async () => {

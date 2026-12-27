@@ -92,7 +92,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 		return context.Canceled
 	}
 	c.cancelWorkLocked()
-	c.pending = ""
+	c.keepFinishedLocked()
 	c.typing = nil
 	cfg := profile.Settings
 	if cfg.VoiceTranscription.Realtime {
@@ -191,6 +191,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 	var segmented *segmentedRun
 	var live *realtime.Session
 	var e error
+	failureSource := ""
 	captureStarted := time.Now()
 	if cfg.VoiceTranscription.Realtime {
 		streamCapture, ok := c.capture.(audio.StreamCapture)
@@ -201,7 +202,9 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 				func(update realtime.Update) { c.publishLive(gen, update) },
 				func() { c.abortLiveTyping(gen) },
 			)
+			failureSource = liveFailure
 			if e == nil {
+				failureSource = microphoneFailure
 				c.mu.Lock()
 				c.realtime = live
 				c.mu.Unlock()
@@ -225,6 +228,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 				})
 			}
 			if e == nil {
+				failureSource = microphoneFailure
 				c.mu.Lock()
 				c.segmented = segmented
 				c.mu.Unlock()
@@ -232,6 +236,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 			}
 		}
 	} else {
+		failureSource = microphoneFailure
 		interruptions, e = c.capture.Start(c.ctx, cfg.MicrophoneID, cfg.MaxDurationSeconds)
 	}
 	if e != nil {
@@ -249,7 +254,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 			}
 			c.mu.Unlock()
 		}
-		c.fail(gen, "Microphone: "+e.Error())
+		c.fail(gen, failureSource+e.Error())
 		c.logger.Error("dictation capture failed to start", "generation", gen, "duration_ms", time.Since(startRequested).Milliseconds(), "error_kind", diagnostics.ErrorKind(e))
 		return e
 	}

@@ -99,7 +99,6 @@
       {
         "voice-transcription": "Transcription",
         server: "Transcription",
-        audio: "Microphone",
         general: "Text delivery",
         speech: "Voice and speed",
         history: "History settings",
@@ -204,12 +203,21 @@
       });
   });
 
+  let fieldsWithIssue = $state(0);
+  // Said once: next to the field when the field is on this page.
+  const issueAtField = $derived(
+    fieldsWithIssue > 0 && active === session.editor.validationIssue?.section,
+  );
   setContext<SettingsValidationContext>(SETTINGS_VALIDATION, {
     get issue() {
       return session.editor.validationIssue;
     },
     clear: () => {
       session.editor.validationIssue = null;
+    },
+    showAtField: () => {
+      fieldsWithIssue += 1;
+      return () => (fieldsWithIssue -= 1);
     },
   });
 
@@ -243,9 +251,13 @@
       "input, button, textarea, select, [tabindex]",
     )
       ? control
-      : control?.querySelector<HTMLElement>(
+      : (control?.querySelector<HTMLElement>(
           "input, button, textarea, select, [tabindex]",
-        );
+        ) ??
+        [
+          ...(control?.parentElement?.querySelectorAll<HTMLElement>("button") ??
+            []),
+        ].at(-1));
     const focus =
       target && !target.matches(":disabled, [aria-disabled=true]")
         ? target
@@ -383,7 +395,7 @@
     <div
       bind:this={contentPane}
       style:scroll-padding-top={`${headingHeight + 16}px`}
-      class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6"
+      class="min-h-0 flex-1 overflow-y-auto overscroll-contain pl-5 pr-2.5 pb-6 [scrollbar-gutter:stable]"
     >
       <section
         aria-labelledby="settings-section-title"
@@ -395,7 +407,7 @@
           headingID="settings-page-heading"
           focusable
           bind:height={headingHeight}
-          class="sticky top-0 z-10 -mx-5 bg-background"
+          class="sticky top-0 z-10 -ml-5 -mr-2.5 bg-background"
         />
         {#if sharedNote}
           <p class="form-help max-w-none pt-2 pb-1">{sharedNote}</p>
@@ -406,14 +418,18 @@
           aria-live="polite"
           aria-atomic="true"
         >
-          {sectionTitle} settings
+          {sectionTitle.endsWith("settings")
+            ? sectionTitle
+            : `${sectionTitle} settings`}
         </h2>
         {#if messages.length && pendingConnectionAction === null && !decisionOpen}<Notifications
             {messages}
           />{/if}
         {#if session.editor.validationIssue}
           <div
-            class="flex flex-wrap items-center gap-2 border-l-2 border-destructive pl-3 text-[13px]"
+            class={issueAtField
+              ? "sr-only"
+              : "flex flex-wrap items-center gap-2 border-l-2 border-destructive pl-3 text-[13px]"}
           >
             <p
               id="settings-validation-message"

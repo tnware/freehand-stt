@@ -26,6 +26,7 @@
   import { localSetupOptions } from "$lib/utils/localSetupPlan";
   import ReadinessPanel from "$lib/components/home/ReadinessPanel.svelte";
   import FileBar from "./FileBar.svelte";
+  import TurnOnHistory from "$lib/components/history/TurnOnHistory.svelte";
   import HistoryPanel from "$lib/components/home/HistoryPanel.svelte";
   import Notifications from "$lib/components/shell/Notifications.svelte";
   import WorkflowSidebar from "./WorkflowSidebar.svelte";
@@ -33,7 +34,7 @@
   import { Skeleton } from "$lib/components/ui/skeleton";
   import type { Session } from "$lib/stores/session.svelte";
   import type { Message } from "$lib/utils/messages";
-  import { isFailure, statusMessage } from "$lib/utils/status";
+  import { isFailure, outcomeNote, statusMessage } from "$lib/utils/status";
   import { reusableConnection } from "$lib/utils/connectionSetup";
   import { runtimeWorkflowTargets } from "$lib/utils/runtimeWorkflowUse";
   import { appReadiness, readinessVisible } from "$lib/utils/readiness";
@@ -266,11 +267,13 @@
       !showReadiness &&
       (inputMode === "voice"
         ? !session.dictation.status.transcript &&
+          !session.dictation.previous &&
           !voiceLive &&
           (isFailure(session.dictation.status) ||
             !statusMessage(session.dictation.status))
         : inputMode === "file"
           ? !session.files.status.transcript &&
+            !session.files.previous &&
             session.files.status.phase !==
               FileTranscriptionPhase.FileTranscriptionCompleted
           : false),
@@ -298,10 +301,10 @@
 
   const microphoneLabel = $derived.by(() => {
     const selectedID = runtimeSettings?.microphoneID ?? "";
-    if (!selectedID) return "system default";
+    if (!selectedID) return "System default";
     return (
       session.editor.devices.find((device) => device.id === selectedID)?.name ??
-      "selected"
+      "Selected microphone"
     );
   });
 
@@ -467,6 +470,7 @@
             onCancel={() => session.dictation.cancel()}
             onOpenOptions={() => onOpenSettingsSection("voice-transcription")}
             optionsDisabled={session.editor.saving}
+            onOpenMicrophone={onOpenAudioSettings}
             onOpenSettings={() =>
               managed
                 ? openLocalRuntime()
@@ -480,6 +484,7 @@
             {stage}
             showSettings={false}
             status={session.files.status}
+            startedAt={session.files.startedAt}
             choosing={session.files.choosing}
             starting={session.files.starting}
             cancelling={session.files.cancelling}
@@ -544,7 +549,13 @@
           onSave={() => session.speech.saveTTSAudio()}
           onClear={() => session.speech.clearTTSAudio()}
           onOpenSettings={onOpenSpeechSettings}
-          optionsDisabled={session.editor.saving}
+          onTurnOn={() =>
+            void session.editor.updateQuickSettings(
+              { textToSpeech: { enabled: true } },
+              "speech-controls",
+            )}
+          turningOn={session.editor.isQuickSettingsPending("speech-controls")}
+          optionsDisabled={session.editor.saving || session.editor.dirty}
         ></TextToSpeech>
       {:else}
         <WorkspaceSplit
@@ -603,15 +614,21 @@
                     session.dictation.status.live &&
                     (session.dictation.status.state === "recording" ||
                       session.dictation.status.state === "transcribing")}
+                  finishing={session.dictation.status.state ===
+                    "transcribing"}
                   liveFinal={session.dictation.status.liveFinal ?? ""}
                   livePartial={session.dictation.status.livePartial ?? ""}
                   message={inputMode === "voice"
                     ? isFailure(session.dictation.status)
                       ? ""
-                      : (statusMessage(session.dictation.status) ?? "")
+                      : statusMessage(session.dictation.status) ||
+                        (session.dictation.status.transcriptKept
+                          ? ""
+                          : outcomeNote(session.dictation.status))
                     : session.files.status.phase ===
                         FileTranscriptionPhase.FileTranscriptionFailed
-                      ? session.files.status.transcript
+                      ? session.files.status.transcript &&
+                        !session.files.status.transcriptKept
                         ? "Transcription did not finish. Any text received is kept below."
                         : ""
                       : session.files.status.phase ===
@@ -626,8 +643,16 @@
                   resultKey={`${inputMode}:${inputMode === "file" ? session.files.status.generation : session.dictation.status.generation}`}
                   mode={inputMode === "file" ? "file" : "voice"}
                   text={inputMode === "file"
-                    ? (session.files.status.transcript ?? "")
-                    : (session.dictation.status.transcript ?? "")}
+                    ? session.files.status.transcript ||
+                      session.files.previous
+                    : (session.dictation.status.transcript ||
+                      session.dictation.previous)}
+                  earlier={inputMode === "voice"
+                    ? !!session.dictation.status.transcriptKept ||
+                      !!session.dictation.previous
+                    : !!session.files.status.transcriptKept ||
+                      (!session.files.status.transcript &&
+                        !!session.files.previous)}
                   working={inputMode === "file" ? fileWorking : voiceActive}
                   canCopy={inputMode === "file"
                     ? session.files.status.canCopy
@@ -800,11 +825,11 @@
                 {:else if !runtimeSettings?.historyEnabled && !(workbench?.bottomVisible && workbench.tab === "recent")}
                   <div class="history-note">
                     <span>History is off. Only the latest result is kept.</span>
-                    <button
-                      type="button"
-                      class="text-accent-text underline-offset-2 hover:underline"
-                      onclick={onOpenHistorySettings}>History settings</button
-                    >
+                    <TurnOnHistory
+                      link
+                      editor={session.editor}
+                      onOpenSettings={onOpenHistorySettings}
+                    />
                   </div>
                 {/if}
               {:else}
@@ -835,6 +860,7 @@
                   entries={session.history.entries}
                   fileStatus={session.files.status}
                   fileHistoryGeneration={session.files.historyGeneration}
+                  editor={session.editor}
                   onOpenSettings={onOpenHistorySettings}
                   onCopy={(id) => session.history.copyHistoryEntry(id)}
                   onCopyVersion={(id, version) =>

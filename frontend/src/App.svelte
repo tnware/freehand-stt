@@ -1,8 +1,13 @@
 <script lang="ts">
+  import PaletteIcon from "@lucide/svelte/icons/palette";
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import SquareIcon from "@lucide/svelte/icons/square";
   import MicIcon from "@lucide/svelte/icons/mic";
+  import EraserIcon from "@lucide/svelte/icons/eraser";
+  import FileAudioIcon from "@lucide/svelte/icons/file-audio";
+  import InfoIcon from "@lucide/svelte/icons/info";
+  import PowerIcon from "@lucide/svelte/icons/power";
   import PanelBottomIcon from "@lucide/svelte/icons/panel-bottom";
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
   import { Purpose } from "$bindings/savedconnection";
@@ -41,14 +46,14 @@
     type PaneID,
     type WorkflowPane,
   } from "$lib/panes";
-  import { SETTINGS_SECTIONS } from "$lib/navigation";
+  import { SETTINGS_KEYWORDS, SETTINGS_SECTIONS } from "$lib/navigation";
   import {
     GENERAL_SECTIONS,
     WORKFLOW_SECTIONS,
     configurationRealm,
   } from "$lib/configuration-realms";
   import { shortcutText } from "$lib/utils/shortcuts";
-  import { canToggleRecording, isRecording } from "$lib/utils/status";
+  import { canToggleRecording, isFailure, isRecording } from "$lib/utils/status";
   import { managedVoiceAvailability } from "$lib/utils/voiceCaptureAvailability";
   import { ShellNavigation } from "$lib/shell-navigation.svelte";
   import ConfigurationRecoveryDialog from "$lib/components/settings/ConfigurationRecoveryDialog.svelte";
@@ -58,6 +63,7 @@
     State,
     TTSPhase,
     TTSSource,
+    AppearanceMode,
   } from "$lib/state";
   import { levels } from "$lib/stores/levels.svelte";
   import { shortcutCapture } from "$lib/stores/shortcutCapture.svelte";
@@ -66,11 +72,18 @@
     type Session,
   } from "$lib/stores/session.svelte";
   import { subscribeSessionEvents } from "$lib/stores/session-events";
-  import { activeAppearanceMode } from "$lib/appearance";
+  import { pageAppearanceMode } from "$lib/appearance";
   import {
     taskConnectionStatus,
     taskConnectionDetails,
+    withRequestFailure,
   } from "$lib/utils/connection";
+
+  /** Places that are settings pages too, so they are found by the same words. */
+  const PANE_SECTION: Partial<Record<PaneID, SettingsSectionID>> = {
+    connections: "connections",
+    runtimes: "local-runtime",
+  };
 
   let { session = defaultSession }: { session?: Session } = $props();
   const navigation = new ShellNavigation();
@@ -99,20 +112,54 @@
   const footerConnection = $derived(
     taskConnectionDetails(inputMode, session.editor),
   );
+  const lastRequestFailure = $derived.by(() => {
+    if (inputMode === "voice") {
+      const status = session.dictation.status;
+      return isFailure(status) && !status.startRejected
+        ? (status.message ?? null)
+        : null;
+    }
+    if (inputMode === "file")
+      return session.files.status.phase ===
+        FileTranscriptionPhase.FileTranscriptionFailed
+        ? (session.files.status.message ?? null)
+        : null;
+    return session.speech.status.phase === TTSPhase.Failed
+      ? (session.speech.status.message ?? null)
+      : null;
+  });
   const footerStatus = $derived(
-    taskConnectionStatus(inputMode, session.editor, now),
+    withRequestFailure(
+      taskConnectionStatus(inputMode, session.editor, now),
+      footerConnection,
+      lastRequestFailure,
+    ),
   );
   /** The shortcut cannot record until Voice's own local model is running. */
-  const voiceUnavailable = $derived.by(() => {
+  const voiceUnavailable = $derived.by((): {
+    label: string;
+    attention: boolean;
+  } => {
     const id =
       session.editor.applied?.voiceTranscription.managedInstanceID ?? "";
-    if (!id) return "";
+    if (!id) {
+      const { missing } = taskConnectionDetails("voice", session.editor);
+      return {
+        label:
+          missing === "model"
+            ? "Choose a model"
+            : missing === "server"
+              ? "Choose a server"
+              : "",
+        attention: false,
+      };
+    }
     return managedVoiceAvailability(session.runtime.statusFor(id)?.status, now, {
       pending: session.runtime.pendingFor(id),
       busy: session.runtime.isBusy(id),
       checking: session.runtime.loading || !session.runtime.providers.length,
       error: session.runtime.errorFor(id),
-    }).label;
+    });
   });
   // Endpoint freshness only needs a coarse tick, but the status bar now shows
   // a running clock, so pay for the fast timer only while capture is live.
@@ -255,36 +302,47 @@
       session.speech.status.phase === TTSPhase.Generating,
   );
 
+  // The same shutdown the tray uses, once unsaved edits are settled.
+  function quit() {
+    leaveSettings(() => {
+      void Application.Quit().catch((cause) => session.messages.fail(cause));
+    });
+  }
+
   let commandsOpen = $state(false);
   const macOS = $derived(session.editor.applied?.platform === "darwin");
 
+  const fileRuntimeID = $derived(session.editor.applied?.managedInstanceID);
+  const fileSelectionBlocked = $derived(
+    voiceActive ||
+      fileWorking ||
+      (!!fileRuntimeID && session.runtime.isBusy(fileRuntimeID)) ||
+      session.files.selectionBusy ||
+      [TTSPhase.Generating, TTSPhase.Playing, TTSPhase.Paused].includes(
+        session.speech.status.phase,
+      ),
+  );
+  function chooseAudioFileFromMenu() {
+    if (fileSelectionBlocked) return;
+    navigationGeneration++;
+    leaveSettings(() => {
+      if (fileSelectionBlocked) return;
+      auxPane = null;
+      inputMode = "file";
+      void session.files.chooseAudioFile();
+    });
+  }
   // Everything the rail and the chain already expose, addressed by name. No
   // command here can do something the interface cannot.
   const commands = $derived<Command[]>([
-    {
-      id: "layout:primary",
-      icon: PanelLeftIcon,
-      group: "Layout",
-      label: "Toggle primary sidebar",
-      keywords: "left sidebar show hide",
-      disabled: !primaryAvailable,
-      run: () => layout.togglePrimary(),
-    },
-    {
-      id: "layout:bottom",
-      icon: PanelBottomIcon,
-      group: "Layout",
-      label: "Toggle bottom panel",
-      keywords: "panel show hide recent output diagnostics",
-      disabled: !bottomAvailable,
-      run: () => layout.toggleBottom(),
-    },
     ...PANES.map((pane) => ({
       id: `go:${pane.id}`,
       group: "Go to",
       label: pane.label,
       icon: pane.icon,
-      keywords: "open show switch pane",
+      keywords: PANE_SECTION[pane.id]
+        ? SETTINGS_KEYWORDS[PANE_SECTION[pane.id]!]
+        : pane.short,
       disabled: !!workflowBlockedReason(pane.id, voiceActive, fileWorking),
       run: () => selectPane(pane.id),
     })),
@@ -295,7 +353,7 @@
       label: isRecording(session.dictation.status)
         ? "Stop recording"
         : "Start recording",
-      keywords: "record capture microphone talk",
+      keywords: "dictate talk speak",
       detail: shortcutText(
         session.editor.applied?.toggleShortcut ?? "",
         session.editor.applied?.platform,
@@ -307,11 +365,71 @@
       id: "dictation:copy",
       icon: CopyIcon,
       group: "Dictation",
-      label: "Copy the current transcript",
-      keywords: "clipboard paste",
-      disabled: !session.dictation.status.canCopy,
-      run: () => void session.dictation.copyPending(),
+      label: "Copy the last dictation",
+      keywords: "transcript text clipboard paste",
+      disabled: voiceActive || !session.dictation.status.transcript,
+      run: () =>
+        void session.dictation.copyCurrent().then((copied) => {
+          if (copied) session.messages.announce("Copied.");
+        }),
     },
+    {
+      id: "dictation:clear",
+      icon: EraserIcon,
+      group: "Dictation",
+      label: "Clear the last dictation",
+      keywords: "transcript text remove delete",
+      disabled: voiceActive || !session.dictation.status.transcript,
+      run: () => void session.dictation.clearCurrent(),
+    },
+    {
+      id: "file:open",
+      icon: FileAudioIcon,
+      group: "Audio file",
+      label: "Open audio file…",
+      keywords: "transcribe choose import",
+      disabled: fileSelectionBlocked,
+      run: chooseAudioFileFromMenu,
+    },
+    {
+      id: "file:copy",
+      icon: CopyIcon,
+      group: "Audio file",
+      label: "Copy the file transcript",
+      keywords: "text clipboard paste",
+      disabled: fileWorking || !session.files.status.canCopy,
+      run: () =>
+        void session.files.copyFileTranscript().then((copied) => {
+          if (copied) session.messages.announce("Copied.");
+        }),
+    },
+    ...(
+      [
+        ["system", "System", AppearanceMode.AppearanceModeSystem],
+        ["light", "Light", AppearanceMode.AppearanceModeLight],
+        ["dark", "Dark", AppearanceMode.AppearanceModeDark],
+      ] as const
+    ).map(([id, name, appearanceMode]) => ({
+      id: `appearance:${id}`,
+      icon: PaletteIcon,
+      group: "Appearance",
+      label: `Color mode: ${name}`,
+      keywords: "theme appearance colour",
+      disabled:
+        !session.editor.applied ||
+        session.editor.applied.micaActive ||
+        session.editor.applied.useMica ||
+        session.editor.applied.appearanceMode === appearanceMode ||
+        session.editor.dirty ||
+        session.editor.saving ||
+        session.editor.quickSettingsPending.length > 0 ||
+        !!session.editor.applied.configuration.recoveryRequired,
+      run: () =>
+        void session.editor.updateQuickSettings(
+          { appearanceMode },
+          "appearance",
+        ),
+    })),
     {
       id: "cleanup:toggle",
       icon: SparklesIcon,
@@ -337,36 +455,58 @@
           "processing-enabled",
         ),
     },
-    ...SETTINGS_SECTIONS.map((section) => ({
+    // Servers and local models are places already listed above.
+    ...SETTINGS_SECTIONS.filter(
+      ({ id }) => id !== "connections" && id !== "local-runtime",
+    ).map((section) => ({
       id: `settings:${section.id}`,
       group: "Settings",
-      label: section.label,
+      label:
+        section.group === "workflows" || section.group === "application"
+          ? `${section.label} settings`
+          : section.label,
       icon: section.icon,
-      keywords: section.blurb,
+      keywords: SETTINGS_KEYWORDS[section.id],
+      description: section.blurb,
       run: () => openSettings(section.id),
     })),
+    {
+      id: "layout:primary",
+      icon: PanelLeftIcon,
+      group: "Layout",
+      label: "Toggle primary sidebar",
+      keywords: "left sidebar show hide",
+      disabled: !primaryAvailable,
+      run: () => layout.togglePrimary(),
+    },
+    {
+      id: "layout:bottom",
+      icon: PanelBottomIcon,
+      group: "Layout",
+      label: "Toggle bottom panel",
+      keywords: "panel show hide recent output diagnostics",
+      disabled: !bottomAvailable,
+      run: () => layout.toggleBottom(),
+    },
+    {
+      id: "app:about",
+      icon: InfoIcon,
+      group: "Freehand",
+      label: "About Freehand",
+      keywords: "version check for updates licenses help",
+      run: openAbout,
+    },
+    {
+      // Closing only hides the window; local models keep running.
+      id: "app:quit",
+      icon: PowerIcon,
+      group: "Freehand",
+      label: "Quit Freehand",
+      keywords: "exit close stop",
+      run: quit,
+    },
   ]);
 
-  const fileRuntimeID = $derived(session.editor.applied?.managedInstanceID);
-  const fileSelectionBlocked = $derived(
-    voiceActive ||
-      fileWorking ||
-      (!!fileRuntimeID && session.runtime.isBusy(fileRuntimeID)) ||
-      session.files.selectionBusy ||
-      [TTSPhase.Generating, TTSPhase.Playing, TTSPhase.Paused].includes(
-        session.speech.status.phase,
-      ),
-  );
-  function chooseAudioFileFromMenu() {
-    if (fileSelectionBlocked) return;
-    navigationGeneration++;
-    leaveSettings(() => {
-      if (fileSelectionBlocked) return;
-      auxPane = null;
-      inputMode = "file";
-      void session.files.chooseAudioFile();
-    });
-  }
   const titleMenus = $derived<TitleMenu[]>([
     {
       id: "file",
@@ -402,18 +542,7 @@
                 session.messages.fail(cause),
               ),
           },
-          {
-            // Closing only hides the window; local models keep running.
-            id: "file:quit",
-            label: "Quit Freehand",
-            // The same shutdown the tray uses, once unsaved edits are settled.
-            run: () =>
-              leaveSettings(() => {
-                void Application.Quit().catch((cause) =>
-                  session.messages.fail(cause),
-                );
-              }),
-          },
+          { id: "file:quit", label: "Quit Freehand", run: quit },
         ],
       ],
     },
@@ -458,7 +587,10 @@
     document.documentElement.dataset.material = windowMaterial(
       session.editor.applied,
     );
-    const mode = activeAppearanceMode(session.editor.applied);
+    // A choice in Settings shows at once; discarding it changes back.
+    const mode = pageAppearanceMode(
+      session.editor.draft ?? session.editor.applied,
+    );
     untrack(() => setMode(mode));
   });
 
@@ -472,6 +604,15 @@
   $effect(() => {
     if (inputMode === "voice")
       void session.editor.ensureConnectionMetadata(Purpose.Voice);
+  });
+  $effect(() => {
+    const settings = session.editor.applied;
+    if (
+      settings?.setupCompleted &&
+      settings.textToSpeech.enabled &&
+      inputMode === "tts"
+    )
+      void session.editor.ensureConnectionMetadata(Purpose.Speech);
   });
 
   onMount(() => {
@@ -532,6 +673,9 @@
       else layout.togglePrimary();
     }
     window.addEventListener("keydown", commandKey);
+    // Coming back after plugging a microphone in should be enough.
+    const focused = () => void session.editor.recheckDevices();
+    window.addEventListener("focus", focused);
 
     const offClose = Events.On("shell:close-requested", () => {
       navigationGeneration++;
@@ -565,7 +709,7 @@
       })
       .then(() => {
         if (!alive) return;
-        setMode(activeAppearanceMode(session.editor.applied));
+        setMode(pageAppearanceMode(session.editor.applied));
         void WindowingService.ShellReady().catch((cause) => {
           if (alive) session.messages.fail(cause);
         });
@@ -581,6 +725,7 @@
       offSettings();
       offTask();
       window.removeEventListener("keydown", commandKey);
+      window.removeEventListener("focus", focused);
       offClose();
       offHidden();
       offAboutVisibility();
@@ -918,7 +1063,8 @@
     toggleShortcut={(session.editor.applied ?? session.editor.draft)
       ?.toggleShortcut ?? ""}
     setupCompleted={session.editor.applied?.setupCompleted ?? true}
-    unavailable={voiceUnavailable}
+    unavailable={voiceUnavailable.label}
+    unavailableAttention={voiceUnavailable.attention}
     connectionState={footerStatus}
     connectionDetails={footerConnection}
     disabled={session.editor.saving ||

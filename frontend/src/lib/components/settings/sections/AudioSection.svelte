@@ -171,8 +171,8 @@
       controlID="max-duration"
       title="Maximum duration"
       description={settings.silenceSplitting
-        ? "Stop recording at this limit. 1–3,600 seconds."
-        : "Stop recording at this limit. 1–262 seconds."}
+        ? "Recording stops after this many seconds, up to 3,600 (one hour)."
+        : "Recording stops after this many seconds, up to 262. Turn on silence splitting for longer recordings."}
     >
       {#snippet control()}
           <ValueInput

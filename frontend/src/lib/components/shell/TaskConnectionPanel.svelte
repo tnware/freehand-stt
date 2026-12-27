@@ -15,12 +15,15 @@
   } from "$lib/utils/connection";
   let {
     details,
+    requestFailure = "",
     disabled = false,
     onCheck,
     onEdit,
     onSettings,
   }: {
     details: TaskConnectionDetails;
+    /** Why the last real request failed; a passing check does not clear it. */
+    requestFailure?: string;
     disabled?: boolean;
     onCheck: () => void;
     onEdit: () => void;
@@ -57,6 +60,9 @@
       </div>
     </div>
   {/if}
+  {#if requestFailure}<p class="text-[13px] text-destructive" role="alert">
+      {requestFailure}
+    </p>{/if}
   <div class="space-y-2 text-[13px]" role="status" aria-live="polite">
     {#if details.loading}<p>Loading settings…</p>
     {:else if !details.enabled}<StatusBadge>Text to speech is off.</StatusBadge>

@@ -150,15 +150,14 @@ func (c *Controller) applyLocked(next config.Settings, target bindings, startup 
 	var startupErr error
 	for _, item := range newBindings {
 		if err := c.global.Register(item.value, item.cb); err != nil {
-			err = fmt.Errorf("%s shortcut %q was rejected by the operating system; it may be reserved or already used by another application. Record a different shortcut or clear it in Settings > Shortcuts: %w", hotkey.ActionLabel(item.action), item.value, err)
 			if startup && !c.hasState {
-				startupErr = errors.Join(startupErr, err)
+				startupErr = errors.Join(startupErr, fmt.Errorf("%s shortcut %q was rejected by the operating system; it may be reserved or already used by another application. Record a different shortcut or clear it in Settings > Shortcuts: %w", hotkey.ActionLabel(item.action), item.value, err))
 				continue
 			}
 			for i := len(registered) - 1; i >= 0; i-- {
 				_ = c.global.Unregister(registered[i].value)
 			}
-			return err
+			return config.ShortcutFieldError(item.action, item.value+" is reserved or used by another app. Record a different shortcut.", err)
 		}
 		registered = append(registered, item)
 	}
