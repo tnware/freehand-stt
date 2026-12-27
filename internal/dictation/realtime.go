@@ -12,15 +12,15 @@ import (
 )
 
 // Use the renderer's request failure format with the library's bounded fields.
-func realtimeFailureMessage(err error) string {
+func captureFailureMessage(source string, err error) string {
 	failure, ok := errors.AsType[*realtime.Error](err)
-	if !ok {
-		return err.Error()
+	if source != liveFailure || !ok {
+		return source + err.Error()
 	}
 	if failure.Status != 0 {
-		return fmt.Sprintf("%s (%d): %s", failure.Kind, failure.Status, failure.Message)
+		return fmt.Sprintf("%s%s (%d): %s", source, failure.Kind, failure.Status, failure.Message)
 	}
-	return failure.Kind + ": " + failure.Message
+	return source + failure.Kind + ": " + failure.Message
 }
 
 func openRealtime(ctx context.Context, cfg config.VoiceTranscriptionSettings, key string, publish func(realtime.Update), failed func()) (*realtime.Session, error) {

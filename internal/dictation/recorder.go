@@ -245,7 +245,7 @@ func (c *recorder) cancelRecording() error {
 	return nil
 }
 
-func (c *recorder) fail(gen uint64, msg string) {
+func (c *recorder) fail(gen uint64, source string, cause error) {
 	c.mu.Lock()
 	if c.closed.Load() || c.status.Generation != gen {
 		c.mu.Unlock()
@@ -263,12 +263,12 @@ func (c *recorder) fail(gen uint64, msg string) {
 		delete(c.targets, gen)
 		delete(c.runProfiles, gen)
 		delete(c.runDetails, gen)
-		c.status = Status{State: Failed, Generation: gen, Message: msg}
+		c.status = Status{State: Failed, Generation: gen, Message: captureFailureMessage(source, cause)}
 		if typed.final != "" {
 			c.pending = typed.final
 			c.status.Transcript = typed.final
 			c.status.CanCopy = true
-			c.status.Message = liveRecoveryMessage(msg)
+			c.status.Message = liveRecoveryMessage(source + cause.Error())
 		}
 		c.attachKeptLocked()
 		s := c.status

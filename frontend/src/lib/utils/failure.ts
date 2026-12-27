@@ -64,6 +64,14 @@ function httpFailure(status: number): Pick<Failure, "cause" | "text"> {
 }
 
 const KINDS: Record<string, Pick<Failure, "cause" | "text">> = {
+  invalid_settings: {
+    cause: "other",
+    text: "Review the server and model settings. If the server uses an API key, re-enter it in Servers without spaces or tabs at either end.",
+  },
+  invalid_file: {
+    cause: "other",
+    text: "Freehand could not read the audio. Try again, or select the file again if it changed.",
+  },
   network: {
     cause: "unreachable",
     text: "Could not reach the server. Check that it is running.",
@@ -107,9 +115,9 @@ const KINDS: Record<string, Pick<Failure, "cause" | "text">> = {
 };
 
 const LIVE_KINDS: Record<string, Pick<Failure, "cause" | "text">> = {
-  invalid_settings: {
-    cause: "other",
-    text: "Check the server and model settings for live transcription.",
+  timeout: {
+    cause: "timeout",
+    text: "The server took too long to answer. Check the server and try recording again.",
   },
   cancelled: {
     cause: "other",

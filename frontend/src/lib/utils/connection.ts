@@ -286,7 +286,7 @@ export const connectionDescription = (
     case ConnectionErrorKind.ConnectionErrorInvalidURL:
       return "The configured endpoint could not be turned into a metadata URL.";
     case ConnectionErrorKind.ConnectionErrorInvalidSettings:
-      return "Review the displayed endpoint settings and credential draft before checking again.";
+      return "Review the server settings. If the server uses an API key, re-enter it without spaces or tabs at either end.";
     case ConnectionErrorKind.ConnectionErrorTimeout:
       return "The metadata check did not respond within 15 seconds.";
     case ConnectionErrorKind.ConnectionErrorCancelled:

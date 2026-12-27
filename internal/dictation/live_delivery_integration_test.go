@@ -199,8 +199,8 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 				if s.Transcript != "First." || !s.CanCopy || !strings.Contains(s.Message, "has not been removed") {
 					t.Fatalf("%+v", s)
 				}
-				if mode == "server-error" && (!strings.HasPrefix(s.Message, liveFailure+realtime.KindResponse+": ") || strings.Contains(s.Message, "private server error")) {
-					t.Fatal("renderer did not get the bounded live server error")
+				if mode == "server-error" && (strings.Contains(s.Message, realtime.KindResponse+": ") || strings.Contains(s.Message, "private server error")) {
+					t.Fatal("copy recovery exposed an internal classification or server text")
 				}
 			default:
 				if err := c.Stop(); err != nil {

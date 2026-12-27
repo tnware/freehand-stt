@@ -44,6 +44,8 @@ export function serverAddresses(value: string, profile: ID): string[] {
 
 /** Why a server could not be used, in terms of what to change. */
 export function serverProblem(result: ConnectionResult, key: boolean): string {
+  if (result.errorKind === ConnectionErrorKind.ConnectionErrorCancelled)
+    return "The server check was cancelled. Try again.";
   if ([401, 403].includes(result.httpStatus))
     return key
       ? "The server did not accept this API key."
@@ -55,8 +57,11 @@ export function serverProblem(result: ConnectionResult, key: boolean): string {
       return "The server’s security certificate is not trusted by this computer.";
     case ConnectionErrorKind.ConnectionErrorTimeout:
       return "The server did not answer in time. Check that it is running.";
-    case ConnectionErrorKind.ConnectionErrorInvalidURL:
     case ConnectionErrorKind.ConnectionErrorInvalidSettings:
+      if (key)
+        return "Check the server address and re-enter the API key without spaces or tabs at either end.";
+      return "Check the server address and connection settings.";
+    case ConnectionErrorKind.ConnectionErrorInvalidURL:
       return "This address cannot be used. It should look like https://server.example/v1.";
     case ConnectionErrorKind.ConnectionErrorHTTP:
       return `The server answered with an error (HTTP ${result.httpStatus}). Try again later.`;

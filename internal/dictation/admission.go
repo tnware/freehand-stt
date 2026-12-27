@@ -254,11 +254,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 			}
 			c.mu.Unlock()
 		}
-		message := e.Error()
-		if failureSource == liveFailure {
-			message = realtimeFailureMessage(e)
-		}
-		c.fail(gen, failureSource+message)
+		c.fail(gen, failureSource, e)
 		c.logger.Error("dictation capture failed to start", "generation", gen, "duration_ms", time.Since(startRequested).Milliseconds(), "error_kind", diagnostics.ErrorKind(e))
 		return e
 	}

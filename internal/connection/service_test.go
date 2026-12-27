@@ -1,6 +1,8 @@
 package connection
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -45,6 +47,36 @@ func TestConnectionReturnsStructuredCredentialFailure(t *testing.T) {
 	result := service.TestConnection(sttRequest(cfg, ""))
 	if result.ErrorKind != ConnectionErrorCredentialMissing || result.Reachable || result.Probe != ConnectionProbeModels || result.ModelPresence != ModelPresenceUnavailable {
 		t.Fatalf("connection result = %#v", result)
+	}
+}
+
+func TestStoredKeyWithSurroundingWhitespaceStaysLocal(t *testing.T) {
+	client := inference.NewWithHTTPClient(&http.Client{Transport: metadataLogTransport(func(_ *http.Request) (*http.Response, error) {
+		t.Fatal("invalid stored credential reached the server")
+		return nil, nil
+	})})
+	keys := &keyFake{value: " fixture-key\t"}
+	service := NewService(keys, &keyFake{}, &keyFake{}, client, nil)
+	cfg := config.Default()
+	cfg.BaseURL = "https://example.test/v1"
+	cfg.Model = "fixture"
+	cfg.AuthenticationMode = config.AuthenticationModeAPIKey
+
+	result := service.TestConnection(sttRequest(cfg, ""))
+	if result.ErrorKind != ConnectionErrorInvalidSettings || result.Reachable || keys.reads != 1 {
+		t.Fatalf("invalid stored credential was not rejected locally: %+v", result)
+	}
+	_, err := client.Transcribe(context.Background(), inference.TranscriptionRequest{
+		Endpoint: inference.Endpoint{BaseURL: cfg.BaseURL, APIKey: keys.value},
+		Model:    cfg.Model,
+		WAV:      []byte("synthetic audio"),
+	})
+	failure, ok := errors.AsType[*inference.Error](err)
+	if !ok || failure.Kind != inference.KindInvalidSettings {
+		t.Fatal("transcription did not reject the stored credential as invalid settings")
+	}
+	if keys.value != " fixture-key\t" {
+		t.Fatal("credential was changed during validation")
 	}
 }
 

@@ -144,16 +144,12 @@ func (c *recorder) captureInterrupted(gen uint64, source string, cause error) {
 	delete(c.runProfiles, gen)
 	delete(c.runDetails, gen)
 	c.pending = ""
-	message := cause.Error()
-	if source == liveFailure {
-		message = realtimeFailureMessage(cause)
-	}
-	c.status = Status{State: Failed, Generation: gen, Message: source + message}
+	c.status = Status{State: Failed, Generation: gen, Message: captureFailureMessage(source, cause)}
 	if typed.final != "" {
 		c.pending = typed.final
 		c.status.Transcript = typed.final
 		c.status.CanCopy = true
-		c.status.Message = liveRecoveryMessage(c.status.Message)
+		c.status.Message = liveRecoveryMessage(source + cause.Error())
 	}
 	c.attachKeptLocked()
 	s := c.status
@@ -182,7 +178,7 @@ func (c *recorder) stop(gen uint64, limit, automatic bool) error {
 		return nil
 	}
 	err = errors.New("application is shutting down")
-	c.fail(gen, err.Error())
+	c.fail(gen, "", err)
 	work.discard()
 	return err
 }
@@ -224,7 +220,7 @@ func (c *recorder) stopCapture(gen uint64, limit, automatic bool) (*stoppedRecor
 		profile.VoiceCredential = ""
 		profile.PostProcessingCredential = ""
 		c.logger.Error("dictation capture stop failed", "generation", gen, "error_kind", diagnostics.ErrorKind(err))
-		c.fail(gen, microphoneFailure+err.Error())
+		c.fail(gen, microphoneFailure, err)
 		if live != nil {
 			_ = live.Wait()
 		}
