@@ -207,7 +207,7 @@ func New(opts Options) (*App, error) {
 		settingsservice.WithConfigurationLoad(store, settingsFailure),
 		settingsservice.WithManagedRuntimes(a.managedRuntime.ResolveFor, nil),
 		settingsservice.WithManagedInventory(func(instances []managedruntime.Instance) (*managedruntime.InventoryReservation, error) {
-			return managedruntime.ReserveInstances(a.managedRuntime, instances)
+			return a.managedRuntime.ReserveInstances(instances)
 		}),
 		settingsservice.WithHoldRetry(func() error {
 			if err := admission.CheckShortcutCapture(); err != nil {

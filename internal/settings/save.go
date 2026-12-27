@@ -105,23 +105,14 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 		if s.configuration.RecoveryRequired {
 			return SettingsDTO{}, errors.New("saved settings must be recovered before changes can be applied")
 		}
-		if len(newAPIKey) > MaxAPIKeyBytes {
-			return SettingsDTO{}, fmt.Errorf("API key must be at most %d bytes", MaxAPIKeyBytes)
+		if err := validateCredentialDraft(newAPIKey, clearKey, "API key"); err != nil {
+			return SettingsDTO{}, err
 		}
-		if clearKey && strings.TrimSpace(newAPIKey) != "" {
-			return SettingsDTO{}, errors.New("cannot set and clear the API key together")
+		if err := validateCredentialDraft(newProcessingAPIKey, clearProcessingKey, "post-processing API key"); err != nil {
+			return SettingsDTO{}, err
 		}
-		if len(newProcessingAPIKey) > MaxAPIKeyBytes {
-			return SettingsDTO{}, fmt.Errorf("post-processing API key must be at most %d bytes", MaxAPIKeyBytes)
-		}
-		if clearProcessingKey && strings.TrimSpace(newProcessingAPIKey) != "" {
-			return SettingsDTO{}, errors.New("cannot set and clear the post-processing API key together")
-		}
-		if len(newTTSAPIKey) > MaxAPIKeyBytes {
-			return SettingsDTO{}, fmt.Errorf("speech playback API key must be at most %d bytes", MaxAPIKeyBytes)
-		}
-		if clearTTSKey && strings.TrimSpace(newTTSAPIKey) != "" {
-			return SettingsDTO{}, errors.New("cannot set and clear the speech playback API key together")
+		if err := validateCredentialDraft(newTTSAPIKey, clearTTSKey, "speech playback API key"); err != nil {
+			return SettingsDTO{}, err
 		}
 		// Preserve authoritative inventory before connection projection and validation.
 		v.ManagedRuntimes = s.current().ManagedRuntimes
@@ -179,8 +170,8 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 			if newAPIKey != "" || newProcessingAPIKey != "" || newTTSAPIKey != "" || clearKey || clearProcessingKey || clearTTSKey {
 				return SettingsDTO{}, errors.New("connection edits use their own credential draft")
 			}
-			if len(request.ConnectionCredentialDraft) > MaxAPIKeyBytes || (request.ClearConnectionCredential && strings.TrimSpace(request.ConnectionCredentialDraft) != "") {
-				return SettingsDTO{}, errors.New("invalid connection credential draft")
+			if err := validateCredentialDraft(request.ConnectionCredentialDraft, request.ClearConnectionCredential, "server API key"); err != nil {
+				return SettingsDTO{}, err
 			}
 			var prepareErr error
 			v, prepareErr = store.BeginConnectionChange(*change, s.current())
@@ -399,6 +390,19 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 	}
 	s.publishSettingsChange(old, v, result)
 	return result, nil
+}
+
+func validateCredentialDraft(draft string, clear bool, name string) error {
+	if len(draft) > MaxAPIKeyBytes {
+		return fmt.Errorf("%s must be at most %d bytes", name, MaxAPIKeyBytes)
+	}
+	if strings.Trim(draft, " \t") != draft {
+		return fmt.Errorf("remove spaces or tabs from the beginning and end of the %s", name)
+	}
+	if clear && strings.TrimSpace(draft) != "" {
+		return fmt.Errorf("cannot set and clear the %s together", name)
+	}
+	return nil
 }
 
 func credentialLogAction(draft string, clear bool) string {

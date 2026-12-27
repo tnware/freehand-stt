@@ -1,5 +1,6 @@
 import type { Status } from "$bindings/managedruntime";
 import {
+  connectionCancelled,
   connectionStatusLabel,
   connectionSucceeded,
   type TaskConnectionDetails,
@@ -49,7 +50,11 @@ export function manualVoiceAvailability(
       attention: false,
       action: "",
     };
-  if (connection.stale || !connection.result)
+  if (
+    connection.stale ||
+    !connection.result ||
+    connectionCancelled(connection.result)
+  )
     return {
       label: "Connection availability unknown",
       detail: connection.stale

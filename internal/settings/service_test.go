@@ -11,6 +11,7 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
+	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/compatibility"
 )
@@ -269,13 +270,45 @@ func TestSaveSettingsRollsBackEveryEarlierStage(t *testing.T) {
 	}
 }
 
-func TestSaveSettingsRejectsOversizedCredentialBeforeDependencies(t *testing.T) {
-	service, log, _, keys := transactionalService(false)
-	if _, err := service.SaveSettings(request(config.Default(), strings.Repeat("k", MaxAPIKeyBytes+1))); err == nil {
-		t.Fatal("oversized API key accepted")
-	}
-	if len(*log) != 0 || keys.value != "old-secret" {
-		t.Fatalf("oversized key reached dependencies: log=%v key=%q", *log, keys.value)
+type connectionCredentialStoreFake struct{ *storeFake }
+
+func (f connectionCredentialStoreFake) BeginConnectionChange(_ savedconnection.Change, s config.Settings) (config.Settings, error) {
+	*f.log = append(*f.log, "connection:begin")
+	return s, nil
+}
+
+func (f connectionCredentialStoreFake) StageConnectionCredential(string, bool) error {
+	*f.log = append(*f.log, "connection:stage-key")
+	return nil
+}
+
+func (connectionCredentialStoreFake) DiscardCredentialChanges() {}
+
+func TestSaveSettingsRejectsInvalidCredentialBeforeDependencies(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		edit SaveSettingsRequest
+	}{
+		{"too long", SaveSettingsRequest{STTCredentialDraft: strings.Repeat("k", MaxAPIKeyBytes+1)}},
+		{"transcription", SaveSettingsRequest{STTCredentialDraft: " fixture-key"}},
+		{"cleanup", SaveSettingsRequest{PostProcessingCredentialDraft: "fixture-key\t"}},
+		{"speech", SaveSettingsRequest{TextToSpeechCredentialDraft: "\tfixture-key"}},
+		{"server", SaveSettingsRequest{
+			ConnectionChange:          &savedconnection.Change{Action: savedconnection.Create},
+			ConnectionCredentialDraft: "fixture-key ",
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			service, log, _, keys := transactionalService(false)
+			service.store = connectionCredentialStoreFake{service.store.(*storeFake)}
+			tt.edit.Settings = config.Default()
+			if _, err := service.SaveSettings(tt.edit); err == nil {
+				t.Fatal("invalid API key accepted")
+			}
+			if len(*log) != 0 || keys.value != "old-secret" {
+				t.Fatalf("invalid API key reached dependencies: %v", *log)
+			}
+		})
 	}
 }
 

@@ -80,7 +80,7 @@ func newAvailabilityFixture(t *testing.T) *availabilityFixture {
 		func(next config.Settings) { ApplySettings(f.files, next) }, nil, nil,
 		settings.WithManagedRuntimes(f.resolve, nil),
 		settings.WithManagedInventory(func(rows []managedruntime.Instance) (*managedruntime.InventoryReservation, error) {
-			return managedruntime.ReserveInstances(f.manager, rows)
+			return f.manager.ReserveInstances(rows)
 		}),
 	)
 	f.files = NewService(settings.CurrentSource(f.settings), settings.RequestProfiles(f.settings), nil, nil, nil, nil, nil,
@@ -111,7 +111,7 @@ func (f *availabilityFixture) resolve(i managedruntime.Instance, role compatibil
 
 func (f *availabilityFixture) edit(t *testing.T, id string, change func(*managedruntime.Instance)) {
 	t.Helper()
-	for _, row := range f.manager.GetInstances() {
+	for _, row := range f.manager.Instances() {
 		if row.Instance.ID == id {
 			change(&row.Instance)
 			if err := f.manager.SetInstance(row.Instance); err != nil {

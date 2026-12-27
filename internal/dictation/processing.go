@@ -119,7 +119,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 		c.logger.Error("dictation transcription failed", "generation", gen, "error_kind", diagnostics.ErrorKind(e))
 		message := e.Error()
 		if work.realtime != nil {
-			message = liveFailure + message
+			message = liveFailure + realtimeFailureMessage(e)
 		}
 		c.fail(gen, message)
 		return e

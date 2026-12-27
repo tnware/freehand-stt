@@ -2,6 +2,7 @@ package dictation
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -160,10 +161,11 @@ func TestRealtimeRefusalIsNotAMicrophoneFailure(t *testing.T) {
 	cfg.VoiceTranscription.Model = "fixture"
 	c := New(&liveCaptureFixture{}, &platFake{}, nil, nil, liveSettingsFixture{cfg}, nil)
 	defer c.Cancel()
-	if err := c.Start(); err == nil {
-		t.Fatal("recording started without its server")
+	failure, ok := errors.AsType[*realtime.Error](c.Start())
+	if !ok || failure.Kind != realtime.KindHTTP || failure.Status != http.StatusNotFound {
+		t.Fatal("recording did not return the server's HTTP refusal")
 	}
-	if s := c.Status(); s.State != Failed || !strings.HasPrefix(s.Message, liveFailure) {
+	if s := c.Status(); s.State != Failed || !strings.HasPrefix(s.Message, liveFailure+realtime.KindHTTP+" (404): ") {
 		t.Fatalf("status = %+v", s)
 	}
 }

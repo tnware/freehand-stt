@@ -113,7 +113,10 @@ func (c *recorder) captureInterrupted(gen uint64, source string, cause error) {
 
 	cleanupErr := c.capture.Cancel(context.Background())
 	if live != nil {
-		_ = live.Wait()
+		result := live.Wait()
+		if source == liveFailure && result.Err != nil {
+			cause = result.Err
+		}
 	}
 	if segmented != nil {
 		result := segmented.wait()
@@ -141,7 +144,11 @@ func (c *recorder) captureInterrupted(gen uint64, source string, cause error) {
 	delete(c.runProfiles, gen)
 	delete(c.runDetails, gen)
 	c.pending = ""
-	c.status = Status{State: Failed, Generation: gen, Message: source + cause.Error()}
+	message := cause.Error()
+	if source == liveFailure {
+		message = realtimeFailureMessage(cause)
+	}
+	c.status = Status{State: Failed, Generation: gen, Message: source + message}
 	if typed.final != "" {
 		c.pending = typed.final
 		c.status.Transcript = typed.final

@@ -177,6 +177,13 @@ export function taskConnectionStatus(
       "bg-warning",
     );
   if (!connection) return summary("Not checked", host);
+  if (connectionCancelled(connection))
+    return summary(
+      connectionStatusLabel(connection),
+      host,
+      "bg-muted-foreground",
+      connectionDescription(connection),
+    );
   const elapsed = Math.max(0, now - Date.parse(connection.checkedAt));
   const minutes = Math.floor(elapsed / 60_000);
   const hours = Math.floor(minutes / 60);
@@ -204,6 +211,10 @@ export const shouldAutomaticallyTestConnection = (
 
 export const connectionSucceeded = (result: ConnectionResult): boolean =>
   result.errorKind === ConnectionErrorKind.$zero;
+
+export const connectionCancelled = (
+  result: ConnectionResult | null | undefined,
+): boolean => result?.errorKind === ConnectionErrorKind.ConnectionErrorCancelled;
 
 export const connectionStatusLabel = (
   result: ConnectionResult | null,
@@ -235,6 +246,8 @@ export const connectionStatusLabel = (
       return "Check failed";
     case ConnectionErrorKind.ConnectionErrorTimeout:
       return "Timed out";
+    case ConnectionErrorKind.ConnectionErrorCancelled:
+      return "Check cancelled";
     case ConnectionErrorKind.ConnectionErrorRuntimeUnavailable:
       return "Runtime unavailable";
     default:
@@ -276,6 +289,8 @@ export const connectionDescription = (
       return "Review the displayed endpoint settings and credential draft before checking again.";
     case ConnectionErrorKind.ConnectionErrorTimeout:
       return "The metadata check did not respond within 15 seconds.";
+    case ConnectionErrorKind.ConnectionErrorCancelled:
+      return "The check ended before it could verify this server. Check again if needed.";
     case ConnectionErrorKind.ConnectionErrorRuntimeUnavailable:
       return "The selected local runtime is not ready. Wait for startup or start it in runtime management.";
     default:

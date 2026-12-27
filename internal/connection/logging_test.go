@@ -37,8 +37,7 @@ var metadataLogCases = []metadataLogCase{
 	{"response", "response", "response", "failed", "ERROR"},
 	{"network", "network", "network", "failed", "ERROR"},
 	{"timeout", "timeout", "timeout", "failed", "ERROR"},
-	// The existing bridge result classifies cancelled HTTP calls as network.
-	{"cancelled", "network", "cancelled", "cancelled", "INFO"},
+	{"cancelled", inference.KindCancelled, "cancelled", "cancelled", "INFO"},
 }
 
 func metadataLogFixture(t *testing.T, scenario string) (*Service, *bytes.Buffer, *int) {
@@ -181,6 +180,9 @@ func TestConnectionMetadataLogOutcomes(t *testing.T) {
 					}
 					if string(result.ErrorKind) != tc.resultKind {
 						t.Fatalf("result error_kind = %q, want %q", result.ErrorKind, tc.resultKind)
+					}
+					if tc.name == "cancelled" && checkFor(t, result.Checks, CheckConnection).Status != CheckUnverified {
+						t.Fatal("cancelled metadata request settled as a connection failure")
 					}
 					if tc.name == "success" && (!result.Reachable || len(result.ModelIDs) != 1 || result.ModelIDs[0] != "private-model-id" || *calls != 1) {
 						t.Fatalf("successful metadata result changed: %+v, calls=%d", result, *calls)

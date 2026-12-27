@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -41,6 +40,7 @@ const (
 	ConnectionErrorInvalidURL            ConnectionErrorKind = "invalid_url"
 	ConnectionErrorInvalidSettings       ConnectionErrorKind = "invalid_settings"
 	ConnectionErrorTimeout               ConnectionErrorKind = "timeout"
+	ConnectionErrorCancelled             ConnectionErrorKind = inference.KindCancelled
 	ConnectionErrorNetwork               ConnectionErrorKind = "network"
 )
 
@@ -67,8 +67,8 @@ func metadataLogOutcome(errorKind string, ctxErr error) (slog.Level, string, str
 	if errorKind == "" {
 		return slog.LevelInfo, "completed", ""
 	}
-	if errors.Is(ctxErr, context.Canceled) {
-		return slog.LevelInfo, "cancelled", diagnostics.ErrorKind(ctxErr)
+	if errorKind == inference.KindCancelled || errors.Is(ctxErr, context.Canceled) {
+		return slog.LevelInfo, "cancelled", inference.KindCancelled
 	}
 	switch errorKind {
 	case "invalid_settings", "invalid_url", "credential_missing", "unsupported":

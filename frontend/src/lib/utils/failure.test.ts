@@ -13,6 +13,11 @@ describe("failure explanations", () => {
     ["malformed_response: bad", "unreadable", false],
     ["Microphone: no device", "microphone", false],
     ["Live transcription: could not connect", "unreachable", true],
+    ["Live transcription: http (401): refused", "credential", true],
+    ["Live transcription: timeout: no final result", "timeout", true],
+    ["Live transcription: cancelled: session closed", "other", false],
+    ["Live transcription: response: server error", "server", true],
+    ["Live transcription: malformed_response: invalid event", "unreadable", false],
   ] as const)("classifies %s", (message, cause, server) => {
     const failure = explainFailure(message);
     expect(failure.cause).toBe(cause);

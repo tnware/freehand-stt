@@ -113,6 +113,15 @@ describe("connection metadata presentation", () => {
       state: "unchecked",
     },
     {
+      mode: "voice",
+      stt: result(ConnectionErrorKind.ConnectionErrorCancelled),
+      tts: null,
+      stale: false,
+      testing: false,
+      enabled: true,
+      state: "cancelled",
+    },
+    {
       mode: "tts",
       stt: result(),
       tts: result(),

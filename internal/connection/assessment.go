@@ -65,6 +65,9 @@ func assess(r ConnectionResult, p savedconnection.Purpose, backend compatibility
 		case ConnectionErrorTimeout:
 			connection.Summary = "Check timed out"
 			connection.Detail = "The server did not complete the metadata request within 15 seconds. Check its address and availability."
+		case ConnectionErrorCancelled:
+			connection.Status = CheckUnverified
+			connection.Summary = "Check cancelled"
 		case ConnectionErrorHTTP:
 			connection.Summary = "Server rejected the request"
 			switch r.HTTPStatus {

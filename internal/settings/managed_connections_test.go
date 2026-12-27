@@ -85,7 +85,7 @@ func TestManagedModelSwitchReconcilesVoiceMode(t *testing.T) {
 			})
 			defer manager.Close()
 			WithManagedInventory(func(instances []managedruntime.Instance) (*managedruntime.InventoryReservation, error) {
-				return managedruntime.ReserveInstances(manager, instances)
+				return manager.ReserveInstances(instances)
 			})(s)
 			i.Name = "Renamed speech"
 			if err := manager.SetInstance(i); err != nil {
@@ -120,7 +120,7 @@ func TestManagedModelSwitchReconcilesVoiceMode(t *testing.T) {
 						t.Fatalf("model switch lost task settings: voice=%+v files=%s/%s", got.VoiceTranscription, got.Model, got.Language)
 					}
 				}
-				if manager.GetInstances()[0].Instance != i {
+				if manager.Instances()[0].Instance != i {
 					t.Fatal("runtime inventory did not publish the committed model")
 				}
 			}

@@ -85,6 +85,7 @@
     response_too_large:
       "The server’s metadata exceeded the size limit. Enter a voice ID manually.",
     timeout: "Voice discovery timed out. Check the server and try again.",
+    cancelled: "Voice discovery was cancelled. Refresh voices to try again.",
     tls: "Check the server’s TLS certificate and hostname.",
     dns: "The server name could not be resolved. Check your connection.",
   };
