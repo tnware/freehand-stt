@@ -47,7 +47,7 @@ func (e rollbackFailure) Error() string { return e.name + " rollback failed" }
 func (e rollbackFailure) Unwrap() error { return e.cause }
 
 func rollback(primary error, steps ...rollbackStep) error {
-	errs := []error{primary}
+	var errs []error
 	for _, step := range steps {
 		if step.run == nil {
 			continue
@@ -56,7 +56,18 @@ func rollback(primary error, steps ...rollbackStep) error {
 			errs = append(errs, rollbackFailure{name: step.name, cause: err})
 		}
 	}
-	return errors.Join(errs...)
+	if len(errs) == 0 {
+		return primary // Unwrapped, so a field error still names its field.
+	}
+	return errors.Join(append([]error{primary}, errs...)...)
+}
+
+// shortcutFailure keeps a refusal of one shortcut addressed to its field.
+func shortcutFailure(err error) error {
+	if field, ok := errors.AsType[*config.FieldError](err); ok {
+		return field
+	}
+	return fmt.Errorf("shortcuts were not changed: %w", err)
 }
 
 // SaveSettings atomically applies one complete settings and credential change
@@ -246,7 +257,7 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 			var shortcutErr error
 			rollbackShortcuts.run, shortcutErr = s.shortcutChanged(v)
 			if shortcutErr != nil {
-				return SettingsDTO{}, rollback(fmt.Errorf("shortcuts were not changed: %w", shortcutErr), rollbackShortcuts)
+				return SettingsDTO{}, rollback(shortcutFailure(shortcutErr), rollbackShortcuts)
 			}
 		}
 

@@ -147,12 +147,19 @@ func ValidatePostProcessingConnection(baseURL string, allowInsecureHTTP bool, mo
 	return validatePostProcessingConnection(baseURL, allowInsecureHTTP, model, false)
 }
 
+func cleanupModelMessage(model string) string {
+	if strings.TrimSpace(model) == "" {
+		return "Choose a cleanup model."
+	}
+	return "Use a cleanup model name of at most 200 characters."
+}
+
 func validatePostProcessingConnection(baseURL string, allowInsecureHTTP bool, model string, requireModel bool) error {
 	if err := validateBaseURL(baseURL, allowInsecureHTTP, "post-processing "); err != nil {
 		return fieldError("postProcessing.baseURL", err.Error(), err)
 	}
 	if (requireModel && strings.TrimSpace(model) == "") || len(model) > 200 {
-		return fieldError("postProcessing.model", "Choose a cleanup model of at most 200 characters.", errors.New("post-processing model is required and must be at most 200 characters"))
+		return fieldError("postProcessing.model", cleanupModelMessage(model), errors.New("post-processing model is required and must be at most 200 characters"))
 	}
 	return nil
 }

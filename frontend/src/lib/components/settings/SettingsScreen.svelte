@@ -203,12 +203,21 @@
       });
   });
 
+  let fieldsWithIssue = $state(0);
+  // Said once: next to the field when the field is on this page.
+  const issueAtField = $derived(
+    fieldsWithIssue > 0 && active === session.editor.validationIssue?.section,
+  );
   setContext<SettingsValidationContext>(SETTINGS_VALIDATION, {
     get issue() {
       return session.editor.validationIssue;
     },
     clear: () => {
       session.editor.validationIssue = null;
+    },
+    showAtField: () => {
+      fieldsWithIssue += 1;
+      return () => (fieldsWithIssue -= 1);
     },
   });
 
@@ -242,9 +251,13 @@
       "input, button, textarea, select, [tabindex]",
     )
       ? control
-      : control?.querySelector<HTMLElement>(
+      : (control?.querySelector<HTMLElement>(
           "input, button, textarea, select, [tabindex]",
-        );
+        ) ?? 
+        [
+          ...(control?.parentElement?.querySelectorAll<HTMLElement>("button") ??
+            []),
+        ].at(-1));
     const focus =
       target && !target.matches(":disabled, [aria-disabled=true]")
         ? target
@@ -412,7 +425,9 @@
           />{/if}
         {#if session.editor.validationIssue}
           <div
-            class="flex flex-wrap items-center gap-2 border-l-2 border-destructive pl-3 text-[13px]"
+            class={issueAtField
+              ? "sr-only"
+              : "flex flex-wrap items-center gap-2 border-l-2 border-destructive pl-3 text-[13px]"}
           >
             <p
               id="settings-validation-message"

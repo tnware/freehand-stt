@@ -2,6 +2,8 @@ package config
 
 import (
 	"errors"
+
+	"github.com/tnware/freehand-stt/internal/hotkey"
 )
 
 // FieldError is safe, field-addressable guidance returned by settings validation.
@@ -20,6 +22,18 @@ func (e *FieldError) Unwrap() error { return e.cause }
 
 func fieldError(field, message string, cause error) error {
 	return &FieldError{Kind: "settings_validation", Field: field, Message: message, cause: cause}
+}
+
+// ShortcutFieldError reports one shortcut that cannot be used, on its own field.
+func ShortcutFieldError(action hotkey.ShortcutAction, message string, cause error) error {
+	field := "toggleShortcut"
+	switch action {
+	case hotkey.ShowFreehand:
+		field = "showShortcut"
+	case hotkey.HoldToTalk:
+		field = "holdShortcut"
+	}
+	return fieldError(field, message, cause)
 }
 
 type LoadFailure struct {

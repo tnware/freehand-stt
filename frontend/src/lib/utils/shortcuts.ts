@@ -21,7 +21,7 @@ export const shortcutDescription = (action: ShortcutAction): string => {
   if (action === ShortcutAction.ShowFreehand) {
     return "Reveal and focus Freehand from anywhere.";
   }
-  return "Hold the chord to record, then release it to finish and transcribe.";
+  return "Hold the keys to record, then release them to finish.";
 };
 
 const KEY_LABELS: Record<string, string> = {

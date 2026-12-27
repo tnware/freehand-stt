@@ -8,6 +8,7 @@
   import SettingRow from "$lib/components/settings/SettingRow.svelte";
   import ValueInput from "$lib/components/settings/ValueInput.svelte";
   import ValueRow from "$lib/components/settings/ValueRow.svelte";
+  import { lengthNote } from "$lib/utils/settingsValidation";
 
   let {
     options = $bindable(),
@@ -69,13 +70,15 @@
         <p id="transcription-prompt-help" class="text-xs text-muted-foreground">
           A recognition hint, separate from the cleanup instruction. Leave blank
           to omit.
-          {promptBytes.toLocaleString()} / 8,192 UTF-8 bytes.
         </p>
-        {#if promptBytes > 8192}<p
-            role="alert"
-            class="text-xs text-destructive"
+        {#if lengthNote(promptBytes, 8192)}<p
+            role={promptBytes > 8192 ? "alert" : undefined}
+            class={[
+              "text-xs",
+              promptBytes > 8192 ? "text-destructive" : "text-muted-foreground",
+            ]}
           >
-            Shorten the context before saving.
+            {lengthNote(promptBytes, 8192)}
           </p>{/if}
       </div>
     </div>

@@ -120,15 +120,14 @@
   {:else}
     {#if native.mac && (!permissions.status?.accessibility || !permissions.status?.keyboard)}
       <p class="text-xs text-muted-foreground" role="status">
-        Recording a new shortcut needs Accessibility and Input Monitoring
-        access. Enable them in General settings. Saved Toggle and Show Freehand
-        shortcuts still work without this access.
+        Changing a shortcut needs Accessibility and Input Monitoring. Turn them
+        on in General settings. Shortcuts you already saved keep working.
       </p>
     {/if}
     <SettingsCard>
       {#if capture.policiesLoading}
         <div class="form-note" role="status">
-          Loading native shortcut policy…
+          Loading shortcuts…
         </div>
       {:else}
         {#each capture.policies as policy (policy.action)}
@@ -173,7 +172,7 @@
     </p>
   {/if}
 
-  {#if native.mac}
+  {#if native.mac && settings.holdShortcut}
     <Button
       variant="soft"
       class="self-start"
@@ -189,35 +188,27 @@
     {#if retryMessage}<p role="status" class="px-1 text-sm">
         {retryMessage}
       </p>{/if}
-    {#if permissions.error}<p
-        role="alert"
-        class="px-1 text-sm text-destructive"
-      >
-        {permissions.error}
-      </p>{/if}
     <p class="section-footnote">
-      Toggle and Show Freehand use native global shortcuts without
-      Accessibility. Recording a shortcut requires Accessibility and Input
-      Monitoring; clearing an optional shortcut does not. Hold-to-talk requires
-      Input Monitoring. After unlocking or leaving Secure Input, release all
-      keys and click Retry hold-to-talk to rearm the saved shortcut. Save any
-      shortcut edits first.
+      Hold to talk needs Input Monitoring. If it stops working after you unlock
+      your Mac or type a password, release all keys and retry it here.
     </p>
   {/if}
+
+  {#if native.mac && permissions.error}<p
+      role="alert"
+      class="px-1 text-sm text-destructive"
+    >
+      {permissions.error}
+    </p>{/if}
 
   {#if externalAvailabilityDeferred}
     <p class="section-footnote">
       {#if native.mac}
-        Freehand rejects unsupported, reserved, or duplicate chords. macOS
-        shortcuts used by other applications may still conflict. Review
-        permission access in General settings if native shortcut capture is
-        unavailable. Choose another chord if macOS intercepts it.
+        If macOS or another app takes a shortcut first, choose a different one.
       {:else}
-        Freehand can reject unsupported, reserved, or duplicate chords
-        immediately. Windows can only reveal a shortcut already owned by another
-        application when you save; if registration fails, your previous working
-        shortcuts stay active. On keyboard layouts where Ctrl+Alt acts as AltGr,
-        choose a different chord.
+        Shortcuts used by another app are only found when you save; until then
+        your previous ones keep working. If Ctrl+Alt types symbols on your
+        keyboard, choose a different combination.
       {/if}
     </p>
   {/if}

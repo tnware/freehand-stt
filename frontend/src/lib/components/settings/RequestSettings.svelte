@@ -27,13 +27,12 @@
     )?.summary,
   );
   const description = $derived(
-    stale
-      ? "Timeout · Settings changed; check the connection again."
+    // A changed setting says nothing about the server until it is checked again.
+    stale || !(unreachable || attention)
+      ? "Timeout and connection check"
       : unreachable
         ? `Timeout · Connection needs attention (${connectionStatusLabel(connection)}).`
-        : attention
-          ? `Timeout · ${attention}`
-          : "Timeout and connection check",
+        : `Timeout · ${attention}`,
   );
 </script>
 

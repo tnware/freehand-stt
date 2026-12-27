@@ -88,7 +88,9 @@ const targets: Record<string, Pick<SettingsValidationIssue, "section" | "control
   "textToSpeech.speed": { section: "speech", control: "tts-speed" },
   appearanceMode: { section: "general", control: null },
   overlayEnabled: { section: "overlay", control: null },
-  toggleShortcut: { section: "shortcuts", control: null },
+  toggleShortcut: { section: "shortcuts", control: "toggle-shortcut" },
+  showShortcut: { section: "shortcuts", control: "show-shortcut" },
+  holdShortcut: { section: "shortcuts", control: "hold-shortcut" },
 };
 
 export function settingsValidationIssue(failure: unknown): SettingsValidationIssue | null {
@@ -113,8 +115,17 @@ export function settingsValidationIssue(failure: unknown): SettingsValidationIss
   };
 }
 
+/** Says how much room is left, once that matters. */
+export function lengthNote(used: number, limit: number): string {
+  if (used > limit) return "Too long. Shorten it to save.";
+  if (used < limit * 0.8) return "";
+  return `${Math.floor((used / limit) * 100)}% of the space used`;
+}
+
 export const SETTINGS_VALIDATION = Symbol("settings-validation");
 export interface SettingsValidationContext {
   readonly issue: SettingsValidationIssue | null;
   clear: () => void;
+  /** Reports that a field on the page is showing the issue; returns the undo. */
+  showAtField: () => () => void;
 }

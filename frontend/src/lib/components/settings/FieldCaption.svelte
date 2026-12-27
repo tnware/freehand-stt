@@ -1,5 +1,10 @@
 <script lang="ts">
+  import { getContext, untrack } from "svelte";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
+  import {
+    SETTINGS_VALIDATION,
+    type SettingsValidationContext,
+  } from "$lib/utils/settingsValidation";
 
   let {
     label,
@@ -18,6 +23,12 @@
     error?: string;
     errorID?: string;
   } = $props();
+  const validation = getContext<SettingsValidationContext | undefined>(
+    SETTINGS_VALIDATION,
+  );
+  $effect(() => {
+    if (error) return untrack(() => validation?.showAtField());
+  });
 </script>
 
 <div class="form-caption min-w-0">
