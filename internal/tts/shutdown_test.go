@@ -11,6 +11,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 type playerGate struct {
@@ -66,7 +67,7 @@ func awaitSignal(t *testing.T, signal <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-signal:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("operation did not reach expected boundary")
 	}
 }
@@ -77,7 +78,7 @@ func awaitShutdownError(t *testing.T, done <-chan error, want error) {
 		if !errors.Is(err, want) {
 			t.Fatalf("shutdown error = %v, want %v", err, want)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("shutdown ignored its cancelled wait context")
 	}
 }
@@ -225,7 +226,7 @@ func TestAudioExportDoesNotHoldPlayerControlAndCannotReportLateSuccess(t *testin
 		if err == nil || err.Error() != "speech audio save cancelled during shutdown" {
 			t.Fatalf("export result = %v", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("export did not release")
 	}
 	awaitSignal(t, service.shutdownDone)

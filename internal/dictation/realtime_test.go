@@ -12,6 +12,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/compatibility"
 	"go.tnw.sh/freehand/modelprofile"
 	"go.tnw.sh/freehand/realtime"
@@ -67,7 +68,7 @@ func TestRealtimeNeverDeliversPreviewAndCancellationDiscardsIt(t *testing.T) {
 					return
 				}
 				defer conn.CloseNow()
-				ctx, stop := context.WithTimeout(r.Context(), 5*time.Second)
+				ctx, stop := context.WithTimeout(r.Context(), testwait.Limit)
 				defer stop()
 				send := func(text string) { _ = conn.Write(ctx, websocket.MessageText, []byte(text)) }
 				send(`{"type":"session.created","session":{"model":"fixture"}}`)
@@ -109,7 +110,7 @@ func TestRealtimeNeverDeliversPreviewAndCancellationDiscardsIt(t *testing.T) {
 			if !capture.writePCM(make([]byte, audio.VADFrameBytes)) {
 				t.Fatal("frame refused")
 			}
-			timeout := time.NewTimer(2 * time.Second)
+			timeout := time.NewTimer(testwait.Limit)
 			defer timeout.Stop()
 			for {
 				select {

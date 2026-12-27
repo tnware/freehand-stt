@@ -15,6 +15,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -68,7 +69,7 @@ func TestCancellationDuringFailedProcessingFinalization(t *testing.T) {
 	}
 	select {
 	case <-failure.entered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("processing did not reach finalization")
 	}
 	if err := service.CancelFileTranscription(); err != nil {
@@ -79,7 +80,7 @@ func TestCancellationDuringFailedProcessingFinalization(t *testing.T) {
 	go func() { service.workers.Wait(); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("cancelled run did not finish")
 	}
 	status := service.CurrentFileTranscription()

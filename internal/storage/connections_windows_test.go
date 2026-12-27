@@ -106,7 +106,7 @@ func TestNewConnectionIsInactiveAndRuntimeSettingsDoNotEditIt(t *testing.T) {
 		t.Fatal("credential leaked to renderer")
 	}
 	s.Close()
-	again := newStore(s.path, s.vault)
+	again := newStore(s.path, s.vault, ForTests)
 	defer again.Close()
 	if got := loadStore(t, again); got.Model != "second-model" {
 		t.Fatal("runtime model not durable")
@@ -396,7 +396,7 @@ func TestCreateAndActivateConnectionIsOneCoherentSave(t *testing.T) {
 				t.Fatal("credential in renderer snapshot")
 			}
 			s.Close()
-			reopened := newStore(s.path, s.vault)
+			reopened := newStore(s.path, s.vault, ForTests)
 			defer reopened.Close()
 			loadStore(t, reopened)
 			if reopened.ConnectionCatalog().Selected[purpose] != id {
@@ -512,7 +512,7 @@ func TestRealtimeConnectionAndModelOptionsSurviveRestart(t *testing.T) {
 	}
 	path, vault := s.path, s.vault
 	s.Close()
-	reopened := newStore(path, vault)
+	reopened := newStore(path, vault, ForTests)
 	defer reopened.Close()
 	got := loadStore(t, reopened)
 	if !reflect.DeepEqual(got.VoiceTranscription, v.VoiceTranscription) || got.Vocabulary != v.Vocabulary {

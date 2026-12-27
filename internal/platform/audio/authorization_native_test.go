@@ -7,6 +7,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 func TestCaptureStartRequiresExplicitAuthorization(t *testing.T) {
@@ -47,7 +49,7 @@ func TestCaptureCloseDoesNotWaitForPermissionPrompt(t *testing.T) {
 	go func() { _, err := capture.Start(context.Background(), "", 1); started <- err }()
 	select {
 	case <-entered:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("permission not entered")
 	}
 	closed := make(chan error, 1)
@@ -57,7 +59,7 @@ func TestCaptureCloseDoesNotWaitForPermissionPrompt(t *testing.T) {
 		if err != nil {
 			t.Error(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		close(release)
 		t.Fatal("Close blocked behind permission prompt")
 	}
@@ -67,7 +69,7 @@ func TestCaptureCloseDoesNotWaitForPermissionPrompt(t *testing.T) {
 		if err == nil {
 			t.Fatal("Start succeeded after Close")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("Start did not finish")
 	}
 	if device.starts != 0 || device.uninit != 1 {

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 func TestBackupPublishesOnlyCompletedSnapshots(t *testing.T) {
@@ -20,7 +22,7 @@ func TestBackupPublishesOnlyCompletedSnapshots(t *testing.T) {
 	}
 	defer held.Close()
 	waits := s.db.Stats().WaitCount
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Limit)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {

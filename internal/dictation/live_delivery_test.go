@@ -6,9 +6,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/insertion"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/realtime"
 )
 
@@ -74,7 +76,7 @@ func awaitSend(t *testing.T, p *segmentFixture) string {
 	select {
 	case s := <-p.sends:
 		return s
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("no segment attempt")
 		return ""
 	}
@@ -168,15 +170,17 @@ func TestLiveDeliveryCancellationStopsBlockedSend(t *testing.T) {
 }
 
 func TestLiveDeliveryTimeoutPoisonsAndBoundsFinish(t *testing.T) {
-	p := &segmentFixture{sends: make(chan string, 10), block: make(chan struct{})}
-	d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
-	d.offer(finalUpdate(2, "bounded"))
-	awaitSend(t, p)
-	started := time.Now()
-	got := d.wait()
-	if got.err == nil || !got.attempted || time.Since(started) > 4*time.Second {
-		t.Fatalf("unbounded or unsafe result: %+v", got)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		p := &segmentFixture{sends: make(chan string, 10), block: make(chan struct{})}
+		d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
+		d.offer(finalUpdate(2, "bounded"))
+		awaitSend(t, p)
+		started := time.Now()
+		got := d.wait()
+		if got.err == nil || !got.attempted || time.Since(started) > 4*time.Second {
+			t.Fatalf("unbounded or unsafe result: %+v", got)
+		}
+	})
 }
 
 func TestLiveDeliveryCoalescesBlockedSuccess(t *testing.T) {
@@ -310,7 +314,7 @@ func TestLiveDeliveryPausesAwayAndResumesInTheSameTarget(t *testing.T) {
 		select {
 		case m := <-messages:
 			paused = m == livePausedMessage
-		case <-time.After(time.Second):
+		case <-time.After(testwait.Limit):
 			t.Fatal("pause was not reported")
 		}
 	}

@@ -19,7 +19,7 @@ func TestManagedUpgradePreservesManualState(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		t.Run(fmt.Sprint(enabled), func(t *testing.T) {
 			s := testStore(t)
-			db, err := openDatabase(s.path, "rwc")
+			db, err := s.openDatabase(s.path, "rwc")
 			if err != nil {
 				t.Fatal(err)
 			}

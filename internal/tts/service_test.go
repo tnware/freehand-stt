@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/activity"
@@ -13,6 +14,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"go.tnw.sh/freehand/inference"
 )
@@ -117,7 +119,7 @@ func TestPlayHistoryEntryUsesBackendOwnedTranscript(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(testwait.Limit)
 	for {
 		select {
 		case status := <-statuses:
@@ -174,10 +176,7 @@ func TestSpeakTextUsesBoundedUserInputWithoutWritingHistory(t *testing.T) {
 	if err := service.SpeakText("  first-class speech  "); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(time.Second)
-	for service.CurrentStatus().Phase != Completed && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, "completed speech", func() bool { return service.CurrentStatus().Phase == Completed })
 	client.mu.Lock()
 	request := client.request
 	client.mu.Unlock()
@@ -192,10 +191,7 @@ func TestSpeakTextUsesBoundedUserInputWithoutWritingHistory(t *testing.T) {
 	if err := service.SpeakText(unicodeText); err != nil {
 		t.Fatal(err)
 	}
-	deadline = time.Now().Add(time.Second)
-	for service.CurrentStatus().Phase != Completed && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, "completed speech", func() bool { return service.CurrentStatus().Phase == Completed })
 	client.mu.Lock()
 	received := client.request.Input
 	client.mu.Unlock()
@@ -245,10 +241,7 @@ func TestStopReleasesCompletedSessionAndRemovesRestart(t *testing.T) {
 	if err := service.PreviewVoice(nil); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(time.Second)
-	for service.CurrentStatus().Phase != Completed && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, "completed speech", func() bool { return service.CurrentStatus().Phase == Completed })
 	if status := service.CurrentStatus(); status.Phase != Completed || !status.CanRestart {
 		t.Fatalf("completed status = %+v", status)
 	}
@@ -291,10 +284,7 @@ func TestCompletedSpeechCanBeSavedThenExplicitlyCleared(t *testing.T) {
 	if err := service.PreviewVoice(nil); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(time.Second)
-	for service.CurrentStatus().Phase != Completed && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, "completed speech", func() bool { return service.CurrentStatus().Phase == Completed })
 	if status := service.CurrentStatus(); !status.CanSave || !status.CanClear {
 		t.Fatalf("completed audio actions unavailable: %+v", status)
 	}
@@ -370,7 +360,7 @@ func TestSaveDialogDoesNotBlockStopOrSaveReplacement(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		close(release)
 		t.Fatal("dialog blocked Stop")
 	}
@@ -401,7 +391,7 @@ func TestSaveDialogDoesNotBlockShutdown(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		close(release)
 		t.Fatal("dialog blocked shutdown")
 	}
@@ -419,36 +409,38 @@ func (c *cancellationIgnoringSpeechClient) SynthesizeSpeech(context.Context, inf
 	return nil, context.Canceled
 }
 func TestShutdownBoundsUncooperativeInferenceWorker(t *testing.T) {
-	client := &cancellationIgnoringSpeechClient{make(chan struct{}), make(chan struct{})}
-	cfg := config.Default().TextToSpeech
-	cfg.Enabled, cfg.BaseURL, cfg.Model, cfg.Voice = true, "https://example.test/v1", "speech-model", "voice"
-	cfg.AuthenticationMode = config.AuthenticationModeNone
-	service := NewService(func(*settings.TextToSpeechPreview) (settings.TextToSpeechProfile, error) {
-		return settings.TextToSpeechProfile{Settings: cfg}, nil
-	}, client, &playerFake{}, nil, nil, nil, nil, nil, nil)
-	if err := service.ServiceStartup(context.Background(), application.ServiceOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.SpeakText("Fixed test text"); err != nil {
-		t.Fatal(err)
-	}
-	<-client.entered
-	done := make(chan error, 1)
-	go func() { done <- service.ServiceShutdown() }()
-	select {
-	case err := <-done:
-		if !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatalf("shutdown error = %v", err)
+	synctest.Test(t, func(t *testing.T) {
+		client := &cancellationIgnoringSpeechClient{make(chan struct{}), make(chan struct{})}
+		cfg := config.Default().TextToSpeech
+		cfg.Enabled, cfg.BaseURL, cfg.Model, cfg.Voice = true, "https://example.test/v1", "speech-model", "voice"
+		cfg.AuthenticationMode = config.AuthenticationModeNone
+		service := NewService(func(*settings.TextToSpeechPreview) (settings.TextToSpeechProfile, error) {
+			return settings.TextToSpeechProfile{Settings: cfg}, nil
+		}, client, &playerFake{}, nil, nil, nil, nil, nil, nil)
+		if err := service.ServiceStartup(context.Background(), application.ServiceOptions{}); err != nil {
+			t.Fatal(err)
 		}
-	case <-time.After(shutdownTimeout + time.Second):
+		if err := service.SpeakText("Fixed test text"); err != nil {
+			t.Fatal(err)
+		}
+		<-client.entered
+		done := make(chan error, 1)
+		go func() { done <- service.ServiceShutdown() }()
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("shutdown error = %v", err)
+			}
+		case <-time.After(testwait.Limit):
+			close(client.release)
+			t.Fatal("uncooperative worker prevented shutdown")
+		}
 		close(client.release)
-		t.Fatal("uncooperative worker prevented shutdown")
-	}
-	close(client.release)
-	service.workers.Wait()
-	if !service.closed.Load() {
-		t.Fatal("service remained open")
-	}
+		service.workers.Wait()
+		if !service.closed.Load() {
+			t.Fatal("service remained open")
+		}
+	})
 }
 
 func TestRestartPlaysTheRetainedSessionAfterRewind(t *testing.T) {
@@ -489,10 +481,7 @@ func TestPreviewVoiceForwardsDraftIntoTheCapturedPlaybackRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	draft.Model, draft.Voice, draft.Speed = "later-model", "later-voice", 2
-	deadline := time.Now().Add(time.Second)
-	for service.CurrentStatus().Phase != Completed && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, "completed speech", func() bool { return service.CurrentStatus().Phase == Completed })
 	client.mu.Lock()
 	defer client.mu.Unlock()
 	if client.calls != 1 || client.request.Model != "unsaved-model" || client.request.Voice != "unsaved-voice" || client.request.Speed != 1.5 {
@@ -524,10 +513,7 @@ func TestPlayVoiceTranscriptWithoutHistory(t *testing.T) {
 	if err := service.PlayVoiceTranscript(3); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(time.Second)
-	for service.CurrentStatus().Phase != Completed && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, "completed speech", func() bool { return service.CurrentStatus().Phase == Completed })
 	client.mu.Lock()
 	request, calls := client.request, client.calls
 	client.mu.Unlock()

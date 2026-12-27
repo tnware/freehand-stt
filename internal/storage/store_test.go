@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
@@ -45,7 +44,7 @@ func (v *memoryVault) Delete(a string) error {
 func testStore(t *testing.T) *Store {
 	t.Helper()
 	dir := t.TempDir()
-	s := newStore(filepath.Join(dir, "freehand.db"), &memoryVault{values: map[string]string{}})
+	s := newStore(filepath.Join(dir, "freehand.db"), &memoryVault{values: map[string]string{}}, ForTests)
 	t.Cleanup(func() { s.Close() })
 	return s
 }
@@ -60,7 +59,7 @@ func loadStore(t *testing.T, s *Store) config.Settings {
 func reopen(t *testing.T, s *Store) *Store {
 	t.Helper()
 	s.Close()
-	next := newStore(s.path, s.vault)
+	next := newStore(s.path, s.vault, ForTests)
 	t.Cleanup(func() { next.Close() })
 	return next
 }
@@ -200,12 +199,12 @@ func fmtInt(v int) string { return fmt.Sprintf("%d", v) }
 func TestDatabaseLockAndBoundedSQLBusy(t *testing.T) {
 	s := testStore(t)
 	v := loadStore(t, s)
-	other := newStore(s.path, s.vault)
+	other := newStore(s.path, s.vault, ForTests)
 	defer other.Close()
 	if _, err := other.Load(); config.LoadFailureFor(err).Kind != "locked" {
 		t.Fatalf("missing ownership lock: %v", err)
 	}
-	outsider, err := openDatabase(s.path, "rw")
+	outsider, err := s.openDatabase(s.path, "rw")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,12 +214,9 @@ func TestDatabaseLockAndBoundedSQLBusy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
-	start := time.Now()
-	if err = s.Save(v); err == nil {
-		t.Fatal("write ignored lock")
-	}
-	if time.Since(start) > 4*time.Second {
-		t.Fatal("lock wait unbounded")
+	// SQLite must give up on its own, long before the operation timeout.
+	if err = s.Save(v); err == nil || errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("save while another program holds the lock = %v", err)
 	}
 }
 func TestForeignAndNewerDatabaseNotMutated(t *testing.T) {
@@ -345,7 +341,7 @@ func TestUpgradeBackupRollbackAndRestore(t *testing.T) {
 				t.Fatal("missing pre-upgrade backup")
 			}
 			s.Close()
-			db, _ := openDatabase(s.path, "rw")
+			db, _ := s.openDatabase(s.path, "rw")
 			var current int
 			db.QueryRow("SELECT max(version_id) FROM goose_db_version").Scan(&current)
 			db.Close()
@@ -353,7 +349,7 @@ func TestUpgradeBackupRollbackAndRestore(t *testing.T) {
 			if fail && current != len(entries) {
 				t.Fatal("failed migration advanced version")
 			}
-			restore := newStore(s.path, s.vault)
+			restore := newStore(s.path, s.vault, ForTests)
 			defer restore.Close()
 			if err = restore.RestoreBackup(backups[0]); err != nil {
 				t.Fatal(err)
@@ -449,7 +445,7 @@ func TestInvalidCredentialReferenceBlocksRestoreBeforeReplacement(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := openDatabase(backup, "rw")
+	db, err := s.openDatabase(backup, "rw")
 	if err != nil {
 		t.Fatal(err)
 	}

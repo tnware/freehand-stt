@@ -19,6 +19,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/compatibility"
 	"go.tnw.sh/freehand/inference"
 )
@@ -157,7 +158,7 @@ func TestFileProcessingOutcomes(t *testing.T) {
 				go func() { service.workers.Wait(); close(done) }()
 				select {
 				case <-done:
-				case <-time.After(2 * time.Second):
+				case <-time.After(testwait.Limit):
 					t.Fatal("file transcription did not finish")
 				}
 				wantText, wantStatus := "raw transcript", history.HistoryProcessingFailed

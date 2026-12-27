@@ -17,7 +17,7 @@ func TestManagedCleanupCommitReloadAndRequest(t *testing.T) {
 		t.Skip("temporary LOCALAPPDATA storage harness is Windows-specific")
 	}
 	t.Setenv("LOCALAPPDATA", t.TempDir())
-	store, err := storage.NewStore()
+	store, err := storage.NewStore(storage.ForTests)
 	if err != nil {
 		t.Fatal(err)
 	}

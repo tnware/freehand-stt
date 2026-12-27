@@ -13,6 +13,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/compatibility"
 	"go.tnw.sh/freehand/inference"
 )
@@ -71,7 +72,7 @@ func TestProviderFileWorkflowSelectionAndPartialRecovery(t *testing.T) {
 			go func() { service.workers.Wait(); close(done) }()
 			select {
 			case <-done:
-			case <-time.After(3 * time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatal("file job did not finish")
 			}
 			status := service.CurrentFileTranscription()

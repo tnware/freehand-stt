@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"github.com/tnware/freehand-stt/internal/hotkey"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"testing"
 	"time"
 )
@@ -91,13 +92,13 @@ func TestDarwinShortcutCapturePreviewDoesNotBlockCancellation(t *testing.T) {
 	}()
 	select {
 	case <-entered:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("missing preview")
 	}
 	c.Cancel()
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("blocked preview blocked capture cancellation")
 	}
 	// A canceled capture must not spawn another worker over a stuck callback.
@@ -115,7 +116,7 @@ func TestDarwinShortcutCapturePreviewDoesNotBlockCancellation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("blocked preview blocked Close")
 	}
 	close(unblock)

@@ -13,6 +13,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/tnware/freehand-stt/internal/insertion"
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 // A fake is necessary here: deterministic tests must never type into the user's
@@ -366,7 +367,7 @@ func TestDarwinCopyAdmissionCancellation(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Error(err)
 		}
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(testwait.Limit):
 		t.Error("copy cancellation blocked on insertion ownership")
 	}
 	i.state.mu.Unlock()

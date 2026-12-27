@@ -29,12 +29,17 @@ var embeddedMigrations embed.FS
 const applicationID = 0x46484442 // FHDB: database identity, not a schema version.
 const operationTimeout = 10 * time.Second
 
+// durableWrites is SQLite's synchronous=EXTRA: a saved setting survives a power cut.
+const durableWrites = 3
+
 type Store struct {
 	connections             connectionState
 	pendingConnections      *connectionState
 	pendingConnectionTarget string
 	mu                      sync.Mutex
 	path                    string
+	timeout                 time.Duration
+	synchronous             int
 	db                      *sql.DB
 	lock                    *os.File
 	closed                  bool
@@ -50,23 +55,34 @@ type Store struct {
 // Directory returns the immutable application-data root without touching disk.
 func Directory(s *Store) string { return filepath.Dir(s.path) }
 
+// Option adjusts a new Store.
+type Option func(*Store)
+
+// ForTests stops waiting for the physical disk on every write and allows for
+// very slow machines. The app must not use it: a power cut could lose settings.
+func ForTests(s *Store) { s.timeout, s.synchronous = 2*time.Minute, 0 }
+
 // NewStore does not open or modify any files. Load owns initialization/recovery.
-func NewStore() (*Store, error) {
+func NewStore(options ...Option) (*Store, error) {
 	local, err := localDataDir()
 	if err != nil {
 		return nil, err
 	}
-	return newStore(filepath.Join(local, "Freehand", "freehand.db"), nativeVault{}), nil
+	return newStore(filepath.Join(local, "Freehand", "freehand.db"), nativeVault{}, options...), nil
 }
-func newStore(path string, vault Vault) *Store {
+func newStore(path string, vault Vault, options ...Option) *Store {
 	migrations, _ := fs.Sub(embeddedMigrations, "schema")
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Store{ctx: ctx, cancel: cancel, path: path, migrations: migrations, vault: vault, refs: map[string]string{}}
+	s := &Store{ctx: ctx, cancel: cancel, path: path, timeout: operationTimeout, synchronous: durableWrites, migrations: migrations, vault: vault, refs: map[string]string{}}
+	for _, option := range options {
+		option(s)
+	}
+	return s
 }
 func (s *Store) Load() (config.Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ctx, cancel := context.WithTimeout(s.ctx, operationTimeout)
+	ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 	defer cancel()
 	if s.closed {
 		return config.Default(), failure("closed", nil)
@@ -126,7 +142,7 @@ func (s *Store) save(v config.Settings) error {
 	if s.db == nil || s.closed || s.uncertain {
 		return failure("unavailable", nil)
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, operationTimeout)
+	ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 	defer cancel()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -201,18 +217,18 @@ func (s *Store) closeDatabase() error {
 	}
 	return err
 }
-func databaseURI(path, mode string) string {
+func databaseURI(path, mode string, synchronous int) string {
 	path = filepath.ToSlash(path)
 	if len(path) > 1 && path[1] == ':' {
 		path = "/" + path
 	}
 	u := url.URL{Scheme: "file", Path: path}
-	q := url.Values{"mode": {mode}, "_pragma": {"foreign_keys(1)", "busy_timeout(1500)", "synchronous(EXTRA)", "trusted_schema(0)"}, "_txlock": {"immediate"}}
+	q := url.Values{"mode": {mode}, "_pragma": {"foreign_keys(1)", "busy_timeout(1500)", fmt.Sprintf("synchronous(%d)", synchronous), "trusted_schema(0)"}, "_txlock": {"immediate"}}
 	u.RawQuery = q.Encode()
 	return u.String()
 }
-func openDatabase(path, mode string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite", databaseURI(path, mode))
+func (s *Store) openDatabase(path, mode string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", databaseURI(path, mode, s.synchronous))
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +275,7 @@ func (s *Store) open(ctx context.Context) (retErr error) {
 			return failure("write_failed", err)
 		}
 		defer os.Remove(tempPath)
-		db, err := openDatabase(tempPath, "rw")
+		db, err := s.openDatabase(tempPath, "rw")
 		if err != nil {
 			return failure("write_failed", err)
 		}
@@ -277,7 +293,7 @@ func (s *Store) open(ctx context.Context) (retErr error) {
 			return failure("write_failed", err)
 		}
 	}
-	s.db, err = openDatabase(s.path, "rw")
+	s.db, err = s.openDatabase(s.path, "rw")
 	if err != nil {
 		return failure("unreadable", err)
 	}
@@ -313,7 +329,7 @@ func (s *Store) open(ctx context.Context) (retErr error) {
 	if err = s.db.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&fk); err != nil || fk != 1 {
 		return failure("unavailable", err)
 	}
-	if err = s.db.QueryRowContext(ctx, "PRAGMA synchronous").Scan(&sync); err != nil || sync != 3 {
+	if err = s.db.QueryRowContext(ctx, "PRAGMA synchronous").Scan(&sync); err != nil || sync != s.synchronous {
 		return failure("unavailable", err)
 	}
 	return nil

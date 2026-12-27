@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 // A blocked callback makes the write/stop overlap explicit without relying on
@@ -56,7 +58,7 @@ func TestStreamingCaptureStopWaitsForAdmittedWrite(t *testing.T) {
 			go func() { written <- capture.write(pcmFrame(1200)) }()
 			select {
 			case <-sink.entered:
-			case <-time.After(time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatal("write did not reach the sink")
 			}
 
@@ -79,7 +81,7 @@ func TestStreamingCaptureStopWaitsForAdmittedWrite(t *testing.T) {
 			}()
 			select {
 			case <-stopping:
-			case <-time.After(time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatal("stop operation did not start")
 			}
 			// The gate holds the admitted write throughout this observation
@@ -98,7 +100,7 @@ func TestStreamingCaptureStopWaitsForAdmittedWrite(t *testing.T) {
 				if !accepted {
 					t.Error("admitted write was rejected")
 				}
-			case <-time.After(time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatal("write did not finish after release")
 			}
 			select {
@@ -106,7 +108,7 @@ func TestStreamingCaptureStopWaitsForAdmittedWrite(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-			case <-time.After(time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatal("stop did not finish after the write")
 			}
 			if sink.closedDuringWrite.Load() {
