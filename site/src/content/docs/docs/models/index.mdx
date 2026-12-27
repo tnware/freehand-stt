@@ -47,7 +47,7 @@ already loaded on the server.
 Choose **Use** beside a model in **Local models**, or set one up from the
 workflow itself. Freehand supplies the model ID and matching profile.
 Voice and audio files share the runtime's transcription model. NeMo can also
-load a separate MagpieTTS model for speech.
+load a separate MagpieTTS model for speech, and llama.cpp S1-mini for cleanup.
 
 See [Local models](../guides/local-runtime/#choose-a-runtime-and-model) for
 available models and supported computers.
@@ -64,7 +64,8 @@ available models and supported computers.
 With **Nemotron**, **Qwen3-ASR**, or **Voxtral Mini Realtime**, Voice's
 **Transcription** page also offers **Realtime transcription** and optional
 overlay captions. Turning realtime off keeps the same connection and model
-for completed recordings. Audio-file transcription has its own selection.
+for completed recordings. llama.cpp runs Qwen3-ASR completed only, and Voxtral
+live only. Audio-file transcription has its own selection.
 
 ## Dedicated model guides
 

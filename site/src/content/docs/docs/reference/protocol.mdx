@@ -32,7 +32,7 @@ automatically. See [Model profiles](../../models/) for model-specific restrictio
 | ------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `generic`     | STT, post-processing, TTS | Existing bounded multipart JSON, text chat, and buffered PCM16 WAV contracts                           |
 | `speaches`    | STT, TTS                  | Shared request shapes; typed transcription events and legacy per-segment text SSE; buffered WAV speech |
-| `llama-cpp`   | Post-processing           | Shared non-streaming text chat adapter; prompt preset remains independent                              |
+| `llama-cpp`   | STT, realtime, post-processing | Completed multipart JSON and typed file streams, qualified Voxtral realtime, non-streaming text chat |
 | `whisper-cpp` | STT                       | Native `/inference`, server-loaded model, `/health`, completed JSON                                    |
 | `vllm`        | STT, realtime, post-processing | Completed JSON, dedicated file-stream decoder, qualified Qwen3-ASR/Voxtral realtime, text cleanup |
 | `nemo-speech-v1` | STT, realtime, TTS | Completed multipart, the NeMo-Speech.cpp v0.4.0 WebSocket contract, and buffered MagpieTTS WAV; explicit model qualification |
@@ -314,15 +314,16 @@ realtime. Generic does not enable it.
 | --- | --- | --- |
 | NeMo-Speech.cpp **v0.4.0** | Nemotron 3.5 | Binary 16 kHz mono PCM16 after configuration acknowledgement |
 | vLLM **v0.28.0** | Qwen3-ASR or Voxtral Mini Realtime | JSON/base64 PCM16 with its own session/commit protocol |
+| llama.cpp **b13171** | Voxtral Mini Realtime | JSON/base64 16 kHz PCM16 in an OpenAI-style transcription session; no completed mode |
 
 These adapters are not interchangeable OpenAI Realtime dialects. Partial text is
 presentation-only except for live typing; authoritative finals enter optional cleanup and
-focus-safe delivery. With **Type words as you speak** enabled, NeMo's streamed
-words are typed as they arrive and are never rewritten. Cancellation and transport failure never replay audio automatically.
+focus-safe delivery. With **Type words as you speak** enabled, words streamed by
+NeMo and llama.cpp are typed as they arrive and are never rewritten. Cancellation and transport failure never replay audio automatically.
 
 See [Live transcription](../../guides/live-transcription/) for configuration and
-the [NeMo-Speech.cpp](../../backends/nemo-speech/) and
-[vLLM](../../backends/vllm/) references for their protocol contracts.
+the [NeMo-Speech.cpp](../../backends/nemo-speech/),
+[llama.cpp](../../backends/llama-cpp/), and [vLLM](../../backends/vllm/) references for their protocol contracts.
 
 ## Optional STT control contract
 
@@ -332,10 +333,10 @@ any backend-supported control.
 
 | Field | Backend admission | Validation and default |
 | --- | --- | --- |
-| `prompt` | Generic, Speaches, whisper.cpp, vLLM | Up to **8,192 UTF-8 bytes**; empty by default |
+| `prompt` | Generic, Speaches, whisper.cpp, llama.cpp, vLLM | Up to **8,192 UTF-8 bytes**; empty by default |
 | `hotwords` | Speaches only | Up to **2,048 UTF-8 bytes**; empty by default |
 | `temperatureOverride` | Where temperature is supported | `false` by default; distinguishes omission from explicit zero |
-| `temperature` | Generic, Speaches, whisper.cpp, vLLM | Finite **0–1**, default `0`; inactive values are retained locally |
+| `temperature` | Generic, Speaches, whisper.cpp, llama.cpp, vLLM | Finite **0–1**, default `0`; inactive values are retained locally |
 
 Hints reject invalid UTF-8 and control characters other than CR, LF, and tab.
 Go validates on save and before building requests or reading file audio; errors

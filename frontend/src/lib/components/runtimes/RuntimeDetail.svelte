@@ -42,6 +42,7 @@
     localOptionID,
     localSetupPlan,
     localUpdatePlan,
+    modelsInUse,
     planSize,
     taskPurposes,
     type LocalSetupTask,
@@ -244,6 +245,17 @@
   });
 
   const primaryModel = $derived(selectedSpeechModel ?? selectedModel);
+  const usedTasks = $derived.by(() => {
+    const catalog = session.editor.applied?.savedConnections;
+    const connections = catalog?.entries?.filter(
+      (item) => instance && item.details.managedInstanceID === instance.id,
+    );
+    return (Object.keys(taskPurposes) as LocalSetupTask[]).filter((task) =>
+      connections?.some(
+        (item) => item.id === catalog?.selected?.[taskPurposes[task]],
+      ),
+    );
+  });
   /** One action per model: whatever is missing, then running with it. */
   function useModel(model: Model) {
     if (!installed || !instance) {
@@ -551,6 +563,7 @@
           act(() => runtime.run(instance.id, "RefreshCatalog"));
       }}
       {chosen}
+      inUse={modelsInUse(entry, instance, usedTasks)}
       onUse={useModel}
       onTurnOff={(model) => {
         const next = runtimeModelRemoval(instance, model.id);

@@ -1,16 +1,32 @@
 ---
 title: llama.cpp
-description: Connect llama.cpp for transcript cleanup with S1-mini or your own instruction.
+description: Transcribe and clean up transcripts with llama.cpp.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
-Use **llama.cpp** to clean up completed transcripts with a text model you host.
+Use **llama.cpp** to transcribe with Qwen3-ASR, dictate live with Voxtral, or
+clean up transcripts with a text model.
 
-For S1-mini, [managed local setup](../../guides/local-runtime/#local-cleanup-with-s1-mini)
-can install and run llama.cpp inside Freehand on supported Windows and macOS
-computers. It supports S1-mini cleanup only. The instructions below are for a
-manually configured service, including custom cleanup models.
+[Local models](../../guides/local-runtime/#llamacpp-transcription) can install and
+run it for you on supported Windows and macOS computers, with Qwen3-ASR, Voxtral,
+and S1-mini. The instructions below are for a server you manage yourself.
+
+## Transcribe with your own server
+
+Use llama.cpp **b13171** or later and start it with a speech model:
+
+```powershell title="Start Qwen3-ASR on port 8080"
+llama-server.exe -hf ggml-org/Qwen3-ASR-0.6B-GGUF --host 127.0.0.1 --port 8080 -ngl 99
+```
+
+Add a **llama.cpp** connection for Voice or Audio file with the base URL
+`http://127.0.0.1:8080/v1`, then choose the **Qwen3-ASR** model profile. For
+`ggml-org/Voxtral-Mini-4B-Realtime-2602-GGUF`, choose **Voxtral Mini Realtime** in
+Voice. That profile only works live, and Freehand stops a recording after 10 minutes.
+Give Voxtral at least `--ctx-size 8192` so that it can follow a recording that long.
+
+The rest of this page covers cleanup.
 
 ## Run llama.cpp on Windows
 
@@ -106,8 +122,6 @@ the llama.cpp backend profile does not select or load a cleanup model for you.
 
 ## Scope and limits
 
-- This Freehand profile supports text cleanup only, even if your llama.cpp
-  deployment offers other operations.
 - Sampling, context size, and template selection remain server configuration.
   Freehand supports only the output-limit and disable-reasoning controls below.
 - Cleanup uses one request. There is no automatic long-input chunking or replay.

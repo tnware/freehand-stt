@@ -19,7 +19,7 @@ An engine is the program that runs a model. Freehand installs the right one.
 | --- | --- | --- |
 | **NeMo-Speech.cpp** | Nemotron live/completed transcription, Parakeet completed transcription, optional MagpieTTS speech | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
 | **whisper.cpp** | Whisper completed transcription | Windows 11 x64 |
-| **llama.cpp** | S1-mini English transcript cleanup | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
+| **llama.cpp** | Qwen3-ASR completed transcription, Voxtral live dictation, S1-mini English transcript cleanup | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
 
 :::note[Downloads are explicit]
 Runtime binaries and models are **not bundled with Freehand**. Nothing is
@@ -30,6 +30,7 @@ serving belong in a [manually managed service](../connect-a-server/).
 
 Different runtimes can run together, with one installation and one process per
 runtime. NeMo can load one transcription model and optional MagpieTTS together.
+llama.cpp can load one transcription model and S1-mini together.
 Each task makes its own choice; your servers stay saved, and a local
 failure never silently sends work to a remote server.
 
@@ -52,7 +53,7 @@ because upstream publishes no macOS server executable; use NeMo or a
 | Runtime | Binary source | Model source |
 | --- | --- | --- |
 | NeMo-Speech.cpp | `NVIDIA/NeMo-Speech.cpp` official GitHub releases | `nvidia` model repositories on Hugging Face |
-| llama.cpp | `ggml-org/llama.cpp` official GitHub releases | `superwhisper/s1-mini-GGUF` on Hugging Face |
+| llama.cpp | `ggml-org/llama.cpp` official GitHub releases | `ggml-org` Qwen3-ASR and Voxtral repositories and `superwhisper/s1-mini-GGUF` on Hugging Face |
 | whisper.cpp | `ggml-org/whisper.cpp` official GitHub releases | `ggerganov/whisper.cpp` on Hugging Face |
 
 Freehand uses pinned versions. Review **Binary download details** or **Model
@@ -74,9 +75,9 @@ Viewing these details downloads nothing.
 
 </Steps>
 
-Choosing Nemotron also turns on **Realtime transcription**, so words appear while
-you speak. Turn it off under **Voice → Transcription** if you prefer text only
-when you stop.
+Choosing Nemotron or Voxtral also turns on **Realtime transcription**, so words appear while
+you speak. With Nemotron, turn it off under **Voice → Transcription** if you
+prefer text only when you stop. Voxtral only works live.
 
 Start recording with the destination focused. Setup also turns on
 **Type words as you speak**, so words are typed as they are recognized. See
@@ -152,13 +153,33 @@ The catalog includes all 33 standard GGML variants in the
 Use `.en` only for English. Quantized variants reduce disk and memory needs;
 speed and quality depend on the model, quantization, audio, and computer.
 
+### llama.cpp transcription
+
+Open **Local models → llama.cpp**, pick a model, review **Run it on**, and choose
+**Download and set up**.
+
+| Model | Use it for | Download |
+| --- | --- | --- |
+| **Qwen3-ASR 0.6B** | Dictation and audio files. Detects the language and follows your [vocabulary](../vocabulary/) | 1.0 GB |
+| **Qwen3-ASR 1.7B** | The same, larger and more accurate | 2.5 GB |
+| **Voxtral Mini Realtime 4B** | Live dictation only. Words appear while you speak | 3.6 GB |
+
+Qwen3-ASR accepts about 15 minutes of audio in one request. A Voxtral recording
+stops after 10 minutes. Voxtral cannot transcribe audio files, so if Audio file
+uses llama.cpp when you choose Voxtral, it needs another model afterwards.
+
+S1-mini can run beside any of these models. **Turn off** stops loading one of them
+and keeps its files. It appears for models that no workflow uses, and works while
+the engine is stopped.
+
 ### Local cleanup with S1-mini
 
 Open **Cleanup** in Voice or Audio file and choose **Download and set up**. Freehand
 installs llama.cpp, downloads **S1-mini by Superwhisper v1 Q4_K_M**, starts it, and
 turns on cleanup.
 NeMo can continue transcribing while llama.cpp cleans up its final text. CPU
-execution can leave GPU memory available for NeMo.
+execution can leave GPU memory available for NeMo. If llama.cpp already runs a
+transcription model, S1-mini is added beside it.
 
 S1-mini is **English-only**, with reasoning disabled. Explicit non-English input
 skips it; unknown language assumes English. Failed cleanup preserves raw text.
@@ -176,7 +197,7 @@ memory with other apps and NeMo; a recommendation does not reserve memory.
 
 ### Use NVIDIA GPU acceleration
 
-On Windows, llama.cpp and whisper.cpp in **Local models** show **Run it on** with
+On Windows, each engine in **Local models** shows **Run it on** with
 a recommendation for this computer. Keep it or choose **CPU** / **NVIDIA GPU
 (CUDA)**, then **Download and set up**. Unknown or unsupported hardware/driver
 information produces a CPU recommendation.
@@ -187,7 +208,6 @@ information produces a CPU recommendation.
 | NVIDIA GPU | Compute capability 5.0 or newer |
 | Driver | 551.78 or newer, and new enough to support your GPU |
 | Download includes | Required CUDA libraries; no toolkit or driver installation |
-| Other GPUs | AMD/Intel acceleration is not offered by these managed adapters |
 
 <Steps>
 
@@ -203,6 +223,19 @@ failed/cancelled download leaves the old installation in place. **Remove runtime
 files** is not a binary switch: it also deletes models. Existing installations
 never change automatically. Recommendations check compatibility, not free memory;
 CUDA labels identify the binary, not measured GPU offload.
+
+### Use AMD or Intel graphics
+
+On Windows, NeMo and llama.cpp also offer **GPU (Vulkan)**, which works with AMD,
+Intel, and NVIDIA graphics and needs only an up-to-date graphics driver. Freehand
+recommends it for a card with about 4 GB of its own memory when CUDA is not
+available. You can still choose it on other computers with a Vulkan driver.
+whisper.cpp does not offer it.
+
+:::note[Tested on NVIDIA only]
+Vulkan has been tested on an NVIDIA card. AMD and Intel graphics should work but
+have not been tested yet. If an engine does not start or is slow, choose **CPU**.
+:::
 
 ### NeMo models
 
@@ -249,8 +282,9 @@ other control. You can change pages while work continues.
 <summary>What happens during GPU warm-up?</summary>
 
 Only selected installed models are warmed, including when start-at-launch is
-enabled. NeMo and llama.cpp use built-in warm-up. CUDA whisper.cpp receives one
-second of synthetic silence after readiness; Freehand discards the response.
+enabled. NeMo and S1-mini use built-in warm-up. On a GPU, whisper.cpp and the
+llama.cpp transcription model receive a short synthetic silence after readiness;
+Freehand discards the response.
 This never records your microphone, runs other catalog models, or targets a
 remote server. Catalog browsing and connection checks remain metadata-only.
 

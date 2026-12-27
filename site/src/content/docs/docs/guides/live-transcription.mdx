@@ -7,7 +7,7 @@ import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 Live transcription streams microphone audio to your selected server while you
 speak. Review the preview in Freehand or enable overlay captions. With
-NeMo-Speech.cpp and Nemotron 3.5, words can be
+Nemotron 3.5 on NeMo-Speech.cpp or Voxtral on llama.cpp, words can be
 [typed as you speak](#type-words-as-you-speak). Otherwise, stop recording to
 finalize the text, run optional cleanup, and deliver it while the original
 destination is still safe. Manual-copy mode leaves it ready to copy.
@@ -18,9 +18,9 @@ destination is still safe. Manual-copy mode leaves it ready to copy.
 | --- | --- | --- |
 | [Nemotron 3.5 ASR streaming](../../models/nemotron/) | [NeMo-Speech.cpp v0.4.0](../../backends/nemo-speech/) | Automatic/explicit language; shared vocabulary and strength |
 | [Qwen3-ASR](../../models/qwen3-asr/) | [vLLM v0.28.0](../../backends/vllm/) | Automatic language detection |
-| [Voxtral Mini Realtime](../../models/voxtral-realtime/) | [vLLM v0.28.0](../../backends/vllm/) | Automatic language detection |
+| [Voxtral Mini Realtime](../../models/voxtral-realtime/) | [llama.cpp b13171](../../backends/llama-cpp/) or [vLLM v0.28.0](../../backends/vllm/) | Automatic language detection |
 
-For local setup on Windows or macOS, [install managed NeMo with Nemotron](../local-runtime/).
+For local setup on Windows or macOS, [install Nemotron or Voxtral](../local-runtime/).
 For a server you manage elsewhere, follow the chosen model's guide. Select its
 explicit model profile; a compatible URL or model name alone does not enable live mode.
 
@@ -43,14 +43,14 @@ Voice's **Vocabulary** page.
 
 ## Type words as you speak
 
-This option is **on for new installations**, and setting up a local Nemotron model
+This option is **on for new installations**, and setting up a local Nemotron or Voxtral model
 turns it on together with Realtime transcription. Upgrading keeps your existing
 choice. To change it, open Voice's **Text delivery** page, choose **Direct
 input**, and set **Type words as you speak**. It requires
-NeMo-Speech.cpp with the explicit Nemotron 3.5 streaming profile, Realtime
+Nemotron 3.5 on NeMo-Speech.cpp or Voxtral Mini Realtime on llama.cpp, Realtime
 transcription on, and transcript cleanup off. Save before starting a recording.
 
-Words are typed as NeMo recognizes them, and closing punctuation follows when you
+Words are typed as the model recognizes them, and closing punctuation follows when you
 stop. Freehand only adds text; it never deletes or rewrites what it typed. If the
 server changes words that are already typed, live typing stops and the final
 transcript is ready to copy.
@@ -85,7 +85,8 @@ Unless **Type words as you speak** is on, only finalized text can be copied or
 inserted. Cleanup and optional history always use finalized text. Freehand does not replay captured audio after a connection failure.
 :::
 
-Live mode uses your toggle/hold shortcut and duration limit. Silence trimming,
+Live mode uses your toggle/hold shortcut and duration limit. Voxtral on llama.cpp
+stops after 10 minutes at most. Silence trimming,
 checkpoints, and automatic stop are bypassed. Keep the destination focused until
 final delivery; [safe insertion rules](../privacy-and-safety/#safe-text-insertion)
 still apply.

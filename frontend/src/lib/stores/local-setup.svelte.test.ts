@@ -19,6 +19,7 @@ import {
   localSetupOptions,
   localSetupPlan,
   localUpdatePlan,
+  modelsInUse,
   modelTask,
   servesTask,
 } from "$lib/utils/localSetupPlan";
@@ -356,6 +357,15 @@ describe("a model that only transcribes while you speak", () => {
     expect(servesTask(live, "voice")).toBe(true);
     expect(servesTask(live, "file")).toBe(false);
     expect(modelTask(live, "file")).toBe("voice");
+    const selection = {
+      id: provider.id,
+      name: "",
+      provider: provider.id,
+      model: live.id,
+      autoStart: false,
+    };
+    expect(modelsInUse(provider, selection, ["voice"])).toEqual([live.id]);
+    expect(modelsInUse(provider, selection, ["file"])).toEqual([]);
   });
 
   it("is not selected for audio files", async () => {

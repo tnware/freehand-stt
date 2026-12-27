@@ -1,15 +1,28 @@
 ---
 title: Qwen3-ASR
-description: Use Qwen3-ASR on vLLM for completed audio and optional realtime microphone transcription.
+description: Use Qwen3-ASR on your computer, or on vLLM with optional realtime microphone transcription.
 ---
 
 import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Run it on this computer
+
+Open **Local models → llama.cpp**, choose **Qwen3-ASR 0.6B** (1.0 GB) or the more
+accurate **1.7B** (2.5 GB), then **Download and set up**. Freehand installs
+llama.cpp and selects the model.
+
+llama.cpp runs Qwen3-ASR for completed recordings and audio files, up to about 15
+minutes each. The language is detected automatically, and the context hint and
+[vocabulary](../../guides/vocabulary/) apply. Realtime needs vLLM; the rest of this
+page covers it.
+
+## Use a vLLM server
 
 Choose **vLLM** for the connection and **Qwen3-ASR** for the model profile.
 The model profile enables Qwen's language and context controls. Select it
 yourself; Freehand does not infer it from a model name or download models.
 
-## Connect Freehand
+### Connect Freehand
 
 Have vLLM **0.28.0** running the **Qwen3-ASR 1.7B** checkpoint with the realtime
 architecture below. If you need to start it, follow [Run the server](#run-the-server)
@@ -35,7 +48,7 @@ first, then return here with its base URL and authentication details.
 
 Metadata checks only read the server's health/model endpoints. These checks do not start transcription.
 
-## Supported controls
+## Supported controls with vLLM
 
 | Setting                 | Completed recording / audio file       | Realtime microphone                            |
 | ----------------------- | -------------------------------------- | ---------------------------------------------- |

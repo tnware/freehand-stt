@@ -1,6 +1,7 @@
 import {
   ProviderID,
   type BinaryOptions,
+  type Instance,
   type InstanceStatus,
   type Model,
   type ProviderDescriptor,
@@ -387,6 +388,18 @@ export function providerTask(
   return can(preferred)
     ? preferred
     : ((["voice", "cleanup", "speech"] as const).find(can) ?? preferred);
+}
+
+/** The selected models that these tasks depend on. */
+export function modelsInUse(
+  provider: ProviderDescriptor,
+  selection: Instance | undefined,
+  tasks: readonly LocalSetupTask[],
+): string[] {
+  return selectedRuntimeModels(selection).filter((id) => {
+    const model = provider.models?.find((entry) => entry.id === id);
+    return !!model && tasks.some((task) => servesTask(model, task));
+  });
 }
 
 /** What the loaded models can do, in the order the workflows appear. */

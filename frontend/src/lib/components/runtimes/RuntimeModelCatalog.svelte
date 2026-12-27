@@ -42,6 +42,7 @@
     view,
     onRefresh,
     chosen = "",
+    inUse = [],
     onUse,
     onRemove,
     onCancel,
@@ -58,6 +59,8 @@
     onRefresh: () => void;
     /** Picked for an engine that is not installed yet. */
     chosen?: string;
+    /** Models a workflow depends on, so they stay loaded. */
+    inUse?: string[];
     onUse: (model: Model) => void;
     onRemove: (model: Model) => void;
     onCancel: () => void;
@@ -306,10 +309,9 @@
                   {@const replaces =
                     !isSpeechRuntimeModel(model) &&
                     !isCleanupRuntimeModel(model)}
-                  {@const removable = !!runtimeModelRemoval(
-                    row?.instance,
-                    model.id,
-                  )}
+                  {@const removable =
+                    !inUse.includes(model.id) &&
+                    !!runtimeModelRemoval(row?.instance, model.id)}
                   {@const loaded = selected && running}
                   {@const source =
                     entry.models?.find((qualified) => qualified.id === model.id)

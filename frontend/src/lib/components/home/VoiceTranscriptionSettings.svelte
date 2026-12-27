@@ -142,6 +142,13 @@
   const liveOnly = $derived(
     !!settings.modelProfiles.voiceLiveOnly?.includes(cfg.modelProfile),
   );
+  const maxLiveMinutes = $derived(
+    Math.floor(
+      (settings.modelProfiles.voiceTranscription?.find(
+        (p) => p.id === cfg.modelProfile,
+      )?.maxRealtimeSeconds ?? 0) / 60,
+    ),
+  );
   function chooseModel(model: string) {
     if (busy || managed) return false;
     return draft
@@ -398,7 +405,7 @@
         update({ transcriptionOptions: { ...cfg.transcriptionOptions, nemo } })}
     />
   {/if}
-  <VocabularyLink {settings} voice />
+  {#if !liveOnly}<VocabularyLink {settings} voice />{/if}
   {#if draft && !cfg.realtime}
     <SettingsDisclosure
       title="Request settings"
@@ -429,8 +436,11 @@
       Microphone audio streams while recording. {realtimeDeliverySummary(
         settings,
       )}
-      Changing previews are never typed. Silence trimming, checkpoints, and automatic
-      stop apply only with realtime off.
+      {#if liveOnly}Silence trimming, checkpoints, automatic stop, and vocabulary
+        do not apply to this model.{:else}Changing previews are never typed.
+        Silence trimming, checkpoints, and automatic stop apply only with
+        realtime off.{/if}
+      {#if maxLiveMinutes}A recording stops after {maxLiveMinutes} minutes.{/if}
     </p>
     {#if onOpenDelivery}<Button
         variant="ghost"
