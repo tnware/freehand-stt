@@ -318,10 +318,11 @@
                   {const selected = $derived(selectedRuntimeModels(
                     row?.instance,
                   ).includes(model.id))}
-                  {const replaces =
-                    $derived(!isDiarizationRuntimeModel(model) &&
-                    !isSpeechRuntimeModel(model) &&
-                    !isCleanupRuntimeModel(model))}
+                  {const replaces = $derived(
+                    !isDiarizationRuntimeModel(model) &&
+                      !isSpeechRuntimeModel(model) &&
+                      !isCleanupRuntimeModel(model),
+                  )}
                   {const removable =
                     $derived(!inUse.includes(model.id) &&
                     !!runtimeModelRemoval(row?.instance, model.id))}

@@ -136,13 +136,16 @@
         <p role="status">No speaker activity detected.</p>
       {/if}
       {#each page as row (row.index)}
-        {@const lane = timeline.byId.get(row.speakerId)}
-        {@const original =
-          timeline.byId.get(row.originalSpeakerId)?.label ?? "Unknown"}
-        {@const changed = row.speakerId !== row.originalSpeakerId}
-        {@const span = row.timing
-          ? speakerTime(row.timing.start) + "–" + speakerTime(row.timing.end)
-          : "Time unavailable"}
+        {const lane = $derived(timeline.byId.get(row.speakerId))}
+        {const original = $derived(
+          timeline.byId.get(row.originalSpeakerId)?.label ?? "Unknown",
+        )}
+        {const changed = $derived(row.speakerId !== row.originalSpeakerId)}
+        {const span = $derived(
+          row.timing
+            ? speakerTime(row.timing.start) + "–" + speakerTime(row.timing.end)
+            : "Time unavailable",
+        )}
         <div class="turn" style:--ink={lane?.color}>
           <span class="time" title={span}>
             {row.timing ? speakerTime(row.timing.start) : "—"}

@@ -80,8 +80,10 @@
 </script>
 
 <section
-  class="@container flex min-h-40 flex-1 flex-col overflow-hidden"
-  class:speaker-result={!!speakers?.result}
+  class={[
+    "@container flex min-h-40 flex-1 flex-col overflow-hidden",
+    { "speaker-result": !!speakers?.result },
+  ]}
   aria-label="Current result"
 >
   <div class="workbench-toolbar result-toolbar">
@@ -149,7 +151,10 @@
         <Button
           size="xs"
           class="min-w-20"
-          disabled={working || !canCopy || speakers?.loading || speakers?.measuredSilence}
+          disabled={working ||
+            !canCopy ||
+            speakers?.loading ||
+            speakers?.measuredSilence}
           onclick={copy}
           ><ButtonIcon
             icon={feedback.key === copyKey ? CheckIcon : CopyIcon}
