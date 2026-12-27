@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0](https://github.com/tnware/freehand-stt/compare/v0.2.0...v0.3.0) (2026-12-27)
+
+
+### Features
+
+* label speakers and correct turns in audio file transcripts ([#131](https://github.com/tnware/freehand-stt/issues/131)) ([6d11b5c](https://github.com/tnware/freehand-stt/commit/6d11b5c1911faef0ecb265115ef41c50bf2adf12))
+* run Qwen3-ASR and Voxtral locally and update local engines ([#123](https://github.com/tnware/freehand-stt/issues/123)) ([109b8b6](https://github.com/tnware/freehand-stt/commit/109b8b64e2bbfcf6b72bd3295bb60f0823e2c5a4))
+* smooth out setup, dictation, history and settings ([#134](https://github.com/tnware/freehand-stt/issues/134)) ([f13f6de](https://github.com/tnware/freehand-stt/commit/f13f6decd1147943335e5c5cf39a7ff4bd33419d))
+* type words as you speak with NeMo live transcription ([#121](https://github.com/tnware/freehand-stt/issues/121)) ([02330f6](https://github.com/tnware/freehand-stt/commit/02330f629c37ee46334dcd5cfe3ae313a0e480be))
+* **ui:** simplify setup and rework the workspace pages ([#113](https://github.com/tnware/freehand-stt/issues/113)) ([8f65c71](https://github.com/tnware/freehand-stt/commit/8f65c7108f5acbed57a30a0c6a81ea97d56614a7))
+
+
+### Bug Fixes
+
+* adopt Freehand library v0.4.0 ([#135](https://github.com/tnware/freehand-stt/issues/135)) ([9bcc2da](https://github.com/tnware/freehand-stt/commit/9bcc2dad6bca7757e94b7b43a58a1c160f108405))
+* clear up status, setup and wording rough spots ([#125](https://github.com/tnware/freehand-stt/issues/125)) ([c947f2c](https://github.com/tnware/freehand-stt/commit/c947f2cfeed8f6a4e7bb0bcd615e66d76f289375))
+* explain refused audio files and publish the website with releases ([#132](https://github.com/tnware/freehand-stt/issues/132)) ([f0c31d3](https://github.com/tnware/freehand-stt/commit/f0c31d38dd072b15a012f73bbfac11832c53a9e4))
+* use go.tnw.sh/freehand v0.1.0 ([#115](https://github.com/tnware/freehand-stt/issues/115)) ([2a556e9](https://github.com/tnware/freehand-stt/commit/2a556e954b75a5fa8f92a5c490f2115be44a2ee5))
+* **windows:** show the current version in installed apps after an update ([#127](https://github.com/tnware/freehand-stt/issues/127)) ([5cffa7e](https://github.com/tnware/freehand-stt/commit/5cffa7e9e20cd16448e5048ef1dec0f693b52418))
+
 ## [0.2.0](https://github.com/tnware/freehand-stt/compare/v0.1.0...v0.2.0) (2026-11-03)
 
 
