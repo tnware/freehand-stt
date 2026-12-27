@@ -225,7 +225,7 @@ export function appReadiness(
     };
     allSteps[4] = {
       id: "connection",
-      label: "Runtime readiness",
+      label: "Local model",
       detail: runtime?.error || (view.busy ? view.activity : view.label),
       status: view.ready ? "complete" : "attention",
       blocking: !view.ready,

@@ -99,7 +99,7 @@ Use `freehand.db` with its distinct application identity. Start from defaults an
 - Preserve Unicode text.
 - Clipboard insertion must not destroy unrelated clipboard state or paste into the wrong HWND.
 - Use Wails single-instance ownership with encrypted second-instance messages. A second launch should reveal the main window rather than starting another recorder.
-- Tray Quit is the authoritative shutdown path; main-window close hides the workspace. The main window owns every place through one activity rail: workflows, Servers, Local models, History, and application settings. There is no right sidebar: the left sidebar lists each workflow's pages with their current values, and a page opens in the main area. Do not nest a menu or select inside a sidebar popover; Servers owns its catalog and editor. Closing configuration or changing pages resolves drafts through the shared transactional settings owner. Never open a separate native Settings or Connection Manager window.
+- Tray Quit is the authoritative shutdown path, and **File → Quit Freehand** calls the same one; main-window close hides the workspace. The main window owns every place through one activity rail: workflows, Servers, Local models, History, and application settings. There is no right sidebar: the left sidebar lists each workflow's pages with their current values, and a page opens in the main area. Do not nest a menu or select inside a sidebar popover; Servers owns its catalog and editor. Closing configuration or changing pages resolves drafts through the shared transactional settings owner. Never open a separate native Settings or Connection Manager window.
 
 ## macOS interaction requirements
 

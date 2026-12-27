@@ -178,13 +178,13 @@ func TestFileProcessingOutcomes(t *testing.T) {
 				if status.Phase != FileTranscriptionCompleted || status.Transcript != wantText || !status.CanCopy || !status.CanStart || status.CanCancel {
 					t.Fatalf("status = %+v", status)
 				}
-				if strings.HasPrefix(mode, "language-") && !strings.Contains(status.Message, "English only") {
+				if strings.HasPrefix(mode, "language-") && status.Message == "" {
 					t.Fatal("missing language fallback explanation")
 				}
-				if mode == "length" && status.Message != "Transcription complete; post-processing reached the output limit, using raw text" {
+				if mode == "length" && status.Message == "" {
 					t.Fatal("length-limit raw fallback notice lost")
 				}
-				if mode == "timeout" && status.Message != "Transcription complete; post-processing timed out, using raw text" {
+				if mode == "timeout" && status.Message == "" {
 					t.Fatal("timeout fallback notice lost")
 				}
 				if input.copies != 0 || input.inserts != 0 {

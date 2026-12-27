@@ -123,8 +123,9 @@
       : recoveryTitle,
   );
   const hasOptions = $derived(
-    !!configuredServer ||
-      (!!serverControls && hasConnections) ||
+    (!localFirst &&
+      (!!configuredServer || (!!localSetup && local === "available"))) ||
+      (!!serverControls && hasConnections && !reuse && !settingUp) ||
       !readiness.initialSetup,
   );
   function proceed() {

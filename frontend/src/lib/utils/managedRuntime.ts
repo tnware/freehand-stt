@@ -45,25 +45,25 @@ export function runtimePresentation(
     Stop: "Stopping",
     Restart: "Restarting",
     Cancelling: "Cancelling operation",
-    Install: "Installing runtime",
-    Remove: "Removing runtime files",
+    Install: "Installing",
+    Remove: "Removing files",
     RefreshCatalog: "Refreshing catalog",
-    "Switch runtime binary": "Switching runtime binary",
+    "Switch runtime binary": "Switching version",
     "Download model": "Preparing download",
     "Remove model": "Removing model",
-    "Save instance": "Saving runtime settings",
-    "Delete instance": "Deleting runtime entry",
+    "Save instance": "Saving settings",
+    "Delete instance": "Deleting entry",
   };
   const pendingActivity = pending ? (pendingLabels[pending] ?? "Working") : "";
   const cancelling = pending === "Cancelling";
   const starting = status?.state === "starting";
   const stages: Record<string, string> = {
-    verifying_runtime: "Verifying runtime",
-    verifying_model: "Verifying selected model",
-    launching: "Launching runtime",
-    waiting_ready: "Waiting for runtime readiness",
-    warming_up: "Warming up selected model",
-    loading_warming: "Loading and warming up selected model",
+    verifying_runtime: "Checking files",
+    verifying_model: "Checking the model",
+    launching: "Launching",
+    waiting_ready: "Waiting until it is ready",
+    warming_up: "Warming up the model",
+    loading_warming: "Loading and warming up the model",
   };
   const stage = starting
     ? (stages[status.startupProgress?.phase ?? ""] ?? "Starting")
@@ -106,17 +106,17 @@ export function runtimePresentation(
     verifying: "Verifying model",
   };
   const operationLabels: Record<string, string> = {
-    install: "Installing runtime",
+    install: "Installing",
     download: "Downloading model",
     start: "Starting",
     startup:
       starting || status?.state === "running"
         ? "Starting"
-        : "Checking runtime",
+        : "Checking files",
     restart: "Restarting",
     stop: "Stopping",
     catalog: "Refreshing catalog",
-    remove: "Removing runtime files",
+    remove: "Removing files",
     remove_model: "Removing model",
   };
   const backendActivity =
@@ -133,13 +133,13 @@ export function runtimePresentation(
       ? backendActivity
       : pendingActivity || backendActivity;
   const completionLabels: Record<string, string> = {
-    install: "Runtime installed.",
+    install: "Installed.",
     download: "Model downloaded and verified.",
-    start: "Runtime ready.",
-    startup: status?.state === "running" ? "Runtime ready." : "",
-    restart: "Runtime restarted.",
-    stop: "Runtime stopped.",
-    remove: "Runtime files removed.",
+    start: "Ready.",
+    startup: status?.state === "running" ? "Ready." : "",
+    restart: "Restarted.",
+    stop: "Stopped.",
+    remove: "Files removed.",
     remove_model: "Model removed.",
   };
   const completion =

@@ -43,7 +43,9 @@
       "",
   );
   const model = $derived(
-    status?.models?.find((entry) => entry.id === selectedID)?.name ||
+    [...(status?.models ?? []), ...runtime.providers.flatMap((p) => p.models ?? [])].find(
+      (entry) => entry.id === selectedID,
+    )?.name ||
       selectedID ||
       "Not chosen",
   );
@@ -105,7 +107,9 @@
         ><PlayIcon />Start it</Button
       >{/if}
     <Button variant="outline" size="sm" onclick={manage}
-      >{selectedID && view.installed ? "Change" : "Set up"}</Button
+      >{selectedID && (view.installed || operating || !status)
+        ? "Change"
+        : "Set up"}</Button
     >
   </div>
 </div>

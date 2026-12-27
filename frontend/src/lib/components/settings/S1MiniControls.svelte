@@ -75,12 +75,15 @@
   <div class="form-row" data-shape="field">
     <div class="form-caption min-w-0">
       <p id={`${idPrefix}-styling-label`} class="form-label">Styling</p>
+      <p class="form-help">
+        Semi Formal and Formal use capitals and full stops.
+      </p>
     </div>
     <div class="form-control">
       <ToggleGroup.Root
         id={`${idPrefix}-styling`}
         layout="segments"
-        class="grid-cols-4"
+        class="grid-cols-[repeat(4,auto)] whitespace-nowrap"
         type="single"
         size="sm"
         spacing={1}

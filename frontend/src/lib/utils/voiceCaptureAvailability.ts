@@ -84,12 +84,14 @@ export function managedVoiceAvailability(
   if (!status)
     return {
       label:
-        error || !checking ? "Runtime status unavailable" : "Checking runtime",
+        error || !checking
+          ? "Could not check the local model"
+          : "Checking the local model",
       detail:
         error ||
         (checking
-          ? "Reading local runtime status."
-          : "Open local runtimes to review the selected runtime."),
+          ? "Reading its status."
+          : "Open Local models to review it."),
       blocked: true,
       busy: checking && !error,
       attention: !checking || !!error,
@@ -116,7 +118,7 @@ export function managedVoiceAvailability(
           : status.state === "stopped" || status.state === "installed"
             ? "The local model is not running"
             : view.label,
-    detail: view.startup || problem || (ready ? "Local runtime running" : ""),
+    detail: view.startup || problem || (ready ? "The local model is running" : ""),
     blocked: !ready,
     busy: working,
     attention: !!problem || (!working && !ready),

@@ -8,7 +8,7 @@
   import { Purpose } from "$bindings/savedconnection";
   import { windowMaterial } from "$lib/platform";
   import { onMount, tick, untrack } from "svelte";
-  import { Events, Window } from "@wailsio/runtime";
+  import { Application, Events, Window } from "@wailsio/runtime";
   import type { ConnectionManagerRequest } from "$bindings/windowing";
   import { ModeWatcher, setMode } from "mode-watcher";
   import * as WindowingService from "$bindings/windowing/service";
@@ -395,6 +395,18 @@
               void Window.Close().catch((cause) =>
                 session.messages.fail(cause),
               ),
+          },
+          {
+            // Closing only hides the window; local models keep running.
+            id: "file:quit",
+            label: "Quit Freehand",
+            // The same shutdown the tray uses, once unsaved edits are settled.
+            run: () =>
+              leaveSettings(() => {
+                void Application.Quit().catch((cause) =>
+                  session.messages.fail(cause),
+                );
+              }),
           },
         ],
       ],

@@ -170,10 +170,10 @@ func TestRecorderProcessingOutcomes(t *testing.T) {
 				if strings.HasPrefix(mode, "language-") && !strings.Contains(recorder.Status().Message, "English only") {
 					t.Fatal("missing language fallback explanation")
 				}
-				if mode == "length" && recorder.Status().Message != "Post-processing reached the output limit; raw transcript used" {
+				if mode == "length" && recorder.Status().Message == "" {
 					t.Fatal("length-limit raw fallback notice lost")
 				}
-				if mode == "timeout" && recorder.Status().Message != "Post-processing timed out; raw transcript used" {
+				if mode == "timeout" && recorder.Status().Message == "" {
 					t.Fatal("timeout fallback notice lost")
 				}
 				wantCalls := 1

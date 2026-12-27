@@ -153,14 +153,15 @@
     if (!busy && !voicesBusy) onDiscoverVoices();
   }}
 />
-<SpeechSpeedControl
+<!-- Without support there is nothing to set, except undoing an earlier speed. -->
+{#if profile?.capabilities.speechSpeed || (speech.speed && speech.speed !== 1)}<SpeechSpeedControl
   id={controlID("speed")}
   value={speech.speed}
   supported={!!profile?.capabilities.speechSpeed}
   disabled={busy}
   {compact}
   onChange={(speed) => (busy ? false : onSpeed(speed))}
-/>
+/>{/if}
 
 {#if showAdvanced && (profile?.capabilities.speechLanguage || profile?.capabilities.speechInstructions)}
     {#if profile.capabilities.speechLanguage}
