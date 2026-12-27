@@ -109,6 +109,16 @@ func newSpeakerFixture(t *testing.T, enableHistory bool, response string) *speak
 	return f
 }
 
+func awaitFileGroup(t *testing.T, group *sync.WaitGroup) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		group.Wait()
+		close(done)
+	}()
+	awaitFileBoundary(t, done)
+}
+
 func (f *speakerFixture) start(t *testing.T) FileTranscriptionStatus {
 	t.Helper()
 	if !f.service.CurrentFileTranscription().DiarizationAvailable {
@@ -117,7 +127,7 @@ func (f *speakerFixture) start(t *testing.T) FileTranscriptionStatus {
 	if err := f.service.StartFileTranscriptionWithSpeakers(); err != nil {
 		t.Fatal(err)
 	}
-	f.service.workers.Wait()
+	awaitFileGroup(t, &f.service.workers)
 	status := f.service.CurrentFileTranscription()
 	if f.calls.Load() != 1 || f.input.copies != 0 || f.input.inserts != 0 ||
 		status.Streaming || !status.DiarizationRequested {
@@ -309,8 +319,11 @@ func TestSpeakerFileMissingAttributionAndMalformedResponse(t *testing.T) {
 				t.Fatalf("unexpected response = %+v", status)
 			}
 			if tc.phase == FileTranscriptionCompleted {
-				if !status.CanCopy || status.Transcript != "Hi" || !strings.Contains(status.Message, "unavailable") {
-					t.Fatal("unattributed result was lost or silently passed as labelled")
+				if !status.CanCopy || status.Transcript != "Hi" || status.Message == "" {
+					t.Fatal("missing raw transcript, copy action or fallback notice")
+				}
+				if _, err := f.service.CurrentFileSpeakers(status.Generation); !errors.Is(err, errStaleSpeakers) {
+					t.Fatalf("unexpected speaker result for unattributed text: %v", err)
 				}
 			} else if status.CanCopy || len(f.store.Entries()) != 0 {
 				t.Fatal("malformed result was delivered")
@@ -356,7 +369,7 @@ func TestSpeakerFileStaleAndInvalidEdits(t *testing.T) {
 			}
 		})
 	}
-	edits.Wait()
+	awaitFileGroup(t, &edits)
 	if success.Load() != 1 || f.service.CopyFileSpeakers(format) == nil || f.input.copies != 0 {
 		t.Fatal("stale edit or stale copy was admitted")
 	}
@@ -375,7 +388,7 @@ func (f *speakerFixture) startFreshGeneration(t *testing.T) FileTranscriptionSta
 	if err := f.service.StartFileTranscriptionWithSpeakers(); err != nil {
 		t.Fatal(err)
 	}
-	f.service.workers.Wait()
+	awaitFileGroup(t, &f.service.workers)
 	return f.service.CurrentFileTranscription()
 }
 
@@ -388,7 +401,7 @@ func TestSpeakerFileCancellation(t *testing.T) {
 	if err := f.service.CancelFileTranscription(); err != nil {
 		t.Fatal(err)
 	}
-	f.service.workers.Wait()
+	awaitFileGroup(t, &f.service.workers)
 	status := f.service.CurrentFileTranscription()
 	if status.Phase != FileTranscriptionSelected || status.SpeakerRevision != 0 || status.CanCopy ||
 		len(f.store.Entries()) != 0 || f.calls.Load() > 1 {
