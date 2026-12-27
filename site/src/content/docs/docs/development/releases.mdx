@@ -246,7 +246,9 @@ available as recovery.
 | Restart | Requires user action |
 
 The current Wails v3 updater stages a verified bare executable by replacing the
-installed executable. It does not run the NSIS installer. Installer-level
+installed executable. It does not run the NSIS installer. At startup, the
+installed executable corrects the version in its own per-user uninstall entry;
+separate copies and development builds leave it alone. Installer-level
 migrations or additional packaged files would require a future updater policy
 change.
 
