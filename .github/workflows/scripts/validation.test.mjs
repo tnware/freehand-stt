@@ -44,16 +44,21 @@ test("README-only changes skip application and site workloads", (t) => {
   git(cwd, "-c", "user.name=CI test", "-c", "user.email=ci@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Docs");
   const result = runChanges(cwd, base);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=false\nsite=false\n");
+  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=false\nmacos=false\nsite=false\n");
 });
 
-for (const [path, app, site] of [
+for (const [path, app, site, macos = app] of [
   ["site/src/pages/index.astro", false, true],
   ["branding/README.md", false, false],
   ["AGENTS.md", false, false],
   ["CONTRIBUTING.md", false, false],
   ["THIRD_PARTY_NOTICES.md", true, false],
-  ["frontend/src/App.svelte", true, false],
+  ["frontend/src/App.svelte", true, false, false],
+  ["frontend/tests/browser/app.spec.ts", true, false, false],
+  ["frontend/src/lib/assets/freehand-mark.svg", true, false],
+  ["frontend/package-lock.json", true, false],
+  ["frontend/vite.config.ts", true, false],
+  ["internal/platform/input/input_darwin.m", true, false],
   ["build/scripts/compatibility/catalog_test.go", true, true],
   ["build/scripts/compatibility/main.go", true, true],
   ["branding/freehand-mark.svg", true, true],
@@ -71,7 +76,7 @@ for (const [path, app, site] of [
     commit(cwd);
     const result = runChanges(cwd, base);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), `app=${app}\nsite=${site}\n`);
+    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), `app=${app}\nmacos=${macos}\nsite=${site}\n`);
   });
 }
 
@@ -85,7 +90,18 @@ test("renaming application input into docs still selects application checks", (t
   commit(cwd);
   const result = runChanges(cwd, base);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nsite=false\n");
+  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nmacos=true\nsite=false\n");
+});
+
+test("one native change alongside interface changes still selects macOS", (t) => {
+  const { cwd, base } = fixture(t);
+  mkdirSync(join(cwd, "frontend", "src"), { recursive: true });
+  writeFileSync(join(cwd, "frontend", "src", "App.svelte"), "Changed\n");
+  writeFileSync(join(cwd, "main.go"), "package main\n");
+  commit(cwd);
+  const result = runChanges(cwd, base);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nmacos=true\nsite=false\n");
 });
 
 test("site and prose together do not trigger packaging", (t) => {
@@ -96,7 +112,7 @@ test("site and prose together do not trigger packaging", (t) => {
   commit(cwd);
   const result = runChanges(cwd, base);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=false\nsite=true\n");
+  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=false\nmacos=false\nsite=true\n");
 });
 
 for (const [label, base, extra] of [
@@ -108,7 +124,7 @@ for (const [label, base, extra] of [
     const { cwd } = fixture(t);
     const result = runChanges(cwd, base, extra);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nsite=true\n");
+    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nmacos=true\nsite=true\n");
   });
 }
 
@@ -117,7 +133,7 @@ for (const label of ["manual", "release"]) {
     const { cwd, base } = fixture(t);
     const result = runChanges(cwd, base, { CI_FORCE_FULL: "true" });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nsite=true\n");
+    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nmacos=true\nsite=true\n");
   });
 }
 
@@ -148,10 +164,11 @@ test("an unavailable baseline fails rather than silently skipping work", (t) => 
   assert.notEqual(runChanges(cwd, "f".repeat(40)).status, 0);
 });
 
-function needs(app, site) {
+function needs(app, site, macos = app) {
   return {
-    changes: { result: "success", outputs: { app: String(app), site: String(site) } },
-    ...Object.fromEntries(["go", "storage", "frontend", "windows", "macos"].map((job) => [job, { result: app ? "success" : "skipped" }])),
+    changes: { result: "success", outputs: { app: String(app), macos: String(macos), site: String(site) } },
+    ...Object.fromEntries(["go", "storage", "frontend", "windows"].map((job) => [job, { result: app ? "success" : "skipped" }])),
+    macos: { result: macos ? "success" : "skipped" },
     site: { result: site ? "success" : "skipped" },
   };
 }
@@ -179,11 +196,22 @@ for (const job of ["changes", "go", "storage", "frontend", "windows", "macos", "
   }
 }
 
-test("gate rejects missing selection outputs", () => {
-  const input = needs(false, false);
-  delete input.changes.outputs.app;
-  assert.notEqual(gate(input).status, 0);
+test("gate accepts an interface-only change without macOS", () => {
+  const result = gate(needs(true, false, false));
+  assert.equal(result.status, 0, result.stderr);
 });
+
+test("gate rejects macOS selected without the application", () => {
+  assert.notEqual(gate(needs(false, false, true)).status, 0);
+});
+
+for (const output of ["app", "macos", "site"]) {
+  test(`gate rejects a missing ${output} selection`, () => {
+    const input = needs(false, false);
+    delete input.changes.outputs[output];
+    assert.notEqual(gate(input).status, 0);
+  });
+}
 
 test("gate rejects an unexpected job failure even if the job was not selected", () => {
   const input = needs(false, false);

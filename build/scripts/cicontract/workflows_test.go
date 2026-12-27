@@ -160,7 +160,7 @@ func TestReleasePublishesOnlyArtifactsFromItsOwnValidatedTag(t *testing.T) {
 
 func TestMacOSNativeValidationAndBothPackages(t *testing.T) {
 	mac := load(t, "ci").Jobs["macos"]
-	if mac.RunsOn != "macos-15" || mac.If != "needs.changes.outputs.app == 'true'" {
+	if mac.RunsOn != "macos-15" || mac.If != "needs.changes.outputs.macos == 'true'" {
 		t.Fatal("macOS must run as a selected native workload")
 	}
 	for key, value := range map[string]string{"CGO_ENABLED": "1", "MACOSX_DEPLOYMENT_TARGET": "13.0", "CGO_CFLAGS": "-mmacosx-version-min=13.0", "CGO_LDFLAGS": "-mmacosx-version-min=13.0", "GOFLAGS": "-ldflags=-extldflags=-mmacosx-version-min=13.0"} {
