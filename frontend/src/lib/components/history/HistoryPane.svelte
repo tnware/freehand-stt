@@ -10,6 +10,7 @@
   import SidebarContribution from "$lib/components/shell/SidebarContribution.svelte";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import TurnOnHistory from "./TurnOnHistory.svelte";
   import HistorySidebar from "./HistorySidebar.svelte";
   import { Button } from "$lib/components/ui/button";
   import type { Session } from "$lib/stores/session.svelte";
@@ -202,11 +203,10 @@
         <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {#snippet emptyActions()}
             {#if !enabled}
-              <Button
-                variant="outline"
-                size="sm"
-                onclick={onOpenHistorySettings}>History settings</Button
-              >
+              <TurnOnHistory
+                editor={session.editor}
+                onOpenSettings={onOpenHistorySettings}
+              />
             {:else if filtered}
               <Button
                 variant="outline"
@@ -224,10 +224,10 @@
             title={!enabled
               ? "History is off"
               : filtered && retained.length
-                ? "No matching transcripts."
-                : "No transcripts yet."}
+                ? "No matching transcripts"
+                : "No transcripts yet"}
             description={!enabled
-              ? "Turn it on to keep recent transcripts until you quit. Nothing is saved to disk."
+              ? "Keeps your recent transcripts until you quit. Nothing is saved to disk."
               : filtered && retained.length
                 ? "Try another search or show all sources."
                 : "Completed transcripts appear here and are kept in memory until you quit."}

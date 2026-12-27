@@ -5,7 +5,8 @@
   import DisclosureHeader from "$lib/components/shell/DisclosureHeader.svelte";
   import HistoryList from "$lib/components/history/HistoryList.svelte";
   import PlaybackBar from "$lib/components/home/PlaybackBar.svelte";
-  import { Button } from "$lib/components/ui/button";
+  import TurnOnHistory from "$lib/components/history/TurnOnHistory.svelte";
+  import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import {
     FileTranscriptionPhase,
     type FileTranscriptionStatus,
@@ -25,6 +26,7 @@
     entries,
     fileStatus,
     fileHistoryGeneration,
+    editor,
     onOpenSettings,
     onCopy,
     onCopyVersion,
@@ -53,6 +55,7 @@
     entries: HistoryEntry[];
     fileStatus: FileTranscriptionStatus;
     fileHistoryGeneration: number;
+    editor: SettingsEditor;
     onOpenSettings: () => void;
     onCopy: (id: number) => Promise<boolean>;
     onCopyVersion: (
@@ -221,12 +224,10 @@
           variant="compact"
           icon={HistoryIcon}
           title="History is off"
-          description="Turn it on in settings to keep recent transcripts until you quit."
+          description="Keeps your recent transcripts until you quit."
         >
           {#snippet actions()}
-            <Button variant="outline" size="sm" onclick={onOpenSettings}
-              >History settings</Button
-            >
+            <TurnOnHistory {editor} {onOpenSettings} />
           {/snippet}
         </EmptyState>
       </div>

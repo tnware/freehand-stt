@@ -34,7 +34,7 @@
     <SettingRow
       controlID="history-enabled"
       title="Keep transcript history"
-      description="Off by default. Keeps up to 20 finalized transcripts or 2 MiB in memory, whichever limit is reached first. Raw and processed versions share that limit."
+      description="Keeps your last 20 transcripts until you quit, or fewer if they are very long. Nothing is saved to disk."
     >
       {#snippet control()}
         <Switch
@@ -48,8 +48,7 @@
 
   <div class="flex items-center justify-between gap-4 px-1">
     <p class="text-[13px] leading-relaxed text-muted-foreground">
-      {enabled ? "Retention is active." : "Retention is off."} Turning it off or quitting
-      clears every entry. History is never written to disk.
+      Turning this off or quitting clears the list.
     </p>
     {#if enabled && entries.length > 0}
       <Button variant="outline" size="sm" onclick={onClear}>

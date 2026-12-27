@@ -138,6 +138,7 @@
           entries={session.history.entries}
           fileStatus={session.files.status}
           fileHistoryGeneration={session.files.historyGeneration}
+          editor={session.editor}
           onOpenSettings={onOpenHistorySettings}
           onCopy={(id) => session.history.copyHistoryEntry(id)}
           onCopyVersion={(id, version) =>

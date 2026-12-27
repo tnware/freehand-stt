@@ -1,4 +1,8 @@
-import { HistorySource, type HistoryEntry } from "$bindings/history";
+import {
+  HistoryOutcome,
+  HistorySource,
+  type HistoryEntry,
+} from "$bindings/history";
 
 export type HistorySourceFilter = "all" | "voice" | "audio-file";
 
@@ -35,4 +39,26 @@ export function selectedHistoryEntry(
   id: number | null,
 ): HistoryEntry | undefined {
   return entries.find((entry) => entry.id === id) ?? entries[0];
+}
+
+/** The time for today's transcripts, and the day for older ones. */
+export function completedLabel(completedAt: string, now = new Date()): string {
+  const completed = new Date(completedAt);
+  if (completed.toDateString() === now.toDateString())
+    return completed.toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (completed.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return completed.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+/** Outcomes the person may still need to do something about. */
+export function needsAttention(entry: HistoryEntry): boolean {
+  return (
+    entry.outcome === HistoryOutcome.HistoryFailed ||
+    entry.outcome === HistoryOutcome.HistoryCopyRequired
+  );
 }

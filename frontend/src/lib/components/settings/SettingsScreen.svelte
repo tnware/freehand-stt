@@ -418,7 +418,9 @@
           aria-live="polite"
           aria-atomic="true"
         >
-          {sectionTitle} settings
+          {sectionTitle.endsWith("settings")
+            ? sectionTitle
+            : `${sectionTitle} settings`}
         </h2>
         {#if messages.length && pendingConnectionAction === null && !decisionOpen}<Notifications
             {messages}

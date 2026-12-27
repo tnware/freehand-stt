@@ -6,7 +6,12 @@ import {
   HistorySource,
   type HistoryEntry,
 } from "$bindings/history";
-import { filterHistoryEntries, selectedHistoryEntry } from "./historyBrowser";
+import {
+  completedLabel,
+  filterHistoryEntries,
+  needsAttention,
+  selectedHistoryEntry,
+} from "./historyBrowser";
 
 function entry(id: number, source: HistorySource, text: string): HistoryEntry {
   return {
@@ -127,5 +132,25 @@ describe("history browsing", () => {
         null,
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("history rows", () => {
+  it("dates transcripts by day only once they are not from today", () => {
+    const now = new Date(2026, 8, 14, 18, 0);
+    const at = (day: number, hour: number) =>
+      completedLabel(new Date(2026, 8, day, hour).toISOString(), now);
+    expect(at(14, 9)).not.toBe(at(14, 10));
+    expect(at(13, 9)).toBe(at(13, 10));
+    expect(at(12, 9)).not.toBe(at(11, 9));
+  });
+
+  it("flags only results the person did not receive", () => {
+    const outcome = (value: HistoryOutcome) =>
+      needsAttention({ ...voice, outcome: value });
+    expect(outcome(HistoryOutcome.HistoryFailed)).toBe(true);
+    expect(outcome(HistoryOutcome.HistoryCopyRequired)).toBe(true);
+    expect(outcome(HistoryOutcome.HistoryInserted)).toBe(false);
+    expect(outcome(HistoryOutcome.HistoryCancelled)).toBe(false);
   });
 });

@@ -26,6 +26,7 @@
   import { localSetupOptions } from "$lib/utils/localSetupPlan";
   import ReadinessPanel from "$lib/components/home/ReadinessPanel.svelte";
   import FileBar from "./FileBar.svelte";
+  import TurnOnHistory from "$lib/components/history/TurnOnHistory.svelte";
   import HistoryPanel from "$lib/components/home/HistoryPanel.svelte";
   import Notifications from "$lib/components/shell/Notifications.svelte";
   import WorkflowSidebar from "./WorkflowSidebar.svelte";
@@ -815,11 +816,11 @@
                 {:else if !runtimeSettings?.historyEnabled && !(workbench?.bottomVisible && workbench.tab === "recent")}
                   <div class="history-note">
                     <span>History is off. Only the latest result is kept.</span>
-                    <button
-                      type="button"
-                      class="text-accent-text underline-offset-2 hover:underline"
-                      onclick={onOpenHistorySettings}>History settings</button
-                    >
+                    <TurnOnHistory
+                      link
+                      editor={session.editor}
+                      onOpenSettings={onOpenHistorySettings}
+                    />
                   </div>
                 {/if}
               {:else}
@@ -850,6 +851,7 @@
                   entries={session.history.entries}
                   fileStatus={session.files.status}
                   fileHistoryGeneration={session.files.historyGeneration}
+                  editor={session.editor}
                   onOpenSettings={onOpenHistorySettings}
                   onCopy={(id) => session.history.copyHistoryEntry(id)}
                   onCopyVersion={(id, version) =>

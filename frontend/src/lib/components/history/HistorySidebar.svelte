@@ -3,7 +3,12 @@
   import { Input } from "$lib/components/ui/input";
   import { Button } from "$lib/components/ui/button";
   import { HistorySource, type HistoryEntry } from "$bindings/history";
-  import type { HistorySourceFilter } from "$lib/utils/historyBrowser";
+  import {
+    completedLabel,
+    needsAttention,
+    type HistorySourceFilter,
+  } from "$lib/utils/historyBrowser";
+  import HistoryOutcomeBadge from "./HistoryOutcomeBadge.svelte";
   import { cn } from "$lib/utils";
 
   let {
@@ -81,7 +86,7 @@
   aria-label="History browser"
 >
   <SidebarHeader title="History" />
-  <div class="shrink-0 space-y-2 border-b border-hairline px-3.5 py-3">
+  <div class="shrink-0 space-y-2 border-b border-hairline px-3 py-3">
     <Input
       type="search"
       bind:value={query}
@@ -121,7 +126,7 @@
   </div>
 
   <div
-    class="shrink-0 px-3.5 py-2 text-xs text-muted-foreground"
+    class="shrink-0 px-3 py-2 text-xs text-muted-foreground"
     role="status"
     aria-atomic="true"
   >
@@ -131,17 +136,15 @@
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
     {#if entries.length}
-      <ul class="m-0 list-none p-0">
+      <ul class="m-0 list-none space-y-0.5 px-1.5 pb-2">
         {#each entries as entry (entry.id)}
           {const dateTime = $derived(completedDateTime(entry.completedAt))}
           <li>
             <button
               type="button"
               class={cn(
-                "flex w-full min-w-0 flex-col gap-1 border-l-2 px-3 py-2.5 text-left transition-colors hover:bg-subtle-fill-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
-                selectedID === entry.id
-                  ? "border-accent-text bg-accent-wash-strong"
-                  : "border-transparent",
+                "flex w-full min-w-0 flex-col items-start gap-1 rounded-md px-2 py-2 text-left transition-colors hover:bg-subtle-fill-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+                selectedID === entry.id && "bg-accent-wash-strong",
               )}
               aria-label={`View ${sourceLabel(entry)} transcript from ${dateTime}`}
               aria-current={selectedID === entry.id ? "true" : undefined}
@@ -157,9 +160,12 @@
                 <time
                   datetime={entry.completedAt}
                   class="truncate text-xs text-muted-foreground"
-                  title={dateTime}>{dateTime}</time
+                  title={dateTime}>{completedLabel(entry.completedAt)}</time
                 >
               </span>
+              {#if needsAttention(entry)}
+                <HistoryOutcomeBadge outcome={entry.outcome} />
+              {/if}
               {#if entry.details.fileName}
                 <span
                   class="w-full truncate text-xs text-muted-foreground"
@@ -177,7 +183,7 @@
     {/if}
   </div>
 
-  <footer class="shrink-0 space-y-2 border-t border-hairline px-3.5 py-3">
+  <footer class="shrink-0 space-y-2 border-t border-hairline px-3 py-3">
     <div class="flex flex-wrap items-center gap-1">
       <Button variant="outline" size="xs" onclick={onOpenSettings}
         >History settings</Button
