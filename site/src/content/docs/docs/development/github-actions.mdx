@@ -52,8 +52,13 @@ pushes perform Release Please bookkeeping without building release artifacts.
 | --- | --- |
 | Site files; contributor and README prose | No application jobs |
 | Application, build, or unknown paths | Application jobs |
+| Only `frontend/src/` or `frontend/tests/`, except `frontend/src/lib/assets/` | Application jobs without macOS |
 | Shared backend catalog, mark/provider assets, Go manifests, GitHub configuration | Site validation too |
 | Manual run, release validation | Every workload |
+
+Interface-only changes skip macOS because its hosted runners are scarce. A macOS
+packaging problem from such a change appears in the next PR that selects macOS,
+or in release validation. Run CI manually on the branch to check it sooner.
 
 Renames include both paths. A missing Git baseline fails closed. Pages uses
 separate concurrency from PR validation; newer pushes do not interrupt an active

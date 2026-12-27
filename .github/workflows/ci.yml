@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       app: ${{ steps.select.outputs.app }}
+      macos: ${{ steps.select.outputs.macos }}
       site: ${{ steps.select.outputs.site }}
       ref: ${{ steps.select.outputs.ref }}
     steps:
@@ -257,7 +258,7 @@ jobs:
   macos:
     name: macOS native tests and packages
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.macos == 'true'
     # Standard Apple Silicon runner; amd64 packaging is cross-compilation.
     runs-on: macos-15
     timeout-minutes: 30
