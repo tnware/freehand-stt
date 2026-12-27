@@ -113,6 +113,9 @@ func readConnections(ctx context.Context, q *dbgen.Queries, v config.Settings, r
 		if !ok || !c.Supports(savedconnection.Transcription) && !c.Supports(savedconnection.Voice) {
 			return state, errors.New("invalid saved headers")
 		}
+		if config.RequestOwnedHeader(h.Name) {
+			continue
+		}
 		c.Details.Headers[h.Name] = h.Value
 		if len(c.Details.Headers) > config.MaxHeaderCount {
 			return state, errors.New("too many saved headers")

@@ -83,7 +83,9 @@ metadata check does not establish every capability.
 
 Use separate entries when URLs, credentials, or backend profiles differ.
 Custom transcription headers and health paths apply only to Voice and Audio file,
-not cleanup or speech generation.
+not cleanup or speech generation. Freehand sets `Accept` and `Content-Type`
+itself, so they cannot be custom headers; any saved by an earlier version are
+ignored.
 
 ## Switch, edit, duplicate, or delete
 

@@ -85,6 +85,13 @@ func validateSTTConnection(baseURL string, allowInsecureHTTP bool, authenticatio
 	return validateHeaders(headers)
 }
 
+// RequestOwnedHeader reports headers the inference client sets for each request.
+// Earlier versions could save them; the client refuses a request that carries
+// one, so loading skips them and new selections are rejected.
+func RequestOwnedHeader(name string) bool {
+	return strings.EqualFold(name, "Accept") || strings.EqualFold(name, "Content-Type")
+}
+
 func validateHeaders(headers map[string]string) error {
 	blocked := map[string]bool{"authorization": true, "host": true, "content-length": true, "cookie": true, "connection": true, "keep-alive": true, "proxy-authenticate": true, "proxy-authorization": true, "te": true, "trailer": true, "transfer-encoding": true, "upgrade": true}
 	if len(headers) > MaxHeaderCount {
@@ -106,7 +113,7 @@ func validateHeaders(headers map[string]string) error {
 		ck := http.CanonicalHeaderKey(trimmedName)
 		lower := strings.ToLower(ck)
 		secretLooking := strings.Contains(lower, "api-key") || strings.Contains(lower, "token") || strings.Contains(lower, "secret")
-		if k != trimmedName || ck == "" || !headerNameRE.MatchString(trimmedName) || blocked[lower] || secretLooking || !validHeaderValue(v) {
+		if k != trimmedName || ck == "" || !headerNameRE.MatchString(trimmedName) || blocked[lower] || RequestOwnedHeader(lower) || secretLooking || !validHeaderValue(v) {
 			return fmt.Errorf("header %q is not allowed", k)
 		}
 	}

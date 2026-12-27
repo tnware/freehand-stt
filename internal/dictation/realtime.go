@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	"github.com/tnware/freehand-stt/internal/config"
+	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/modelprofile"
 	"go.tnw.sh/freehand/realtime"
 )
 
@@ -15,14 +17,34 @@ func openRealtime(ctx context.Context, cfg config.VoiceTranscriptionSettings, ke
 	if err := config.ValidateVoiceRecording(cfg); err != nil {
 		return nil, err
 	}
-	return realtime.Open(ctx, realtime.Options{
-		OnFailure:            failed,
+	options, err := realtimeOptions(cfg)
+	if err != nil {
+		return nil, err
+	}
+	options.OnFailure = failed
+	return realtime.Open(ctx, options, key, publish)
+}
+
+// realtimeOptions sends only what the live protocol accepts. Voice keeps its
+// completed-transcription prompt, temperature, and language while live mode is
+// on, so those saved preferences must not reach or fail a live session.
+func realtimeOptions(cfg config.VoiceTranscriptionSettings) (realtime.Options, error) {
+	contract, err := modelprofile.Resolve(cfg.ModelProfile, cfg.CompatibilityProfile, compatibility.Realtime)
+	if err != nil {
+		return realtime.Options{}, err
+	}
+	language := ""
+	if contract.Profile.RealtimeLanguageHint {
+		language = cfg.Language
+	}
+	return realtime.Options{
 		CompatibilityProfile: cfg.CompatibilityProfile, ModelProfile: cfg.ModelProfile,
 		BaseURL: cfg.BaseURL, AllowInsecureHTTP: cfg.AllowInsecureHTTP,
 		AuthenticationMode: realtime.AuthenticationMode(cfg.AuthenticationMode),
-		Model:              cfg.Model, Language: cfg.Language, Headers: cfg.Headers,
-		TranscriptionOptions: cfg.TranscriptionOptions.Inference(), Nemotron: cfg.RealtimeOptions(),
-	}, key, publish)
+		Model:              cfg.Model, Language: language, Headers: cfg.Headers,
+		TranscriptionOptions: compatibility.TranscriptionOptions{NeMo: cfg.TranscriptionOptions.NeMo},
+		Nemotron:             cfg.RealtimeOptions(),
+	}, nil
 }
 
 func realtimeFailed(session *realtime.Session) <-chan struct{} {
