@@ -3,21 +3,28 @@ import assert from 'node:assert/strict';
 import { demoFrame, demoTiming } from '../src/lib/dictation-demo.mjs';
 const sentences = ['First completed phrase.', 'Second completed phrase.'];
 
-test('live previews stay out of the document until the whole phrase is final', () => {
-  assert.equal(demoFrame(sentences, true, 1700).text, '');
-  assert.notEqual(demoFrame(sentences, true, 1700).preview, 'Listening…');
-  const final = demoFrame(sentences, true, 2200);
-  assert.equal(final.text, sentences[0]);
-  assert.equal(final.preview, sentences[0]);
-  assert.equal(final.phase, 'recording');
+test('live words reach the document while recording continues', () => {
+  const during = demoFrame(sentences, true, 1200);
+  assert.equal(during.phase, 'recording');
+  assert.ok(during.text.length > 0 && during.text.length < sentences[0].length);
+  assert.ok(sentences[0].startsWith(during.text));
 });
-test('live typing preserves prior phrases while the next preview develops', () => {
+test('live typing only ever adds text', () => {
+  const duration = demoTiming(true).cycleMS * sentences.length + 1800;
+  let previous = '';
+  for (let elapsed = 0; elapsed < duration; elapsed += 20) {
+    const { text } = demoFrame(sentences, true, elapsed);
+    assert.ok(text.startsWith(previous), `${previous} -> ${text}`);
+    previous = text;
+  }
+  assert.equal(previous, sentences.join('\n\n'));
+});
+test('closing punctuation waits until recording stops', () => {
   const { cycleMS } = demoTiming(true);
-  assert.equal(demoFrame(sentences, true, cycleMS + 1000).text, sentences[0]);
-  assert.equal(demoFrame(sentences, true, cycleMS + 2200).text, sentences.join('\n\n'));
-  assert.equal(demoFrame(sentences, true, cycleMS + 2200).phase, 'recording');
-  assert.equal(demoFrame(sentences, true, cycleMS + 2400).phase, 'processing');
-  assert.equal(demoFrame(sentences, true, cycleMS + 2550).phase, 'done');
+  const last = cycleMS * (sentences.length - 1);
+  assert.equal(demoFrame(sentences, true, last + 2399).text, sentences.join('\n\n').slice(0, -1));
+  assert.equal(demoFrame(sentences, true, last + 2400).phase, 'processing');
+  assert.equal(demoFrame(sentences, true, last + 2550).text, sentences.join('\n\n'));
 });
 test('completed mode waits for Stop and processing before insertion', () => {
   assert.equal(demoFrame(sentences, false, 1600).text, '');

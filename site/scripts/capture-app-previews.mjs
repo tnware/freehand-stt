@@ -135,7 +135,7 @@ try {
         .getByRole("button", { name: /^Text to speech connection status:/ })
         .click();
       await page
-        .getByRole("button", { name: /^Check (again|connection)$/ })
+        .getByRole("button", { name: /^Check (again|now)$/ })
         .click();
       await page
         .getByRole("button", {
@@ -154,7 +154,7 @@ try {
     // A neutral pointer click removes keyboard focus left by closing a popover.
     await page
       .getByRole("heading", {
-        name: task === "speech" ? "Compose" : "Audio file",
+        name: task === "speech" ? "Text to speech" : "Audio file",
         exact: true,
       })
       .click();

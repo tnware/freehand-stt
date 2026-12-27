@@ -61,20 +61,16 @@ try {
       if (performance.now() - started >= 15000) { clearInterval(timer); resolve(samples); }
     }, 50);
   }));
-  assert.ok(liveSamples.some(s => s.phase === 'recording' && s.text === '' && s.caption.startsWith('Start')), 'live preview before insertion');
   assert.ok(liveSamples.some(s => s.phase === 'recording' && s.scroll > 0), 'long captions reveal newest words');
   const liveTranscript = await realtime.locator('[data-demo-text]').getAttribute('data-transcript');
-  const liveSentences = liveTranscript.split('\n\n');
-  const finalizedTexts = ['', ...liveSentences.map((_, index) => liveSentences.slice(0, index + 1).join('\n\n'))];
-  assert.ok(liveSamples.every(sample => finalizedTexts.includes(sample.text)), 'only whole finalized phrases enter the document');
-  for (const text of finalizedTexts.slice(1)) {
-    assert.ok(liveSamples.some(sample => sample.phase === 'recording' && sample.text === text), 'finalized phrases type while recording');
-  }
+  const partial = liveSamples.filter(s => s.phase === 'recording' && s.text && s.text !== liveTranscript);
+  assert.ok(partial.length, 'words reach the document while recording');
+  assert.ok(liveSamples.every(s => liveTranscript.startsWith(s.text)), 'typed words are never rewritten');
   const liveProcessing = liveSamples.find(s => s.phase === 'processing');
   const liveDone = liveSamples.find(s => s.phase === 'done');
   assert.ok(liveProcessing && liveDone, 'Stop finalizes the live session');
-  assert.equal(liveProcessing.text, liveTranscript, 'already typed phrases remain at Stop');
-  assert.equal(liveDone.text, liveTranscript, 'finalization does not duplicate typed phrases');
+  assert.equal(liveProcessing.text, liveTranscript.replace(/[.,!?]+$/, ''), 'only closing punctuation waits for Stop');
+  assert.equal(liveDone.text, liveTranscript, 'finalization does not duplicate typed words');
   assert.ok(!liveSamples.some(sample => sample.phase === 'inserting'), 'no second insertion after Stop');
   const liveFull = liveSamples.findIndex(s => s.text === liveTranscript);
   assert.ok(liveFull >= 0 && liveSamples.slice(liveFull + 1).some(s => s.phase === 'recording' && s.text === ''), 'realtime loop');
@@ -130,7 +126,6 @@ try {
   assert.equal(layouts.length, 4);
   assert.equal(positions.length, 6);
   assert.equal(await page.locator('.overlay-setting-icon svg[aria-hidden="true"]').count(), 3, 'hero settings retain decorative icons');
-  assert.equal(await page.locator('.feature-list article').count(), 6, 'supporting features remain text-first');
   assert.equal(await page.locator('.feature-list svg, .page-heading svg').count(), 0, 'no competing illustrations or one-off title icon');
   for (const width of [1440, 800, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });

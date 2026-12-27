@@ -12,7 +12,7 @@ const transcript = [
 ].join("\n\n");
 ---
 <freehand-dictation-demo data-realtime={String(realtime)} data-phase="done" data-paused="true">
-  <div class="dictation-desktop" role="img" aria-label={realtime ? "Illustrative macOS desktop with opt-in NeMo live typing: changing previews stay in the caption strip; completed phrases enter the original focused document while recording." : "Illustrative macOS desktop: Freehand records speech, processes it, then inserts the completed text into the same focused document window."}>
+  <div class="dictation-desktop" role="img" aria-label={realtime ? "Illustrative macOS desktop with live typing: words enter the original focused document as they are spoken, and the caption strip shows the latest ones." : "Illustrative macOS desktop: Freehand records speech, processes it, then inserts the completed text into the same focused document window."}>
     <div class="desktop-art" aria-hidden="true">
       <div class="desktop-wallpaper" style={{ backgroundImage: `url("${wallpaper.src}")` }}></div>
       <div class="desktop-menubar"><span class="desktop-system-mark">●</span><strong>TextEdit</strong><span>File</span><span>Edit</span><span>Format</span><span>View</span><span>Window</span><span class="desktop-menu-right">Sun 10:24 AM</span></div>
@@ -40,7 +40,7 @@ const transcript = [
     </div>
   </div>
   <div class="demo-caption"><span><span data-demo-status>Text inserted</span><span class="demo-disclaimer"> · Illustrative demo</span></span><div class="demo-actions" hidden><button type="button" data-demo-toggle>Pause</button><button type="button" data-demo-replay aria-label="Replay dictation demo">Replay ↻</button></div></div>
-  {realtime && <p class="realtime-note">Shown with NeMo live typing enabled: completed phrases only, direct input on, cleanup off. Other live previews wait until Stop. <a href={`${base}/docs/guides/live-transcription/`}>Live transcription setup ↗</a></p>}
+  {realtime && <p class="realtime-note">Shown with a local Nemotron or Voxtral model, direct input on, and cleanup off. Other live results are inserted when you stop. <a href={`${base}/docs/guides/live-transcription/`}>Live transcription setup ↗</a></p>}
 </freehand-dictation-demo>
 <style>
   freehand-dictation-demo { display: block; min-width: 0; }

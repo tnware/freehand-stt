@@ -77,7 +77,7 @@ managed whisper.cpp remains Windows-only.
 ## Install
 
 Freehand supports Windows 11 x64 or ARM64 with WebView2 and macOS 13 or newer on Apple
-Silicon or Intel (managed llama.cpp requires macOS 13.3). Use a managed local speech runtime or a reachable
+Silicon or Intel (managed local runtimes require macOS 13.3). Use a managed local speech runtime or a reachable
 compatible service for your task. Only dictation needs a microphone; recording
 shortcuts are optional. Download the Windows
 installer/portable executable or matching-architecture macOS ZIP from

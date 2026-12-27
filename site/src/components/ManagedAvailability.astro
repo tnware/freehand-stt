@@ -8,11 +8,14 @@ const { backend, model } = Astro.props;
 const runtime = managedRuntimes.find((entry) =>
   model ? entry.modelProfiles.includes(model) : entry.backend === backend,
 );
+const guide = model === "s1-mini"
+  ? "/docs/guides/local-runtime/#local-cleanup-with-s1-mini"
+  : runtime?.guide;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 {runtime ? (
   <div class="managed-availability">
-    <a href={`${base}${runtime.guide}`}>Install in Freehand{model ? ` with ${runtime.name}` : ""} →</a>
+    <a href={`${base}${guide}`}>Install in Freehand{model ? ` with ${runtime.name}` : ""} →</a>
     <span>{runtime.platforms}</span>
     {(!model || model === "whisper-family") && <span>{runtime.models}</span>}
   </div>
