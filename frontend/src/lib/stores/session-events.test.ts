@@ -216,14 +216,61 @@ describe("shared session event composition", () => {
         speakerRevision: 1,
       };
       events.emit("file-transcription:status", status);
-      const edited = { ...status, speakerRevision: 2 };
+      const edited = { ...status, speakerRevision: 2, transcript: "" };
       events.emit("file-transcription:status", edited);
       events.emit("file-transcription:status", edited);
       events.emit("file-transcription:status", status);
       expect(TranscriptHistory).toHaveBeenCalledTimes(2);
+      expect(session.files.status.transcript).toBe(status.transcript);
       await vi.waitFor(() =>
         expect(session.files.speakers?.result?.revision).toBe(2),
       );
+    } finally {
+      off();
+      session.dispose();
+    }
+  });
+
+  it("recovers a full snapshot if a speaker edit arrives before the completed result", async () => {
+    const completed = {
+      ...streaming,
+      generation: streaming.generation + 1,
+      phase: FileTranscriptionPhase.FileTranscriptionCompleted,
+      canCancel: false,
+      canCopy: true,
+      streaming: false,
+      transcript: "different recording",
+      speakerRevision: 2,
+    };
+    const CurrentFileTranscription = vi.fn(() =>
+      CancellablePromise.resolve(completed),
+    );
+    const session = new Session(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        files: {
+          CurrentFileTranscription,
+          CurrentFileSpeakers: (generation) =>
+            CancellablePromise.resolve({
+              generation,
+              revision: 2,
+              speakers: [],
+              turns: [],
+              activity: null,
+            }),
+        },
+      }),
+    );
+    const events = eventSource();
+    const off = subscribeSessionEvents(session, events.on);
+    try {
+      events.emit("file-transcription:status", streaming);
+      events.emit("file-transcription:status", {
+        ...completed,
+        transcript: "",
+      });
+      expect(CurrentFileTranscription).toHaveBeenCalledTimes(1);
+      expect(session.files.status).toEqual(streaming);
+      await vi.waitFor(() => expect(session.files.status).toEqual(completed));
     } finally {
       off();
       session.dispose();

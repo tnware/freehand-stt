@@ -91,6 +91,7 @@
         variant="outline"
         aria-expanded={speakers.previewOpen}
         aria-controls={`${uid}-preview`}
+        disabled={speakers.measuredSilence}
         onclick={() => speakers.togglePreview()}
         >{speakers.previewOpen
           ? "Hide copy preview"
@@ -131,6 +132,9 @@
       tabindex="-1"
       aria-label={timeline.measured ? "Speaker activity" : "Speaker turns"}
     >
+      {#if speakers.measuredSilence}
+        <p role="status">No speaker activity detected.</p>
+      {/if}
       {#each page as row (row.index)}
         {@const lane = timeline.byId.get(row.speakerId)}
         {@const original =

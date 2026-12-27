@@ -21,7 +21,7 @@ export function speakerTime(seconds: number): string {
 /** A lane uses one SVG path even for a long recording with many turns. */
 export function speakerTimeline(result: SpeakerResult, activityView: boolean) {
   const activity = result.activity ?? [];
-  const measured = activityView && activity.length > 0;
+  const measured = activityView && result.activity != null;
   const turns = result.turns ?? [];
   const rows = measured
     ? activity.map((interval, index) => ({

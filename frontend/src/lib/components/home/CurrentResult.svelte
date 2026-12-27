@@ -69,7 +69,13 @@
   );
   async function copy() {
     const selected = speakers?.result ? speakers : undefined;
-    await feedback.copy(copyKey, selected ? () => selected.copy() : onCopy);
+    // A name committed on blur may still be saving when Copy is clicked.
+    if (selected)
+      await feedback.copy(
+        () => copyKey,
+        () => selected.copy(),
+      );
+    else await feedback.copy(copyKey, onCopy);
   }
 </script>
 
@@ -143,7 +149,7 @@
         <Button
           size="xs"
           class="min-w-20"
-          disabled={working || !canCopy || speakers?.loading}
+          disabled={working || !canCopy || speakers?.loading || speakers?.measuredSilence}
           onclick={copy}
           ><ButtonIcon
             icon={feedback.key === copyKey ? CheckIcon : CopyIcon}

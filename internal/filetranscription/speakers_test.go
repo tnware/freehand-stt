@@ -138,14 +138,20 @@ func TestSpeakerFileCorrectionsAndCopy(t *testing.T) {
 			service := f.service
 			generation := status.Generation
 			view, err := service.CurrentFileSpeakers(generation)
-			if err != nil || len(view.Speakers) != 2 || len(view.Turns) != 3 || len(view.Activity) != 0 ||
+			if err != nil || len(view.Speakers) != 2 || len(view.Turns) != 3 || view.Activity != nil ||
 				view.Turns[0].Timing == nil || view.Turns[0].Timing.Start != 0 {
 				t.Fatalf("speaker result = %+v, err = %v", view, err)
 			}
 			view.Turns[0].Timing.Start = 99
 			view.Speakers[0].Name = "mutated snapshot"
+			var edited FileTranscriptionStatus
+			service.fileChanged = func(event FileTranscriptionStatus) { edited = event }
 			rename := SpeakerEdit{Generation: generation, Revision: view.Revision, Action: "rename", SpeakerID: "1", Name: " Ζωή "}
 			view, err = service.EditFileSpeakers(rename)
+			if edited.Transcript != "" || edited.TranscriptRevision != status.TranscriptRevision ||
+				edited.Generation != generation || edited.SpeakerRevision != status.SpeakerRevision+1 {
+				t.Fatal("speaker edit repeated text or lost its version")
+			}
 			if err != nil || view.Speakers[0].Label != "Ζωή" || view.Turns[0].Timing.Start != 0 {
 				t.Fatalf("renamed result = %+v, err = %v", view, err)
 			}
@@ -261,7 +267,9 @@ func TestSpeakerFileMissingAttributionAndMalformedResponse(t *testing.T) {
 		phase          FileTranscriptionPhase
 	}{
 		{name: "no labels", response: `{"text":"Hi","words":[{"word":"Hi"}]}`, phase: FileTranscriptionCompleted},
-		{name: "invalid times", response: `{"text":"Hi","words":[{"word":"Hi","start":4,"end":1,"speaker":1}]}`, phase: FileTranscriptionFailed},
+		{name: "invalid times", response: `{"text":"Hi","words":[{"word":"Hi","start":4,"end":1,"speaker":1}]}`, phase: FileTranscriptionCompleted},
+		{name: "no words", response: `{"text":"Hi","words":null}`, phase: FileTranscriptionCompleted},
+		{name: "malformed", response: `{"text":"Hi","words":[`, phase: FileTranscriptionFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newSpeakerFixture(t, true, tc.response)
@@ -354,6 +362,13 @@ func TestSpeakerFileCancellation(t *testing.T) {
 	if status.Phase != FileTranscriptionSelected || status.SpeakerRevision != 0 || status.CanCopy ||
 		len(f.store.Entries()) != 0 || f.calls.Load() > 1 {
 		t.Fatal("cancelled result leaked, retried or failed to settle")
+	}
+}
+
+func TestSpeakerSnapshotDistinguishesMeasuredSilence(t *testing.T) {
+	source := &diarization.Result{Activity: []diarization.Interval{}}
+	if got := speakerSnapshot(source, 1, 1); got.Activity == nil || len(got.Activity) != 0 {
+		t.Fatal("measured silence was lost")
 	}
 }
 

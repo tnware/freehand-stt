@@ -126,6 +126,29 @@ describe("speaker file commands", () => {
     expect(speakers.result?.revision).toBe(3);
   });
 
+  it("keeps measured silence separate from transcript times and disables empty exports", async () => {
+    const copy = vi.fn(() => CancellablePromise.resolve());
+    const preview = vi.fn(() => CancellablePromise.resolve("preview"));
+    const silent = { ...first, activity: [] };
+    const { speakers } = setup({
+      CurrentFileSpeakers: () => CancellablePromise.resolve(silent),
+      CopyFileSpeakers: copy,
+      PreviewFileSpeakers: preview,
+    });
+    await vi.waitFor(() => expect(speakers.result).toEqual(silent));
+    speakers.setView("activity");
+    expect(speakerTimeline(silent, true).rows).toEqual([]);
+    expect(speakers.measuredSilence).toBe(true);
+    speakers.togglePreview();
+    expect(speakers.previewOpen).toBe(false);
+    expect(await speakers.copy()).toBe(false);
+    expect(preview).not.toHaveBeenCalled();
+    expect(copy).not.toHaveBeenCalled();
+    speakers.setView("combined");
+    expect(speakers.measuredSilence).toBe(false);
+    expect(await speakers.copy()).toBe(true);
+  });
+
   it("suppresses outdated previews and never copies on a view or timestamp change", async () => {
     const pending = CancellablePromise.withResolvers<string>();
     const preview = vi

@@ -11,7 +11,7 @@ func (s *Service) PlayHistoryEntry(id uint64, version history.HistoryTextVersion
 	if s.history == nil {
 		return errors.New("transcript history is unavailable")
 	}
-	text, err := s.history.Text(id, version)
+	text, err := s.history.PlaybackText(id, version)
 	if err != nil {
 		return err
 	}

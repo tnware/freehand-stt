@@ -82,6 +82,31 @@ test("per-file speaker edits, timeline, copy and original words work with histor
   await expect(preview).toHaveCount(0);
 });
 
+test("copy commits a focused name and confirms the edited revision", async ({
+  page,
+}) => {
+  await selectFile(page, "delayed");
+  await transcribe(page);
+  await editor(page, 1).fill("Jo");
+  await button(page, "Copy").click();
+  await expect(page.getByLabel("Fixture clipboard")).toContainText("Jo: Can we");
+  await expect(button(page, "Copied")).toBeVisible();
+});
+
+test("measured silence has no turn fallback or empty copy action", async ({
+  page,
+}) => {
+  await selectFile(page, "silence");
+  await transcribe(page);
+  await button(page, "Preview copied text").click();
+  await page.getByRole("radio", { name: "Who spoke when" }).click();
+  await expect(page.getByText("No speaker activity detected.")).toBeVisible();
+  await expect(button(page, "Copy")).toBeDisabled();
+  await expect(button(page, "Preview copied text")).toBeDisabled();
+  await page.getByRole("radio", { name: "Combined" }).click();
+  await expect(button(page, "Copy")).toBeEnabled();
+});
+
 test("activity shows independent, overlapping measurements and history keeps corrected labels and raw words", async ({
   page,
 }) => {

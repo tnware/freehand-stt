@@ -135,7 +135,12 @@ export class FileSpeakers {
 
   setView(view: SpeakerView) {
     this.view = view;
+    if (this.measuredSilence) this.previewOpen = false;
     void this.#updatePreview();
+  }
+
+  get measuredSilence() {
+    return this.view === "activity" && this.result?.activity?.length === 0;
   }
 
   setTimestamps(enabled: boolean) {
@@ -144,6 +149,7 @@ export class FileSpeakers {
   }
 
   togglePreview() {
+    if (this.measuredSilence) return;
     this.previewOpen = !this.previewOpen;
     void this.#updatePreview();
   }
@@ -151,6 +157,7 @@ export class FileSpeakers {
   #format(): SpeakerFormat | undefined {
     if (
       this.#disposed ||
+      this.measuredSilence ||
       !this.result ||
       this.result.revision !== this.#revision
     )
@@ -189,7 +196,12 @@ export class FileSpeakers {
     this.messages.clear();
     try {
       await this.service.CopyFileSpeakers(format);
-      return !this.#disposed;
+      return (
+        !this.#disposed &&
+        this.#revision === format.revision &&
+        this.view === view &&
+        this.timestamps === timestamps
+      );
     } catch (cause) {
       if (!this.#disposed) this.messages.fail(cause);
       return false;

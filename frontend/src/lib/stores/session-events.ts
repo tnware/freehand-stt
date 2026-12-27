@@ -65,6 +65,27 @@ export function subscribeSessionEvents(
     });
     subscribe("file-transcription:status", ({ data }) => {
       const previous = session.files.status;
+      // A speaker edit omits the unchanged transcript. Only reuse text from
+      // the exact completed result, including when a window has just opened.
+      if ((data.speakerRevision ?? 0) > 1 && !data.transcript) {
+        if (
+          data.generation < previous.generation ||
+          (data.generation === previous.generation &&
+            data.transcriptRevision < previous.transcriptRevision)
+        )
+          return;
+        if (
+          data.generation !== previous.generation ||
+          data.transcriptRevision !== previous.transcriptRevision ||
+          !previous.speakerRevision ||
+          !previous.transcript
+        ) {
+          void session.files.refresh();
+          void session.history.refresh();
+          return;
+        }
+        data = { ...data, transcript: previous.transcript };
+      }
       const accepted = session.files.applyStatus(data);
       // Rejected generations/revisions cannot trigger history side effects.
       if (

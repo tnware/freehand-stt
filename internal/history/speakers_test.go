@@ -29,6 +29,11 @@ func TestSpeakerFileRetentionBudgetAndRemoval(t *testing.T) {
 	if entry := store.completedEntry(id); !entry.SpeakerLabels || entry.Text != "Kim: Hello, 世界!" || entry.RawText != raw {
 		t.Fatal("a smaller correction did not fit the retained entry")
 	}
+	for _, version := range []HistoryTextVersion{HistoryTextFinal, HistoryTextRaw} {
+		if played, err := store.PlaybackText(id, version); err != nil || played != raw {
+			t.Fatal("speech playback must exclude local names", err)
+		}
+	}
 	assertHistoryBudget(t, &store.buffer)
 	store.SetEnabled(false)
 	store.SetEnabled(true)

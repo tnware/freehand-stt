@@ -599,7 +599,7 @@
               {:else}
                 <TranscriptText
                   content={{
-                    key: `${entry.id}:${finalVersion}`,
+                    key: wordsOnly ? `${entry.id}:raw` : String(entry.id),
                     text: wordsOnly ? entry.rawText : entry.text,
                   }}
                   label={`Transcript from ${completedDateTime(entry.completedAt)}`}
@@ -658,8 +658,16 @@
                       disabled={!ttsAvailable}
                       label={preparing?.historyID === entry.id
                         ? "Preparing speech for this transcript"
-                        : "Listen to transcript"}
-                      onclick={() => onListen(entry.id, finalVersion)}
+                        : entry.speakerLabels
+                          ? "Listen to the original words"
+                          : "Listen to transcript"}
+                      onclick={() =>
+                        onListen(
+                          entry.id,
+                          entry.speakerLabels
+                            ? HistoryTextVersion.HistoryTextRaw
+                            : finalVersion,
+                        )}
                     >
                       {#if preparing?.historyID === entry.id}
                         <LoaderCircleIcon

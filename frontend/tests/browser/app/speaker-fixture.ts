@@ -59,7 +59,7 @@ export function speakerFixture(
     if (view === "words") return raw;
     const label = (id: string) =>
       result.speakers?.find((speaker) => speaker.id === id)?.label ?? "Unknown";
-    if (view === "activity" && result.activity?.length)
+    if (view === "activity" && result.activity != null)
       return result.activity
         .map(
           (iv) =>
@@ -152,7 +152,9 @@ export function speakerFixture(
                 { start: 0, end: 3.4, speakerId: "a" },
                 { start: 2, end: 5.5, speakerId: "b" },
               ]
-            : [],
+            : scenario === "silence"
+              ? []
+              : null,
       };
       publish();
       return CancellablePromise.resolve();
@@ -181,6 +183,11 @@ export function speakerFixture(
       }
       result.revision++;
       publish();
+      if (scenario === "delayed") {
+        const saved = CancellablePromise.withResolvers<SpeakerResult>();
+        setTimeout(() => saved.resolve(structuredClone(result)), 100);
+        return saved.promise;
+      }
       return CancellablePromise.resolve(structuredClone(result));
     },
     PreviewFileSpeakers: (request) =>

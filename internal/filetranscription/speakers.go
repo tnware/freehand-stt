@@ -92,9 +92,6 @@ func speakerSnapshot(result *diarization.Result, generation, revision uint64) Sp
 		Speakers: make([]SpeakerLabel, len(detached.Speakers)),
 		Turns:    detached.Turns, Activity: detached.Activity,
 	}
-	if out.Activity == nil {
-		out.Activity = []diarization.Interval{}
-	}
 	for i, sp := range detached.Speakers {
 		out.Speakers[i] = SpeakerLabel{ID: sp.ID, Name: sp.Name, Label: detached.DisplayName(sp.ID)}
 	}
@@ -165,7 +162,10 @@ func (s *Service) EditFileSpeakers(edit SpeakerEdit) (SpeakerResult, error) {
 	if s.fileSpeakerHistoryID != 0 {
 		s.history.UpdateSpeakerFile(s.fileSpeakerHistoryID, labelled)
 	}
-	status, changed := s.snapshotFileStatusLocked(), s.fileChanged
+	// A correction changes only the speaker revision. Keep the original
+	// transcript in the snapshot, without broadcasting it on every edit.
+	status, changed := s.fileStatus, s.fileChanged
+	status.Transcript = ""
 	s.fileMu.Unlock()
 	s.publishFileStatus(changed, status)
 	return speakerSnapshot(&next, status.Generation, status.SpeakerRevision), nil
