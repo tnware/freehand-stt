@@ -301,7 +301,7 @@ func (a *App) requestShellClose() {
 }
 
 // shellReady delivers queued native navigation after listener installation.
-// Do not reset this from WindowRuntimeReady: in pinned Wails beta.16 the
+// Do not reset this from WindowRuntimeReady: in pinned Wails 3.2.0 the
 // runtime sends that notification during module evaluation and native emit
 // queues its callback asynchronously. It can run after this explicit handshake.
 // A reload reset requires a renderer-generation protocol, not that event.

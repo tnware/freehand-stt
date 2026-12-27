@@ -19,7 +19,7 @@ FROM golang:1.27.0-trixie
 
 ARG TARGETARCH
 ARG GARBLE_VERSION=v0.16.0
-ARG WAILS_VERSION=v3.0.0-beta.16
+ARG WAILS_VERSION=v3.2.0
 
 # Install the complete Linux test and cross-build toolchain once in the image.
 RUN apt-get update && apt-get install -y --no-install-recommends \

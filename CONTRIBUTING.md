@@ -46,7 +46,7 @@ application, rather than an older auto-selected toolchain:
 
 ```sh
 export PATH="$HOME/go/bin:$PATH"
-GOTOOLCHAIN=go1.27.0 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.16
+GOTOOLCHAIN=go1.27.0 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 npm ci --prefix frontend
 wails3 dev -config ./build/config.yml -port 9245
 ```
