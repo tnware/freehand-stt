@@ -88,8 +88,7 @@
       cancelling={false}
       view={runtimePresentation(row.status)}
       onRefresh={noop}
-      onGet={() => (action = "Download requested")}
-      onSelect={() => (action = "Model selected")}
+      onUse={() => (action = "Model selected")}
       onRemove={noop}
       onCancel={noop}
       onDisableSpeech={noop}

@@ -6,7 +6,6 @@
   import PanelBottomIcon from "@lucide/svelte/icons/panel-bottom";
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
   import { Purpose } from "$bindings/savedconnection";
-  import { useRuntimeConnection } from "$lib/utils/runtimeWorkflowUse";
   import { windowMaterial } from "$lib/platform";
   import { onMount, tick, untrack } from "svelte";
   import { Events, Window } from "@wailsio/runtime";
@@ -50,6 +49,7 @@
     configurationRealm,
   } from "$lib/configuration-realms";
   import { canToggleRecording, isRecording } from "$lib/utils/status";
+  import { managedVoiceAvailability } from "$lib/utils/voiceCaptureAvailability";
   import { ShellNavigation } from "$lib/shell-navigation.svelte";
   import ConfigurationRecoveryDialog from "$lib/components/settings/ConfigurationRecoveryDialog.svelte";
   import type { SettingsSectionID } from "$lib/navigation";
@@ -105,6 +105,18 @@
   const footerStatus = $derived(
     taskConnectionStatus(inputMode, session.editor, now),
   );
+  /** The shortcut cannot record until Voice's own local model is running. */
+  const voiceUnavailable = $derived.by(() => {
+    const id =
+      session.editor.applied?.voiceTranscription.managedInstanceID ?? "";
+    if (!id) return "";
+    return managedVoiceAvailability(session.runtime.statusFor(id)?.status, now, {
+      pending: session.runtime.pendingFor(id),
+      busy: session.runtime.isBusy(id),
+      checking: session.runtime.loading || !session.runtime.providers.length,
+      error: session.runtime.errorFor(id),
+    }).label;
+  });
   // Endpoint freshness only needs a coarse tick, but the status bar now shows
   // a running clock, so pay for the fast timer only while capture is live.
   $effect(() => {
@@ -830,15 +842,10 @@
             workBusy={runtimeWorkBusy}
             onOpenConnections={() => openSettings("connections")}
             workflow={runtimeWorkflow}
-            onUseRuntime={(instanceID) =>
-              useRuntimeConnection(
-                session,
-                instanceID,
-                runtimeWorkflow,
-                runtimeWorkBusy,
-              )}
-            onReturnToWorkflow={() => selectPane(runtimeWorkflow)}
-            onReturnToSetup={(section) => openSettings(section)}
+            onOpenTask={(task) =>
+              task === "cleanup"
+                ? openSettings("processing")
+                : selectPane(task === "speech" ? "tts" : task)}
           />
         {:else if auxPane === "history"}
           <div
@@ -893,6 +900,7 @@
     toggleShortcut={(session.editor.applied ?? session.editor.draft)
       ?.toggleShortcut ?? ""}
     setupCompleted={session.editor.applied?.setupCompleted ?? true}
+    unavailable={voiceUnavailable}
     connectionState={footerStatus}
     connectionDetails={footerConnection}
     disabled={session.editor.saving ||

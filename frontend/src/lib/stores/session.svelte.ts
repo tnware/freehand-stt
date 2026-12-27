@@ -12,6 +12,7 @@ import * as SettingsService from "$bindings/settings/service";
 import * as TTSService from "$bindings/tts/service";
 import * as ResourcesService from "$bindings/resources/service";
 import { ResourceState, type ResourceService } from "./resources.svelte";
+import { LocalSetup } from "./local-setup.svelte";
 import { SessionMessages } from "./messages.svelte";
 import { SettingsEditor, type SettingsEditorServices } from "./editor.svelte";
 import { DictationState, type DictationStateService } from "./dictation.svelte";
@@ -49,6 +50,7 @@ export class Session {
   readonly messages = new SessionMessages();
   readonly runtime: ManagedRuntimeState;
   readonly editor: SettingsEditor;
+  readonly localSetup: LocalSetup;
   readonly dictation: DictationState;
   readonly files: FileTranscriptionState;
   readonly speech: SpeechState;
@@ -85,6 +87,7 @@ export class Session {
         !this.editor.quickSettingsPending.length,
       () => this.editor.refresh(),
     );
+    this.localSetup = new LocalSetup(this.runtime, this.editor);
   }
 
   get busy() {
@@ -114,6 +117,7 @@ export class Session {
     if (this.#disposed) return;
     this.#disposed = true;
     this.resources.dispose();
+    this.localSetup.dispose();
     this.runtime.dispose();
     this.speech.draft = "";
     this.editor.dispose();

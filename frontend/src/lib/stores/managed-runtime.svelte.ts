@@ -52,6 +52,7 @@ export class ManagedRuntimeState {
   #deleted = new Set<string>();
   #loadID = 0;
   #disposed = false;
+  #waiters: { id: string; resolve: () => void }[] = [];
   constructor(
     private readonly service?: ManagedRuntimeService,
     private readonly canMutate: () => boolean = () => true,
@@ -80,6 +81,20 @@ export class ManagedRuntimeState {
       this.instances.some((row) => this.isBusy(row.instance.id))
     );
   }
+  /** Resolves once this instance has no pending or running operation. */
+  async settled(id: string): Promise<InstanceStatus | undefined> {
+    while (!this.#disposed && this.isBusy(id))
+      await new Promise<void>((resolve) => this.#waiters.push({ id, resolve }));
+    return this.statusFor(id);
+  }
+  #wake() {
+    const idle = this.#waiters.filter(
+      ({ id }) => this.#disposed || !this.isBusy(id),
+    );
+    if (!idle.length) return;
+    this.#waiters = this.#waiters.filter((waiter) => !idle.includes(waiter));
+    for (const waiter of idle) waiter.resolve();
+  }
   canRetry(id: string) {
     return !!this.#retries[id];
   }
@@ -91,6 +106,7 @@ export class ManagedRuntimeState {
       ...this.instances.filter((item) => item.instance.id !== id),
       row,
     ];
+    this.#wake();
   }
   async load(target?: string): Promise<boolean> {
     if (!this.service || this.#disposed) return false;
@@ -129,7 +145,10 @@ export class ManagedRuntimeState {
         this.error = "Could not read runtime inventory. Refresh to try again.";
       return false;
     } finally {
-      if (!this.#disposed && request === this.#loadID) this.loading = false;
+      if (!this.#disposed && request === this.#loadID) {
+        this.loading = false;
+        this.#wake();
+      }
     }
   }
   async #perform(
@@ -181,6 +200,7 @@ export class ManagedRuntimeState {
     } finally {
       if (!this.#disposed && this.#pending[id] === label)
         this.#pending[id] = "";
+      this.#wake();
     }
   }
   async binaryOptions(provider: ProviderID): Promise<BinaryOptions | null> {
@@ -267,6 +287,7 @@ export class ManagedRuntimeState {
   }
   dispose() {
     this.#disposed = true;
+    this.#wake();
     ++this.#loadID;
     this.#retries = {};
   }

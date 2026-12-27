@@ -12,7 +12,7 @@ export interface VoiceCaptureAvailability {
   blocked: boolean;
   busy: boolean;
   attention: boolean;
-  action: "check" | "runtime" | "";
+  action: "check" | "runtime" | "start" | "";
 }
 
 /** Metadata failures describe availability; they cannot prove inference is unusable. */
@@ -63,6 +63,18 @@ export function manualVoiceAvailability(
   };
 }
 
+/** Everything is downloaded, so starting is all that is left. */
+function startable(status: Status): boolean {
+  return (
+    ["installed", "stopped"].includes(status.state) &&
+    [status.selectedModel, status.selectedSpeechModel]
+      .filter(Boolean)
+      .every((id) =>
+        status.models?.some((model) => model.id === id && model.installed),
+      )
+  );
+}
+
 /** Only the selected runtime's authoritative running state admits a new recording. */
 export function managedVoiceAvailability(
   status: Status | null | undefined,
@@ -93,20 +105,21 @@ export function managedVoiceAvailability(
   const ready = view.ready && !working;
   return {
     label: working
-      ? status.state === "starting" && pending !== "Cancelling"
-        ? "Starting runtime"
+      ? pending === "Start" ||
+        (status.state === "starting" && pending !== "Cancelling")
+        ? "Starting the local model"
         : view.activity
       : problem
-        ? "Runtime needs attention"
+        ? "The local model needs attention"
         : ready
           ? ""
           : status.state === "stopped" || status.state === "installed"
-            ? "Runtime stopped"
+            ? "The local model is not running"
             : view.label,
     detail: view.startup || problem || (ready ? "Local runtime running" : ""),
     blocked: !ready,
     busy: working,
     attention: !!problem || (!working && !ready),
-    action: ready ? "" : "runtime",
+    action: ready || working ? "" : startable(status) ? "start" : "runtime",
   };
 }

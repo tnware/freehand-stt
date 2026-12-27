@@ -44,8 +44,7 @@ describe("unavailable runtime model catalog", () => {
         cancelling: false,
         view: runtimePresentation(undefined),
         onRefresh: action,
-        onGet: action,
-        onSelect: action,
+        onUse: action,
         onRemove: action,
         onCancel: action,
         onDisableSpeech: action,
@@ -55,7 +54,12 @@ describe("unavailable runtime model catalog", () => {
     expect(html).not.toContain("Install this runtime first");
     expect(html).not.toContain("Install the runtime to download");
     const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
-    for (const label of ["Refresh catalog", "Download", "Select"]) {
+    for (const label of [
+      "Refresh catalog",
+      "Download and use",
+      "Use",
+      "Choose",
+    ]) {
       const button = buttons.find(
         (candidate) => candidate.replace(/<[^>]*>/g, "").trim() === label,
       );
@@ -153,8 +157,7 @@ it.each(["stopped", "running"])(
         cancelling: false,
         view: runtimePresentation(row.status),
         onRefresh: action,
-        onGet: action,
-        onSelect: action,
+        onUse: action,
         onRemove: action,
         onCancel: action,
         onDisableSpeech: action,
@@ -162,12 +165,13 @@ it.each(["stopped", "running"])(
     }).body;
     const disable = (
       html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
-    ).find((button) => button.replace(/<[^>]*>/g, "").trim() === "Disable");
+    ).find((button) => button.replace(/<[^>]*>/g, "").trim() === "Turn off");
     expect(disable).toBeDefined();
     expect(disable).toContain(
-      'title="Deselect this speech model. Downloaded files are kept."',
+      state === "running"
+        ? 'title="Stop the runtime to turn this off"'
+        : 'title="Stops loading this speech model. Downloaded files are kept."',
     );
-    expect(disable).not.toContain("Text to speech first");
     expect(/\sdisabled(?:\s|=|$)/.test(disable!.split(">")[0])).toBe(
       state === "running",
     );

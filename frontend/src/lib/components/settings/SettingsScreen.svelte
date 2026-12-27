@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LocalRuntimeSetupChoice from "./LocalRuntimeSetupChoice.svelte";
+  import LocalSetup from "$lib/components/runtimes/LocalSetup.svelte";
   import { Role } from "$bindings/compatibility";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import { SETTINGS_NAVIGATION, SETTINGS_SECTIONS } from "$lib/navigation";
@@ -436,6 +436,25 @@
           inert={quickSavePending}
         >
           {#if session.editor.draft}
+            {#if (active === "processing" || active === "speech") && workflowPurpose && !session.editor.draft.savedConnections.selected?.[workflowPurpose]}
+              <!-- Finishing also turns the feature on: that is why it was chosen. -->
+              <div class="space-y-2.5 pb-3">
+                <h3 class="content-section-title">
+                  {active === "processing"
+                    ? "Run cleanup on this computer"
+                    : "Run text to speech on this computer"}
+                </h3>
+                <LocalSetup
+                  {session}
+                  task={active === "processing" ? "cleanup" : "speech"}
+                  disabled={editingDisabled}
+                  label={active === "processing"
+                    ? "Local cleanup setup"
+                    : "Local text to speech setup"}
+                />
+                <h3 class="content-section-title pt-4">Or use a server</h3>
+              </div>
+            {/if}
             {#if active === "voice-transcription" || active === "server" || active === "processing" || active === "speech"}
               <SavedConnectionPicker
                 runtimeInstances={session.runtime.instances}
@@ -491,30 +510,6 @@
                       purpose,
                       create: false,
                     });
-                  })}
-              />
-            {/if}
-            {#if (active === "processing" || active === "speech") && workflowPurpose && !session.editor.draft.savedConnections.selected?.[workflowPurpose]}
-              <LocalRuntimeSetupChoice
-                providers={session.runtime.providers}
-                role={active === "processing"
-                  ? Role.PostProcessing
-                  : Role.Speech}
-                label={active === "processing" ? "cleanup" : "speech"}
-                disabled={editingDisabled}
-                onOpen={(providerID) =>
-                  withSavedSettings(() => {
-                    if (workbench) {
-                      workbench.runtimeProviderID = providerID ?? "";
-                      workbench.runtimeInstanceID = "";
-                      workbench.runtimeSetupIntent = providerID
-                        ? {
-                            providerID,
-                            purpose: active === "speech" ? "speech" : "cleanup",
-                          }
-                        : null;
-                    }
-                    selectSection("local-runtime");
                   })}
               />
             {/if}

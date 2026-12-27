@@ -185,7 +185,7 @@ describe("Voice local runtime availability", () => {
         10_000,
       ),
     ).toMatchObject({
-      label: "Runtime needs attention",
+      label: "The local model needs attention",
       detail: "The selected model could not load.",
       blocked: true,
       attention: true,
@@ -202,7 +202,7 @@ describe("Voice local runtime availability", () => {
     expect(
       managedVoiceAvailability(runtime, 10_000, { pending: "Start" }),
     ).toMatchObject({
-      label: "Starting runtime",
+      label: "Starting the local model",
       blocked: true,
       busy: true,
     });
@@ -213,7 +213,7 @@ describe("Voice local runtime availability", () => {
       startupProgress: { phase: "warming_up", startedAt: 8_000 },
     };
     expect(managedVoiceAvailability(warming, 10_000)).toMatchObject({
-      label: "Starting runtime",
+      label: "Starting the local model",
       detail: "Warming up selected model · 2s in this stage",
       blocked: true,
       busy: true,
@@ -232,7 +232,7 @@ describe("Voice local runtime availability", () => {
 
   it("requires running with no pending work, and preserves authoritative Stop admission feedback", () => {
     expect(managedVoiceAvailability(runtime, 10_000)).toMatchObject({
-      label: "Runtime stopped",
+      label: "The local model is not running",
       blocked: true,
     });
     const running = { ...runtime, state: "running" };
@@ -249,7 +249,7 @@ describe("Voice local runtime availability", () => {
     ).toMatchObject({ label: "Stopping runtime", blocked: true });
     expect(
       managedVoiceAvailability({ ...running, state: "stopped" }, 10_000),
-    ).toMatchObject({ label: "Runtime stopped", blocked: true, busy: false });
+    ).toMatchObject({ label: "The local model is not running", blocked: true, busy: false });
     expect(
       managedVoiceAvailability(running, 10_000, { busy: true }).blocked,
     ).toBe(true);

@@ -1,8 +1,8 @@
 <script lang="ts">
   import ButtonIcon from "$lib/components/ui/button/ButtonIcon.svelte";
-  import PlayIcon from "@lucide/svelte/icons/play";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
+  import PlayIcon from "@lucide/svelte/icons/play";
   import FolderOpenIcon from "@lucide/svelte/icons/folder-open";
   import FileAudioIcon from "@lucide/svelte/icons/file-audio";
   import XIcon from "@lucide/svelte/icons/x";
@@ -23,6 +23,7 @@
     clearing = false,
     blocked = "",
     resettingStreaming = false,
+    onStartRuntime,
     onChoose,
     onStart,
     onCancel,
@@ -40,6 +41,8 @@
     clearing?: boolean;
     blocked?: string;
     resettingStreaming?: boolean;
+    /** Present when the selected local model only needs starting. */
+    onStartRuntime?: () => void;
     onChoose: () => void;
     onStart: () => void;
     onCancel: () => void;
@@ -145,6 +148,9 @@
         <span class="transport-meta"
           >{blocked || "The transcript opens here, ready to copy."}</span
         >
+      {/if}
+      {#if onStartRuntime && !working}
+        <Button size="sm" onclick={onStartRuntime}><PlayIcon />Start it</Button>
       {/if}
       {#if hasFile}
         <Button

@@ -21,7 +21,10 @@ export type QuickSettingsPatch = Partial<
   voiceTranscription?: Partial<Settings["voiceTranscription"]>;
   model?: string;
   textToSpeech?: Partial<
-    Pick<Settings["textToSpeech"], "model" | "voice" | "speed" | "options">
+    Pick<
+      Settings["textToSpeech"],
+      "enabled" | "model" | "voice" | "speed" | "options"
+    >
   >;
   postProcessing?: Partial<
     Pick<

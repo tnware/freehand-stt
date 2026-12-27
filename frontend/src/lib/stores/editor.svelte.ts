@@ -1035,7 +1035,6 @@ export class SettingsEditor {
         clearTextToSpeechCredential: false,
       });
       if (!this.#adopt(saved)) return false;
-      this.#messages.announce("Freehand is ready to use.");
       return true;
     } catch (cause) {
       if (!this.#disposed) this.#messages.fail(cause);

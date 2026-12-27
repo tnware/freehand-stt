@@ -21,6 +21,8 @@
   import { Button } from "$lib/components/ui/button";
   import VoiceTranscriptionSettings from "./VoiceTranscriptionSettings.svelte";
   import QuickSettings from "$lib/components/home/QuickSettings.svelte";
+  import LocalSetup from "$lib/components/runtimes/LocalSetup.svelte";
+  import { localSetupOptions } from "$lib/utils/localSetupPlan";
   import ReadinessPanel from "$lib/components/home/ReadinessPanel.svelte";
   import FileBar from "./FileBar.svelte";
   import HistoryPanel from "$lib/components/home/HistoryPanel.svelte";
@@ -142,7 +144,7 @@
   const voiceConnection = $derived(
     taskConnectionDetails("voice", session.editor),
   );
-  const recordingAvailability = $derived(
+  const engineState = $derived(
     managed
       ? managedVoiceAvailability(runtime?.status, now, {
           pending: session.runtime.pendingFor(instanceID),
@@ -153,10 +155,24 @@
             session.runtime.errorFor(instanceID) ||
             (!runtime ? session.runtime.error : ""),
         })
-      : manualVoiceAvailability(
+      : null,
+  );
+  const recordingAvailability = $derived(
+    engineState ??
+      manualVoiceAvailability(
           voiceConnection,
           session.editor.voiceConnectionChecked,
         ),
+  );
+  function startRuntime() {
+    if (instanceID) void session.runtime.run(instanceID, "Start");
+  }
+  const localAvailability = $derived(
+    localSetupOptions(session.runtime.providers, "voice").length
+      ? ("available" as const)
+      : session.runtime.loading && !session.runtime.providers.length
+        ? ("checking" as const)
+        : ("unavailable" as const),
   );
   function openLocalRuntime() {
     onOpenSettingsSection("local-runtime");
@@ -202,6 +218,7 @@
       inputMode !== "voice" ||
       !readiness?.canComplete ||
       setupFinishTried ||
+      session.localSetup.running ||
       session.editor.dirty ||
       session.editor.saving ||
       session.editor.connectionDraft !== null
@@ -437,6 +454,7 @@
             {now}
             busy={fileWorking}
             availability={recordingAvailability}
+            onStartRuntime={startRuntime}
             onCheckConnection={() =>
               session.editor.testAppliedConnection(Purpose.Voice)}
             connectionCheckDisabled={session.editor.saving ||
@@ -467,7 +485,12 @@
             clearing={session.files.clearing}
             blocked={voiceActive || ttsWorking
               ? "Finish the current job first"
-              : ""}
+              : engineState?.blocked
+                ? engineState.label
+                : ""}
+            onStartRuntime={engineState?.action === "start"
+              ? startRuntime
+              : undefined}
             resettingStreaming={session.files.resettingStreaming}
             onChoose={() => session.files.chooseAudioFile()}
             onStart={() => session.files.startFileTranscription()}
@@ -641,15 +664,8 @@
               {#if session.editor.draft}
                 {#if showReadiness && readiness}
                   <ReadinessPanel
-                    providers={session.runtime.providers}
-                    instances={session.runtime.instances}
-                    onManageRuntime={(providerID, runtimeID) => {
-                      if (workbench) {
-                        workbench.runtimeProviderID = providerID ?? "";
-                        workbench.runtimeInstanceID = runtimeID ?? "";
-                      }
-                      openLocalRuntime();
-                    }}
+                    local={localAvailability}
+                    settingUp={session.localSetup.phase !== "idle"}
                     onChooseServer={() =>
                       addConnection(
                         inputMode === "file"
@@ -691,6 +707,14 @@
                       else onOpenServerSettings();
                     }}
                   >
+                    {#snippet localSetup()}
+                      <LocalSetup
+                        {session}
+                        task={inputMode === "file" ? "file" : "voice"}
+                        disabled={quickSettingsDisabled}
+                        onBrowse={openLocalRuntime}
+                      />
+                    {/snippet}
                     {#snippet serverControls()}
                       {#if inputMode === "voice"}
                         <VoiceTranscriptionSettings

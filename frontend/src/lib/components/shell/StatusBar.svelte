@@ -22,6 +22,7 @@
     now,
     toggleShortcut = "",
     setupCompleted = true,
+    unavailable = "",
     connectionState,
     connectionDetails,
     disabled = false,
@@ -40,6 +41,8 @@
     now: number;
     toggleShortcut?: string;
     setupCompleted?: boolean;
+    /** Why recording cannot start yet, empty when it can. */
+    unavailable?: string;
     connectionState: TaskConnectionStatus;
     connectionDetails: TaskConnectionDetails;
     disabled?: boolean;
@@ -92,7 +95,7 @@
         return { label: "Dictation failed", live: false, tone: "bad" };
       default:
         return {
-          label: setupCompleted ? "Ready" : "Not set up yet",
+          label: setupCompleted ? unavailable || "Ready" : "Not set up yet",
           live: false,
           tone: "idle",
         };
@@ -131,7 +134,7 @@
           >{clock}</span
         >
       {/if}
-      {#if !capture.live && toggleShortcut && setupCompleted}
+      {#if !capture.live && toggleShortcut && setupCompleted && !unavailable}
         <span class="hidden min-[760px]:inline">
           <ShortcutKeys value={toggleShortcut} label="Recording shortcut" />
         </span>

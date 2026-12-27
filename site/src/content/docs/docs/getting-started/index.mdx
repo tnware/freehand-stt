@@ -49,15 +49,18 @@ bundled with the app.
 
 <Steps>
 
-1. **Open Local runtime.** Follow [local runtime setup](../guides/local-runtime/#set-up-local-transcription)
-   to install NeMo and download the recommended Nemotron 3.5 Streaming model.
-2. **Start the runtime.** Wait for **Running**, then select its built-in
-   **NeMo-Speech.cpp** Connection in Voice. No URL or API key is needed.
-3. **Enable realtime for live dictation.** Turn on **Realtime transcription**
-   under **Voice → Transcription**, save, and
-   finish microphone setup below.
+1. **Pick a model.** **Set up dictation** lists up to three, with the
+   recommended one selected. Each shows what it is good at and its download size.
+2. **Choose Download and set up.** Freehand installs the runtime, downloads the
+   model, starts it, and selects it for Voice, and for Audio file if that has no
+   connection yet. No URL or API key is needed.
+3. **Wait for Ready to dictate.** You can use the rest of Freehand meanwhile. If
+   a step fails, choose **Try again**; finished downloads are kept.
 
 </Steps>
+
+Nemotron 3.5 Streaming shows words while you speak. The other choices show text
+when you stop. See [local runtimes](../guides/local-runtime/) for every model.
 
 For speech generation, [add MagpieTTS to NeMo](../guides/local-runtime/#local-speech-with-magpietts).
 The local runtime guide also covers whisper.cpp transcription and optional S1-mini cleanup.
@@ -103,8 +106,8 @@ have their own pages in the same list. A **Model profile** describes supported
 options; changing it does not load another model.
 
 Open **Local runtime** to explore managed runtimes and their catalogs.
-For a managed runtime, stop it before selecting another downloaded model, then
-start it again. Downloads happen only through the explicit runtime controls.
+Choose **Download and use** or **Use** beside a model to switch to it; Freehand
+restarts the runtime for you. Downloads happen only when you choose them.
 
 Each task selects its own connection. To share a manual service, enable the
 needed [connection uses](../guides/saved-connections/#reuse-a-server) and select
@@ -142,12 +145,13 @@ if it fails, Freehand falls back to the raw transcript.
 
 <Steps>
 
-1. **Finish Voice setup.** Select your connection and model. Open **Setup details**
-   to review the microphone and shortcut. On macOS, grant the
+1. **Finish Voice setup.** Set up a local model, or select your connection and
+   model. On macOS, grant the
    requested [permissions](../guides/macos-setup/#native-permissions).
-2. **Check the connection.** Choose **Check connection**, and resolve any
-   reported problem. Setup finishes by itself once everything is ready. The check
-   reads metadata; it does not submit audio or run a model.
+2. **Wait for Ready to dictate.** Setup finishes by itself once everything is
+   ready. If your own server reports a problem, resolve it and choose
+   **Check connection**. The check reads metadata; it does not submit audio or
+   run a model.
 3. **Focus the destination.** Click the text field in the application where
    your words should appear.
 4. **Record a short phrase.** Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd>

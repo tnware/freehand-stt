@@ -3,6 +3,7 @@
   import SquareIcon from "@lucide/svelte/icons/square";
   import XIcon from "@lucide/svelte/icons/x";
 
+  import PlayIcon from "@lucide/svelte/icons/play";
   import MicIcon from "@lucide/svelte/icons/mic";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { Button } from "$lib/components/ui/button";
@@ -33,6 +34,7 @@
     busy = false,
     availability,
     onCheckConnection,
+    onStartRuntime,
     connectionCheckDisabled = false,
     microphone = "System default",
     toggleShortcut = "",
@@ -49,6 +51,7 @@
     busy?: boolean;
     availability?: VoiceCaptureAvailability;
     onCheckConnection?: () => Promise<void>;
+    onStartRuntime?: () => void;
     connectionCheckDisabled?: boolean;
     microphone?: string;
     toggleShortcut?: string;
@@ -171,6 +174,9 @@
               type="button"
               class="text-accent-text hover:underline"
               onclick={onOpenSettings}>Manage runtime</button
+            >{:else if availability?.action === "start" && onStartRuntime}<Button
+              size="sm"
+              onclick={onStartRuntime}><PlayIcon />Start it</Button
             >{/if}
         {/if}
       </div>
