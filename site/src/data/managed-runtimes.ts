@@ -5,7 +5,7 @@ export const managedRuntimes = [
   {
     backend: "nemo-speech-v1",
     name: "NeMo-Speech.cpp",
-    platforms: "Windows · macOS 13+",
+    platforms: "Windows · macOS 13.3+",
     models: "Nemotron 3.5 Streaming, Parakeet TDT v3, and MagpieTTS",
     purpose:
       "Transcription with Nemotron or Parakeet, plus optional MagpieTTS speech in the same runtime.",
