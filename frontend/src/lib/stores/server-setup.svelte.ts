@@ -57,11 +57,8 @@ export function serverProblem(result: ConnectionResult, key: boolean): string {
       return "The server’s security certificate is not trusted by this computer.";
     case ConnectionErrorKind.ConnectionErrorTimeout:
       return "The server did not answer in time. Check that it is running.";
-    case ConnectionErrorKind.ConnectionErrorInvalidSettings:
-      if (key)
-        return "Check the server address and re-enter the API key without spaces or tabs at either end.";
-      return "Check the server address and connection settings.";
     case ConnectionErrorKind.ConnectionErrorInvalidURL:
+    case ConnectionErrorKind.ConnectionErrorInvalidSettings:
       return "This address cannot be used. It should look like https://server.example/v1.";
     case ConnectionErrorKind.ConnectionErrorHTTP:
       return `The server answered with an error (HTTP ${result.httpStatus}). Try again later.`;
