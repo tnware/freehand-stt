@@ -9,6 +9,7 @@ import {
   type Status,
   type TTSStatus,
 } from "$lib/state";
+import { explainFailure } from "$lib/utils/failure";
 import type { Session } from "./session.svelte";
 
 export interface SessionEventMap {
@@ -59,8 +60,12 @@ export function subscribeSessionEvents(
     subscribe("dictation:status", ({ data }) => {
       const previous = session.dictation.status;
       if (!session.dictation.applyStatus(data)) return;
-      if (data.state === State.Idle || data.state === State.Failed)
+      if (data.state === State.Idle || data.state === State.Failed) {
         void session.history.refresh();
+        void session.editor.recheckDevices(
+          explainFailure(data.message).cause === "microphone",
+        );
+      }
       dictationChanged(data, previous);
     });
     subscribe("file-transcription:status", ({ data }) => {

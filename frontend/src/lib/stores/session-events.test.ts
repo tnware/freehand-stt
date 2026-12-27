@@ -142,6 +142,41 @@ describe("shared session event composition", () => {
     }
   });
 
+  it("looks for the microphone again after a run while it seems missing", async () => {
+    const found = [{ id: "mic", name: "Desk microphone" }];
+    let plugged = false;
+    const ListMicrophones = vi.fn(() =>
+      CancellablePromise.resolve(plugged ? found : []),
+    );
+    const session = new Session(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        input: { ListMicrophones },
+      } as never),
+    );
+    await session.load();
+    const events = eventSource();
+    const off = subscribeSessionEvents(session, events.on);
+    plugged = true;
+    events.emit("dictation:status", { ...recording, generation: 1 });
+    expect(session.editor.devices).toEqual([]);
+    events.emit("dictation:status", { ...idle, generation: 1 });
+    await vi.waitFor(() => expect(session.editor.devices).toEqual(found));
+
+    // A list that still has the microphone is trusted until a run loses it.
+    const calls = ListMicrophones.mock.calls.length;
+    events.emit("dictation:status", { ...idle, generation: 2 });
+    expect(ListMicrophones).toHaveBeenCalledTimes(calls);
+    plugged = false;
+    events.emit("dictation:status", {
+      ...idle,
+      generation: 3,
+      state: State.Failed,
+      message: "Microphone: device was removed",
+    });
+    await vi.waitFor(() => expect(session.editor.devices).toEqual([]));
+    off();
+  });
+
   it("refreshes history only for an accepted active-to-terminal file event", async () => {
     const entries = CancellablePromise.withResolvers<(typeof historyEntry)[]>();
     const TranscriptHistory = vi.fn(() => entries.promise);

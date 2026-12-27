@@ -49,6 +49,7 @@ import {
   SYSTEM_DEFAULT_MICROPHONE,
   microphoneChoiceFor,
   microphoneIDFor,
+  microphoneMissing,
   usableDevices,
 } from "$lib/utils/microphone";
 import type { SessionMessages } from "./messages.svelte";
@@ -491,6 +492,29 @@ export class SettingsEditor {
       if (!this.#disposed) this.#messages.fail(cause);
     } finally {
       this.devicesBusy = false;
+    }
+  }
+
+  /**
+   * Looks again when the list says the chosen microphone is missing, since it
+   * may be back, or when a recording just lost its microphone. It works behind
+   * the page, so it reports nothing and leaves a good list alone.
+   */
+  async recheckDevices(lost = false): Promise<void> {
+    if (this.#disposed || this.devicesBusy || !this.applied) return;
+    const missing =
+      !this.devices.length ||
+      microphoneMissing(
+        microphoneChoiceFor(this.applied.microphoneID),
+        this.devices,
+      );
+    if (!missing && !lost) return;
+    try {
+      const devices = await this.#service.input.ListMicrophones();
+      if (!this.#disposed && !this.devicesBusy)
+        this.devices = usableDevices(devices);
+    } catch {
+      // The warning already on screen, or the failed recording, says enough.
     }
   }
 

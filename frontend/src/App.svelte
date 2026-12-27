@@ -562,6 +562,9 @@
       else layout.togglePrimary();
     }
     window.addEventListener("keydown", commandKey);
+    // Coming back after plugging a microphone in should be enough.
+    const focused = () => void session.editor.recheckDevices();
+    window.addEventListener("focus", focused);
 
     const offClose = Events.On("shell:close-requested", () => {
       navigationGeneration++;
@@ -611,6 +614,7 @@
       offSettings();
       offTask();
       window.removeEventListener("keydown", commandKey);
+      window.removeEventListener("focus", focused);
       offClose();
       offHidden();
       offAboutVisibility();
