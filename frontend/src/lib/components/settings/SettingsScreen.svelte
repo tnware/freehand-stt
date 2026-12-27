@@ -1,8 +1,8 @@
 <script lang="ts">
-  import LocalRuntimeSetupChoice from "./LocalRuntimeSetupChoice.svelte";
+  import LocalSetup from "$lib/components/runtimes/LocalSetup.svelte";
+  import ServerSetupCard from "./ServerSetupCard.svelte";
   import { Role } from "$bindings/compatibility";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
-  import StatusBadge from "$lib/components/common/StatusBadge.svelte";
   import { SETTINGS_NAVIGATION, SETTINGS_SECTIONS } from "$lib/navigation";
   import VocabularySection from "./sections/VocabularySection.svelte";
   import { setContext, tick, untrack } from "svelte";
@@ -14,8 +14,9 @@
   import * as WindowingService from "$bindings/windowing/service";
   import SavedConnectionPicker from "$lib/components/settings/SavedConnectionPicker.svelte";
   import { Purpose } from "$bindings/savedconnection";
+  import { localSetupOptions } from "$lib/utils/localSetupPlan";
+  import { connectionCanServe } from "$lib/utils/connectionSetup";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
-  import XIcon from "@lucide/svelte/icons/x";
   import { Button } from "$lib/components/ui/button";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import Notifications from "$lib/components/shell/Notifications.svelte";
@@ -33,7 +34,7 @@
   import { sectionByID } from "$lib/navigation";
   import type { SettingsSectionID } from "$lib/navigation";
   import type { Session } from "$lib/stores/session.svelte";
-  import { State, FileTranscriptionPhase } from "$lib/state";
+  import { State, FileTranscriptionPhase, type Settings } from "$lib/state";
   import type { Message } from "$lib/utils/messages";
   import { shortcutCapture } from "$lib/stores/shortcutCapture.svelte";
 
@@ -47,7 +48,6 @@
     onRevealSection,
     navigationRef = $bindable(null),
     onClose,
-    onCloseSidebar,
     onOpenRuntimes = onClose,
     onSaved = () => {},
     saveReturnsToTask = false,
@@ -65,7 +65,7 @@
     session: Session;
     visible?: boolean;
     active: SettingsSectionID;
-    /** Render contextual configuration within the secondary sidebar. */
+    /** Render contextual configuration beside the workflow list. */
     inspector?: boolean;
     searchAllSettings?: boolean;
     sections?: SettingsSectionID[];
@@ -73,10 +73,10 @@
     onRevealSection?: (section: SettingsSectionID) => void;
     navigationRef?: HTMLElement | null;
     onClose: () => void;
-    onCloseSidebar?: () => void;
     /** Leaves configuration for the runtime pane on the rail. */
     onOpenRuntimes?: () => void;
-    onSaved?: () => void;
+    /** `finished` is true when this save gave the workflow its first model. */
+    onSaved?: (finished: boolean) => void;
     saveReturnsToTask?: boolean;
     decisionOpen?: boolean;
     onNavigate?: (section: SettingsSectionID) => void;
@@ -92,41 +92,28 @@
   const SPLIT_TERMS = /[\r\n,]/;
   const uid = $props.id();
   const workbench = getWorkbenchLayout();
-  const inspectorPanelID = `${uid}-inspector-content`;
-  const inspectorSections = $derived(
-    (sections ?? SETTINGS_SECTIONS.map((entry) => entry.id))
-      .filter((id) => id !== "local-runtime")
-      .map(sectionByID),
-  );
-  const inspectorLabels: Partial<Record<SettingsSectionID, string>> = {
-    "voice-transcription": "Transcription",
-    server: "Transcription",
-    speech: "Speech",
-    general: "Delivery",
-  };
-  function inspectorTabID(id: SettingsSectionID) {
-    return `${uid}-inspector-${id}`;
-  }
   function sectionLabel(id: SettingsSectionID) {
-    return inspector && id === "general"
-      ? "Transcript delivery"
-      : sectionByID(id).label;
+    if (!inspector) return sectionByID(id).label;
+    // Match the names the workflow list gives these pages.
+    return (
+      {
+        "voice-transcription": "Transcription",
+        server: "Transcription",
+        audio: "Microphone",
+        general: "Text delivery",
+        speech: "Voice and speed",
+        history: "History settings",
+      } as Partial<Record<SettingsSectionID, string>>
+    )[id] ?? sectionByID(id).label;
   }
   const section = $derived(sectionByID(active));
   const sectionTitle = $derived(sectionLabel(active));
-  const sectionBlurb = $derived(
-    inspector && active === "general"
-      ? "Choose how completed microphone transcripts reach your application."
-      : section.blurb,
-  );
   const sharedNote = $derived(
     !inspector
       ? ""
       : active === "processing" || active === "vocabulary"
         ? "Changes apply to Voice and audio files."
-        : active === "overlay" || active === "general"
-          ? "These preferences are also available in Settings."
-          : "",
+        : "",
   );
   const vocabularyTermCount = $derived(
     (session.editor.draft?.vocabulary.terms ?? "")
@@ -162,6 +149,50 @@
             ? Purpose.Speech
             : null,
   );
+  // A selected server without a model cannot run anything, so the page says so
+  // instead of reporting that everything is saved.
+  function modelMissing(settings: Settings | null) {
+    if (!settings || !workflowPurpose) return false;
+    if (!settings.savedConnections.selected?.[workflowPurpose]) return false;
+    const target =
+      workflowPurpose === Purpose.Voice
+        ? settings.voiceTranscription
+        : workflowPurpose === Purpose.Cleanup
+          ? settings.postProcessing
+          : workflowPurpose === Purpose.Speech
+            ? settings.textToSpeech
+            : settings;
+    if (target.managedInstanceID || target.model.trim()) return false;
+    const profiles =
+      workflowPurpose === Purpose.Cleanup
+        ? settings.compatibilityProfiles.postProcessing
+        : workflowPurpose === Purpose.Speech
+          ? settings.compatibilityProfiles.speech
+          : settings.compatibilityProfiles.transcription;
+    return !profiles?.find((p) => p.id === target.compatibilityProfile)
+      ?.capabilities.serverLoadedModel;
+  }
+  const needsModel = $derived(modelMissing(session.editor.draft));
+  const modelFieldID = $derived(
+    active === "voice-transcription"
+      ? "voice-model"
+      : active === "server"
+        ? "model"
+        : "",
+  );
+  $effect(() => {
+    if (!visible || !modelFieldID || editingDisabled) return;
+    if (!untrack(() => modelMissing(session.editor.applied))) return;
+    const id = modelFieldID;
+    void tick().then(() => {
+      // Never take focus from something the user is already using.
+      if (document.activeElement && document.activeElement !== document.body)
+        return;
+      contentPane
+        ?.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
+        ?.focus({ preventScroll: true });
+    });
+  });
   $effect(() => {
     const purpose = workflowPurpose;
     const id =
@@ -232,26 +263,6 @@
     if (visible && contentKey)
       contentPane?.scrollTo({ top: 0, left: 0, behavior: "instant" });
   });
-  $effect(() => {
-    if (!inspector || !visible || !navigationRef) return;
-    const navigation = navigationRef;
-    const id = inspectorTabID(active);
-    let cancelled = false;
-    void tick().then(() => {
-      if (cancelled) return;
-      navigation
-        .querySelector<HTMLElement>(`#${CSS.escape(id)}`)
-        ?.scrollIntoView({
-          block: "nearest",
-          inline: "nearest",
-          behavior: "instant",
-        });
-    });
-    return () => {
-      cancelled = true;
-    };
-  });
-
   let pendingConnectionAction = $state<(() => void) | null>(null);
   export function blocksNavigation(): boolean {
     return pendingConnectionAction !== null;
@@ -309,35 +320,12 @@
     active = id;
     if (id === "audio") void session.editor.refreshDevices();
   }
-  async function moveInspectorSection(event: KeyboardEvent, index: number) {
-    const count = inspectorSections.length;
-    if (
-      !count ||
-      !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
-    )
-      return;
-    event.preventDefault();
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? count - 1
-          : (index + (event.key === "ArrowRight" ? 1 : -1) + count) % count;
-    const target = inspectorSections[next].id;
-    selectSection(target);
-    await tick();
-    navigationRef
-      ?.querySelector<HTMLButtonElement>(
-        `#${CSS.escape(inspectorTabID(target))}`,
-      )
-      ?.focus();
-  }
-
   async function saveSettings() {
     if (editingDisabled) return;
+    const finished = modelMissing(session.editor.applied) && !needsModel;
     if (await session.editor.save()) {
       shortcutCapture.markSaved();
-      onSaved();
+      onSaved(finished);
     } else await revealValidationIssue();
   }
 
@@ -379,11 +367,10 @@
 <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
   {#if !inspector}<SettingsNav
       {searchAllSettings}
-      onOpenChain={onClose}
       counts={{
         connections:
           session.editor.draft?.savedConnections.entries?.length ?? 0,
-        vocabulary: vocabularyTermCount,
+        ...(vocabularyTermCount ? { vocabulary: vocabularyTermCount } : {}),
       }}
       {active}
       {sections}
@@ -393,66 +380,14 @@
     />{/if}
 
   <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-    {#if inspector && inspectorSections.length > 1}
-      <nav
-        bind:this={navigationRef}
-        aria-label="Context settings"
-        class="inspector-navigation workbench-header min-w-0 gap-1 pl-0 pr-2"
-      >
-        <div
-          role="tablist"
-          aria-label="Context settings"
-          class="inspector-tabs min-w-0 flex-1"
-        >
-          {#each inspectorSections as item, index (item.id)}
-            <button
-              id={inspectorTabID(item.id)}
-              type="button"
-              role="tab"
-              aria-label={`${sectionLabel(item.id)} settings`}
-              aria-selected={active === item.id}
-              aria-controls={inspectorPanelID}
-              tabindex={active === item.id ||
-              (!inspectorSections.some((entry) => entry.id === active) &&
-                index === 0)
-                ? 0
-                : -1}
-              title={sectionLabel(item.id)}
-              class="workbench-tab px-1"
-              onclick={() => selectSection(item.id)}
-              onkeydown={(event) => void moveInspectorSection(event, index)}
-              >{inspectorLabels[item.id] ?? item.label}</button
-            >
-          {/each}
-        </div>
-        {#if onCloseSidebar}
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            class="shrink-0"
-            aria-label="Close secondary sidebar"
-            title="Close sidebar"
-            disabled={editingDisabled}
-            onclick={onCloseSidebar}
-            ><XIcon class="size-4" aria-hidden="true" /></Button
-          >
-        {/if}
-      </nav>
-    {/if}
     <div
       bind:this={contentPane}
       style:scroll-padding-top={`${headingHeight + 16}px`}
-      class="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 {inspector
-        ? 'px-3'
-        : 'px-5'}"
+      class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6"
     >
       <section
-        id={inspector ? inspectorPanelID : undefined}
-        role={inspector && inspectorSections.length > 1
-          ? "tabpanel"
-          : undefined}
         aria-labelledby="settings-section-title"
-        class="@container flex w-full flex-col gap-3"
+        class="settings-page @container"
       >
         <PaneHeader
           title={sectionTitle}
@@ -460,32 +395,10 @@
           headingID="settings-page-heading"
           focusable
           bind:height={headingHeight}
-          class="sticky top-0 z-10 bg-background {inspector
-            ? '-mx-3 h-[34px]'
-            : '-mx-5'}"
-        >
-          {#snippet actions()}
-            {#if inspector && inspectorSections.length <= 1 && onCloseSidebar}
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                class="shrink-0"
-                aria-label="Close secondary sidebar"
-                title="Close sidebar"
-                disabled={editingDisabled}
-                onclick={onCloseSidebar}
-                ><XIcon class="size-4" aria-hidden="true" /></Button
-              >
-            {/if}
-          {/snippet}
-        </PaneHeader>
-        <p class="content-meta max-w-2xl">
-          {sectionBlurb}
-        </p>
+          class="sticky top-0 z-10 -mx-5 bg-background"
+        />
         {#if sharedNote}
-          <p class="text-xs leading-5 text-muted-foreground">
-            <span class="font-medium">Shared</span> · {sharedNote}
-          </p>
+          <p class="form-help max-w-none pt-2 pb-1">{sharedNote}</p>
         {/if}
         <h2
           id="settings-section-title"
@@ -520,13 +433,67 @@
         {/if}
 
         <fieldset
-          class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
+          class="settings-stack m-0 border-0 p-0"
           aria-label="Settings fields"
           disabled={editingDisabled}
           inert={quickSavePending}
         >
           {#if session.editor.draft}
-            {#if active === "voice-transcription" || active === "server" || active === "processing" || active === "speech"}
+            {@const servers = session.editor.draft.savedConnections.entries?.some(
+              (entry) =>
+                !entry.builtIn &&
+                !!workflowPurpose &&
+                (entry.uses?.includes(workflowPurpose) ||
+                  // Saved for another workflow, and able to do this one too.
+                  (!!session.editor.applied &&
+                    connectionCanServe(
+                      session.editor.applied,
+                      entry,
+                      workflowPurpose,
+                    ))),
+            )}
+            {@const unset =
+              !!workflowPurpose &&
+              !session.editor.draft.savedConnections.selected?.[workflowPurpose]}
+            {@const localTask =
+              active === "processing"
+                ? "cleanup"
+                : active === "speech"
+                  ? "speech"
+                  : active === "server"
+                    ? "file"
+                    : "voice"}
+            <!-- Not every computer can run a model for every task. -->
+            {@const canRunHere =
+              session.localSetup.phase !== "idle" ||
+              localSetupOptions(session.runtime.providers, localTask).length > 0}
+            {#if unset && workflowPurpose}
+              <!-- Finishing also turns the feature on: that is why it was chosen. -->
+              <div class="space-y-2.5 pb-3">
+                {#if canRunHere}<h3 class="content-section-title">
+                  Run {active === "processing"
+                    ? "cleanup"
+                    : active === "speech"
+                      ? "text to speech"
+                      : "transcription"} on this computer
+                </h3>
+                <LocalSetup
+                  {session}
+                  task={localTask}
+                  disabled={editingDisabled}
+                  label="Local setup"
+                />{/if}
+                <h3 class={["content-section-title", canRunHere && "pt-4"]}>
+                  {canRunHere ? "Or use a server" : "Use a server"}
+                </h3>
+                {#if !servers}{#key workflowPurpose}<ServerSetupCard
+                      {session}
+                      purpose={workflowPurpose}
+                      disabled={editingDisabled}
+                    />{/key}{/if}
+              </div>
+            {/if}
+            {#if workflowPurpose && (!unset || servers)}
               <SavedConnectionPicker
                 runtimeInstances={session.runtime.instances}
                 catalog={session.editor.draft.savedConnections}
@@ -584,30 +551,6 @@
                   })}
               />
             {/if}
-            {#if (active === "processing" || active === "speech") && workflowPurpose && !session.editor.draft.savedConnections.selected?.[workflowPurpose]}
-              <LocalRuntimeSetupChoice
-                providers={session.runtime.providers}
-                role={active === "processing"
-                  ? Role.PostProcessing
-                  : Role.Speech}
-                label={active === "processing" ? "cleanup" : "speech"}
-                disabled={editingDisabled}
-                onOpen={(providerID) =>
-                  withSavedSettings(() => {
-                    if (workbench) {
-                      workbench.runtimeProviderID = providerID ?? "";
-                      workbench.runtimeInstanceID = "";
-                      workbench.runtimeSetupIntent = providerID
-                        ? {
-                            providerID,
-                            purpose: active === "speech" ? "speech" : "cleanup",
-                          }
-                        : null;
-                    }
-                    selectSection("local-runtime");
-                  })}
-              />
-            {/if}
             {#if active === "local-runtime"}
               <!-- The runtime inventory has a place of its own on the rail, with
                  room for the model table and the process output drawer. One
@@ -615,16 +558,15 @@
                  rendering a second, smaller copy here. -->
               <div class="border-y border-hairline py-3">
                 <p class="text-[13px] text-secondary-foreground">
-                  Local runtimes have their own place, alongside the workflows
-                  on the rail. Install and remove engines, pick models, and read
-                  process output there.
+                  Local models have their own page. Download, switch and remove
+                  them there.
                 </p>
                 <Button class="mt-3" size="sm" onclick={onOpenRuntimes}
-                  >Open Local runtime</Button
+                  >Open Local models</Button
                 >
               </div>
             {:else if active === "connections"}
-              <Button onclick={browseConnections}>Open connections</Button>
+              <Button onclick={browseConnections}>Open Servers</Button>
             {:else if active === "voice-transcription"}
               {#if session.editor.draft.savedConnections.selected?.voice}
                 <VoiceTranscriptionSettings
@@ -799,30 +741,32 @@
     </div>
 
     <div
-      class="flex min-h-11 shrink-0 flex-wrap items-center justify-end gap-2 border-t border-hairline py-2 {inspector
-        ? 'px-3'
-        : 'px-5'}"
+      class="flex min-h-11 shrink-0 flex-wrap items-center justify-end gap-2 border-t border-hairline px-5 py-2"
     >
       {#if session.editor.draft}
         <span
-          class="figure mr-auto flex items-center gap-2 text-xs font-medium text-muted-foreground {inspector
-            ? 'w-full'
-            : ''}"
+          class="mr-auto flex items-center gap-2 text-xs text-muted-foreground"
           aria-live="polite"
           aria-atomic="true"
         >
-          <StatusBadge
-            tone={dirty || editingDisabled ? "accent" : "success"}
-            dot
-          >
+          <span
+            class="save-dot"
+            data-pending={dirty || editingDisabled || needsModel
+              ? ""
+              : undefined}
+            aria-hidden="true"
+          ></span>
+          <span>
             {quickSavePending
               ? "Applying quick settings…"
               : session.editor.saving
                 ? "Saving changes…"
-                : dirty
-                  ? "Unsaved changes"
-                  : "All changes saved"}
-          </StatusBadge>
+                : needsModel
+                  ? "Choose a model to finish setting this up"
+                  : dirty
+                    ? "Unsaved changes"
+                    : "All changes saved"}
+          </span>
         </span>
         {#if session.editor.runtimeDirty && active !== "connections"}
           <Button
@@ -865,7 +809,7 @@
   open={pendingConnectionAction !== null}
   busy={editingDisabled}
   title="Save settings before continuing?"
-  description="Your model and task edits have not been applied. Save them for the current connection, or discard them before continuing."
+  description="Your model and task edits have not been applied. Save them, or discard them before continuing."
   error={session.messages.error}
   discardLabel="Discard and continue"
   discardVariant="secondary"
@@ -876,19 +820,21 @@
 />
 
 <style>
-  .inspector-navigation {
-    height: auto;
-    align-items: flex-start;
+  .settings-page {
+    display: flex;
+    width: 100%;
+    max-width: var(--settings-measure, 52rem);
+    flex-direction: column;
+    gap: 12px;
   }
-
-  .inspector-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .save-dot {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: var(--success);
   }
-
-  .inspector-tabs .workbench-tab {
-    min-height: 32px;
-    white-space: normal;
-    overflow-wrap: anywhere;
+  .save-dot[data-pending] {
+    background: var(--warning);
   }
 </style>

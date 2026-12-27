@@ -242,7 +242,7 @@ func (s *Service) runFileTranscription(ctx context.Context, generation uint64, f
 		if s.fileStatus.Generation == generation {
 			s.fileStatus.Phase = FileTranscriptionProcessing
 			s.replaceFileTranscriptLocked(text)
-			s.fileStatus.Message = "Post-processing transcript"
+			s.fileStatus.Message = "Cleaning up the transcript"
 			status := s.snapshotFileStatusLocked()
 			changed := s.fileChanged
 			s.fileMu.Unlock()
@@ -319,13 +319,13 @@ func (s *Service) runFileTranscription(ctx context.Context, generation uint64, f
 		s.fileStatus.BytesUploaded = s.fileStatus.FileSize
 		s.replaceFileTranscriptLocked(text)
 		if processingFallback {
-			s.fileStatus.Message = "Transcription complete; post-processing failed, using raw text"
+			s.fileStatus.Message = "Transcription complete. Cleanup was not available, so this is the original text. If its model is still starting, try again in a moment."
 			if processingFallbackKind == "unsupported_language" {
-				s.fileStatus.Message = "Transcription complete; S1-mini skipped (English only), using raw text"
+				s.fileStatus.Message = "Transcription complete. S1-mini cleans up English only, so this is the original text."
 			} else if processingFallbackKind == "timeout" {
-				s.fileStatus.Message = "Transcription complete; post-processing timed out, using raw text"
+				s.fileStatus.Message = "Transcription complete. Cleanup took too long, so this is the original text."
 			} else if processingFallbackKind == "incomplete_response" {
-				s.fileStatus.Message = "Transcription complete; post-processing reached the output limit, using raw text"
+				s.fileStatus.Message = "Transcription complete. Cleanup reached its output limit, so this is the original text."
 			}
 		} else if text == "" {
 			s.fileStatus.Message = "No speech detected"

@@ -20,7 +20,7 @@ export function liveInsertionUnavailableReason(settings: Settings): string {
   )
     return "Requires NeMo-Speech.cpp with the Nemotron 3.5 streaming profile.";
   if (!voice.realtime)
-    return "Enable Realtime transcription in Voice settings first.";
+    return "Enable Realtime transcription on the Transcription page first.";
   return "";
 }
 

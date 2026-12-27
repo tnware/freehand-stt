@@ -128,7 +128,7 @@ func Default() Settings {
 			BaseURL:              "",
 			Preset:               PostProcessingPresetGeneric,
 			SystemPrompt:         DefaultPostProcessingInstruction,
-			Styling:              "semi-casual", Structure: "prose", Context: "general",
+			Styling:              "semi-formal", Structure: "prose", Context: "general",
 			TimeoutSeconds: DefaultPostProcessingTimeoutSeconds,
 		},
 		TextToSpeech: TextToSpeechSettings{

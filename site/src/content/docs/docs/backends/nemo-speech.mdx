@@ -39,17 +39,17 @@ the same process**.
 Managed setup lets you select Nemotron or Parakeet plus optional MagpieTTS.
 For a manual server, set the model paths in [YAML configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.1.0/config/server.example.yaml)
 and follow [engine and listener configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.1.0/docs/server.md#engine-and-listener-configuration).
-Freehand's Connections select how tasks use that server; they do not load extra
+Your saved servers select how tasks use that server; they do not load extra
 models on a remote server.
 
 ## Connect Freehand
 
 <Steps>
 
-1. Open **Connections** and choose **Add connection**.
-2. Choose **NeMo-Speech.cpp**, name the connection, and enable the uses you need: **Voice transcription**, **Audio-file transcription**, and **Text to speech**.
-3. Enter the HTTP API root, such as `http://127.0.0.1:8088/v1` for a local server on port 8088. Enable **Allow HTTP for this connection** when using HTTP on a trusted network; add authentication if required by the server.
-4. Save the connection, then open **Model → Model options** in Voice transcription,
+1. Open **Servers** and choose **Add server**.
+2. Choose **NeMo-Speech.cpp** as the server type and enable the uses you need: **Voice transcription**, **Audio-file transcription**, and **Text to speech**.
+3. Enter the HTTP API root, such as `http://127.0.0.1:8088/v1` for a local server on port 8088. For `http://` to another computer on a trusted network, turn on **Allow an unencrypted connection**; add authentication if required by the server.
+4. Save the connection, then open **Transcription** in Voice transcription,
    Audio file, or Text to speech and select that connection.
 5. Check the connection and select the model loaded on the server. Choose **Nemotron 3.5 ASR streaming** or **Parakeet TDT v3** for transcription, and **MagpieTTS Multilingual 357M** for speech generation. Save the workflow settings.
 

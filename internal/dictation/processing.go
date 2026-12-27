@@ -15,6 +15,12 @@ import (
 	"go.tnw.sh/freehand/inference"
 )
 
+// Outcomes other features react to. Compare these, never the text itself.
+const (
+	CleanupEmptyMessage       = "Cleanup removed everything as filler or noise"
+	CleanupUnavailableMessage = "Cleanup was not available. Original text used."
+)
+
 func (c *recorder) completeStopped(work *stoppedRecording) error {
 	gen := work.generation
 	ctx := work.context
@@ -147,7 +153,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 	if cfg.PostProcessing.Enabled {
 		completionState = PostProcessing
 		c.status.State = PostProcessing
-		c.status.Message = "Post-processing transcript"
+		c.status.Message = "Cleaning up the transcript"
 		s = c.status
 	}
 	c.mu.Unlock()
@@ -191,7 +197,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 				if c.status.Generation == gen && c.status.State == PostProcessing {
 					delete(c.targets, gen)
 					c.cancelWorkLocked()
-					c.status = Status{State: Idle, Generation: gen, Message: "Post-processing removed filler or noise"}
+					c.status = Status{State: Idle, Generation: gen, Message: CleanupEmptyMessage}
 					s = c.status
 					c.mu.Unlock()
 					c.publish(s)
@@ -252,13 +258,13 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 		c.status = Status{State: Failed, Generation: gen, Message: insertion.CopyRequiredMessage(e), CanCopy: true}
 		outcome = history.HistoryFailed
 	} else if processingFallback {
-		message := "Post-processing failed; raw transcript used"
+		message := CleanupUnavailableMessage
 		if processingFallbackKind == "unsupported_language" {
-			message = "S1-mini skipped: English only; raw transcript used"
+			message = "S1-mini cleans up English only. Original text used."
 		} else if processingFallbackKind == "timeout" {
-			message = "Post-processing timed out; raw transcript used"
+			message = "Cleanup took too long. Original text used."
 		} else if processingFallbackKind == "incomplete_response" {
-			message = "Post-processing reached the output limit; raw transcript used"
+			message = "Cleanup reached its output limit. Original text used."
 		}
 		c.status = Status{State: Idle, Generation: gen, Message: message}
 	} else if automatic {

@@ -140,7 +140,7 @@ budget.
 | --- | --- |
 | Base URL ends in `/v1` | Endpoint joining preserves that prefix without duplication |
 | HTTPS | Required by default |
-| Plain HTTP | Requires **Allow HTTP for this connection** in saved/currently tested settings; audio and credentials travel without transport encryption |
+| Plain HTTP | Allowed for a server on this computer. Any other address requires **Allow an unencrypted connection**; audio and credentials travel without transport encryption |
 | Redirects | Every inference and metadata call rejects 301, 302, 303, 307, and 308 without a second request or retry |
 
 Redirect rejection includes same-origin redirects and HTTPS-to-HTTP downgrades,
@@ -294,7 +294,7 @@ Structure: prose | lists
 Context: general | email
 ```
 
-The default is `semi-casual/prose/general`; `balanced` is not a trained S1-mini v1
+Freehand starts with `semi-formal/prose/general`; `balanced` is not a trained S1-mini v1
 value.
 
 :::caution[S1-mini requires thinking disabled]

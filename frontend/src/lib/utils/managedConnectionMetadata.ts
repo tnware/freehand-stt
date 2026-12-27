@@ -51,18 +51,18 @@ export function managedConnectionMetadata(
       stopping,
     ]),
     label: starting
-      ? "Starting runtime"
+      ? "Starting the local model"
       : stopping
-        ? "Stopping runtime"
+        ? "Stopping the local model"
         : state === "loading"
-          ? "Reading runtime status"
-          : "Runtime unavailable",
+          ? "Checking the local model"
+          : "The local model is not running",
     detail: starting
-      ? "Waiting for model loading and warm-up. The connection will be checked when the runtime is ready."
+      ? "The model is loading."
       : stopping
-        ? "The connection will be checked after the runtime starts again."
+        ? "It can be started again once it has stopped."
         : state === "loading"
-          ? "Waiting for the local runtime status."
-          : "Start the selected local runtime to check its connection.",
+          ? "Reading its status."
+          : "Start it to use it here.",
   };
 }

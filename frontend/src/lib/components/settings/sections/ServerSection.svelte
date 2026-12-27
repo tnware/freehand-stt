@@ -11,7 +11,6 @@
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
   import ValueRow from "$lib/components/settings/ValueRow.svelte";
   import ValueInput from "$lib/components/settings/ValueInput.svelte";
-  import { Badge } from "$lib/components/ui/badge";
   import {
     PostProcessingPreset,
     type Settings,
@@ -139,7 +138,7 @@
   </ValueRow>
 
   {#if settings.postProcessing.enabled && settings.postProcessing.preset === PostProcessingPreset.PostProcessingPresetS1Mini}
-    <p class="px-5 pb-3 text-xs leading-relaxed text-muted-foreground">
+    <p class="form-note">
       S1-mini cleanup is English only. Non-English selections or detected
       results keep the raw transcript. When no language is known, S1-mini runs
       assuming English. Choose custom cleanup or turn cleanup off for other
@@ -177,6 +176,6 @@
         oninput={updateFileTimeoutMinutes}
       />
     {/snippet}
-    {#snippet action()}<Badge variant="outline">minutes</Badge>{/snippet}
+    {#snippet action()}minutes{/snippet}
   </ValueRow>
 </RequestSettings>

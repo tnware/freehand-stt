@@ -1,7 +1,7 @@
 <script lang="ts">
   import Disclosure from "$lib/components/common/Disclosure.svelte";
   import { Badge } from "$lib/components/ui/badge";
-  import * as Card from "$lib/components/ui/card";
+  import SettingsCard from "./SettingsCard.svelte";
   import * as Field from "$lib/components/ui/field";
   import { Textarea } from "$lib/components/ui/textarea";
   import S1MiniControls from "$lib/components/settings/S1MiniControls.svelte";
@@ -28,15 +28,7 @@
   const controlLine = $derived(s1MiniControlLine(processor));
 </script>
 
-<Card.Root size="sm">
-  <Card.Header>
-    <Card.Title>S1-mini request profile</Card.Title>
-    <Card.Description>
-      Use S1-mini's built-in instruction with the supported style, structure,
-      and context choices.
-    </Card.Description>
-  </Card.Header>
-  <Card.Content class="flex flex-col gap-3">
+<SettingsCard title="S1-mini cleanup">
     <S1MiniControls
       {processor}
       {profile}
@@ -44,13 +36,11 @@
       {disabled}
       {onChange}
     />
-
-    <p class="text-xs leading-relaxed text-muted-foreground">
-      To write your own custom instruction, choose Generic in the Model profile
-      menu.
-    </p>
-
-    <Disclosure title="S1-mini request details" compact>
+  <p class="form-note">
+    Uses S1-mini’s built-in instruction. To write your own, choose Generic as
+    the model profile.
+  </p>
+    <Disclosure title="S1-mini request details">
       <Field.Group class="gap-4">
         <Field.Field data-disabled={disabled}>
           <div class="flex items-center justify-between gap-3">
@@ -89,5 +79,4 @@
         </Field.Field>
       </Field.Group>
     </Disclosure>
-  </Card.Content>
-</Card.Root>
+</SettingsCard>

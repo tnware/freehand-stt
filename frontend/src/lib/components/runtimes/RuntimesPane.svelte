@@ -1,15 +1,10 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
-  import {
-    runtimeSetupGuidance,
-    type RuntimeSetupIntent,
-  } from "$lib/utils/runtimeSetupIntent";
   import type { WorkflowPane } from "$lib/panes";
   import {
-    runtimeWorkflowConnection,
-    runtimeWorkflowTargets,
-    runtimeUseBlockReason,
-  } from "$lib/utils/runtimeWorkflowUse";
+    localSetupOptions,
+    providerTask,
+    type LocalSetupTask,
+  } from "$lib/utils/localSetupPlan";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import RuntimeStatus from "$lib/components/common/RuntimeStatus.svelte";
   import CpuIcon from "@lucide/svelte/icons/cpu";
@@ -21,24 +16,20 @@
   import RuntimeDetail from "./RuntimeDetail.svelte";
   import { Button } from "$lib/components/ui/button";
   import { runtimePresentation } from "$lib/utils/managedRuntime";
-  import { runtimeSidebarContext } from "$lib/utils/runtimeSidebar";
+  import { runtimePurpose } from "$lib/utils/runtimeSidebar";
   import type { Session } from "$lib/stores/session.svelte";
 
   let {
     session,
     onOpenConnections,
     workflow = "voice",
-    onUseRuntime,
-    onReturnToWorkflow,
-    onReturnToSetup,
+    onOpenTask,
     workBusy = false,
   }: {
     session: Session;
     onOpenConnections: () => void;
     workflow?: WorkflowPane;
-    onUseRuntime?: (instanceID: string) => Promise<boolean>;
-    onReturnToWorkflow?: () => void;
-    onReturnToSetup?: (section: "speech" | "processing") => void;
+    onOpenTask: (task: LocalSetupTask) => void;
     workBusy?: boolean;
   } = $props();
   const workbench = getWorkbenchLayout();
@@ -47,10 +38,22 @@
   const runtime = $derived(session.runtime);
   let selected = $state("");
   let recoveryID = $state("");
-  let setupIntent = $state<RuntimeSetupIntent | null>(null);
 
+  const task = $derived<LocalSetupTask>(
+    workflow === "file" ? "file" : "voice",
+  );
+  const recommended = $derived(
+    localSetupOptions(runtime.providers, "voice")[0]?.provider.id,
+  );
+  // The engine to start with leads; the rest keep their catalog order.
+  const providers = $derived(
+    runtime.providers.toSorted(
+      (a, b) =>
+        Number(b.id === recommended) - Number(a.id === recommended),
+    ),
+  );
   const rows = $derived(
-    runtime.providers.map((entry) => {
+    providers.map((entry) => {
       const installations = runtime.instances
         .filter((item) => item.instance.provider === entry.id)
         .toSorted((a, b) => a.instance.id.localeCompare(b.instance.id));
@@ -68,21 +71,22 @@
         instance,
         view,
         problem: runtime.errorFor(id) || view.error,
-        context: runtimeSidebarContext(entry, instance),
+        model: entry.models?.find(
+          (model) => model.id === instance?.instance.model,
+        )?.name,
       };
     }),
   );
 
-  // Land on something real: a running runtime first, then anything installed.
+  // Land on something real: a running runtime first, then anything installed,
+  // then the engine recommended for speech on this computer.
   const active = $derived(
     rows.find((row) => row.entry.id === selected)?.entry.id ||
       rows.find((row) => row.instance?.status.state === "running")?.entry.id ||
       rows.find((row) => row.instance)?.entry.id ||
+      recommended ||
       rows[0]?.entry.id ||
       "",
-  );
-  const setupPurpose = $derived(
-    setupIntent?.providerID === active ? setupIntent.purpose : undefined,
   );
 
   // Retain that selection: stopping one provider must not move the user to
@@ -90,16 +94,7 @@
   $effect(() => {
     const requestedID = workbench?.runtimeInstanceID;
     const requestedProviderID = workbench?.runtimeProviderID;
-    const requestedSetup = workbench?.runtimeSetupIntent;
-    if (
-      runtime.loading &&
-      (requestedID || requestedProviderID || requestedSetup)
-    )
-      return;
-    if (requestedID || requestedProviderID || requestedSetup) {
-      setupIntent = requestedSetup ?? null;
-      if (workbench) workbench.runtimeSetupIntent = null;
-    }
+    if (runtime.loading && (requestedID || requestedProviderID)) return;
     if (requestedID) {
       if (runtime.loading) return;
       const requested = runtime.statusFor(requestedID);
@@ -111,7 +106,6 @@
         // A provider hint accompanying an exact installation is part of the
         // same request, not a second request to select the first installation.
         workbench.runtimeProviderID = "";
-        selectionGeneration++;
         selected = requested.instance.provider;
         recoveryID = requestedID;
         return;
@@ -122,7 +116,6 @@
       if (runtime.loading) return;
       workbench.runtimeProviderID = "";
       if (rows.some((row) => row.entry.id === requestedProvider)) {
-        selectionGeneration++;
         selected = requestedProvider;
         recoveryID = "";
         return;
@@ -140,115 +133,6 @@
     providerRows.find((row) => row.instance.id === recoveryID) ??
       providerRows[0],
   );
-  const currentContext = $derived.by(() => {
-    if (!current) return null;
-    const pending = runtime.pendingFor(
-      currentInstance?.instance.id ?? current.entry.id,
-    );
-    const problem = runtime.errorFor(
-      currentInstance?.instance.id ?? current.entry.id,
-    );
-    const general = runtimeSidebarContext(
-      current.entry,
-      currentInstance,
-      pending,
-      problem,
-    );
-    if (!setupPurpose) return general;
-    const setup = runtimeSetupGuidance(
-      setupPurpose,
-      current.entry,
-      currentInstance,
-      pending,
-      problem,
-    );
-    return {
-      ...general,
-      model: setup.selected
-        ? {
-            label: `Selected ${setup.label} model`,
-            name: setup.selected.name,
-            id: setup.selected.id,
-          }
-        : {
-            label: `${setup.label === "speech" ? "Speech" : "Cleanup"} model`,
-            name: "No model selected",
-            id: "",
-          },
-      speechModel: null,
-      heading: `Local ${setup.label} setup`,
-      next: setup.next,
-      detail: setup.detail,
-    };
-  });
-  const workflowTarget = $derived(runtimeWorkflowTargets[workflow]);
-  const workflowConnection = $derived(
-    currentInstance
-      ? runtimeWorkflowConnection(
-          session,
-          currentInstance.instance.id,
-          workflow,
-        )
-      : undefined,
-  );
-  const workflowSelected = $derived(
-    !!workflowConnection &&
-      session.editor.applied?.savedConnections.selected?.[
-        workflowTarget.purpose
-      ] === workflowConnection.id,
-  );
-  const useBlockReason = $derived(runtimeUseBlockReason(session, workBusy));
-  let usePending = $state(false);
-  let useError = $state("");
-  let alive = true;
-  let selectionGeneration = 0;
-  const selectionKey = $derived(
-    `${workflow}/${currentInstance?.instance.id ?? ""}`,
-  );
-  $effect(() => {
-    selectionKey;
-    selectionGeneration++;
-    useError = "";
-  });
-  onDestroy(() => {
-    alive = false;
-  });
-  async function useForWorkflow() {
-    if (
-      !currentInstance ||
-      !workflowConnection ||
-      !onUseRuntime ||
-      !onReturnToWorkflow ||
-      usePending ||
-      useBlockReason
-    )
-      return;
-    const id = currentInstance.instance.id;
-    const generation = selectionGeneration;
-    const origin = workflow;
-    useError = "";
-    usePending = true;
-    try {
-      const success = await onUseRuntime(id);
-      // A newer provider choice or leaving Runtimes must not be undone by an
-      // older save response. Selection itself stays owned by SettingsEditor.
-      if (
-        !alive ||
-        generation !== selectionGeneration ||
-        workflow !== origin ||
-        currentInstance?.instance.id !== id
-      )
-        return;
-      if (success) onReturnToWorkflow();
-      else
-        useError = `Could not select this runtime for ${workflowTarget.label}. Review the error and try again.`;
-    } catch {
-      if (alive && generation === selectionGeneration)
-        useError = `Could not select this runtime for ${workflowTarget.label}. Try again.`;
-    } finally {
-      if (alive) usePending = false;
-    }
-  }
 </script>
 
 <!--
@@ -263,7 +147,7 @@
         ? 'h-full w-full'
         : 'w-[168px] min-[760px]:w-[252px]'}"
     >
-      <SidebarHeader title="Runtimes">
+      <SidebarHeader title="Local models">
         {#snippet actions()}
           <Button
             variant="ghost"
@@ -297,9 +181,7 @@
               ? 'border-primary bg-accent-wash-strong'
               : 'border-transparent'}"
             onclick={() => {
-              setupIntent = null;
-              selectionGeneration++;
-              selected = row.entry.id;
+                    selected = row.entry.id;
               recoveryID = "";
               if (workbench?.compact.current && workbench.compactPrimaryOpen)
                 workbench.closePrimary();
@@ -318,12 +200,16 @@
               >
               <span
                 class="block break-words text-xs text-ink-quiet [overflow-wrap:anywhere]"
-                title={`${row.context.model.label}: ${row.context.model.name}`}
               >
-                {row.context.model.label === "Recommended model"
-                  ? "Recommended: "
-                  : ""}{row.context.model.name}
+                {runtimePurpose(row.entry)}
               </span>
+              {#if row.model}<span
+                  class="block break-words text-xs text-ink-quiet [overflow-wrap:anywhere]"
+                  >{row.model}</span
+                >{:else if row.entry.id === recommended}<span
+                  class="block text-xs text-ink-quiet"
+                  >Recommended for this computer</span
+                >{/if}
               <span class="mt-0.5 block">
                 <RuntimeStatus
                   view={row.view}
@@ -348,7 +234,7 @@
           <p class="px-3 py-3 text-xs text-muted-foreground" role="status">
             {runtime.loading
               ? "Reading the inventory…"
-              : "No managed runtimes are available for this platform."}
+              : "No local models are available for this computer."}
           </p>
         {/if}
       </div>
@@ -361,82 +247,12 @@
         </p>
       {/if}
 
-      {#if currentContext}
-        <section
-          class="mt-2 space-y-3 border-t border-hairline px-3 pt-3 pb-4"
-          aria-label="Runtime setup summary"
-        >
-          <div>
-            <p class="content-kicker mb-1">{currentContext.model.label}</p>
-            <p
-              class="break-words text-[13px] font-medium text-foreground [overflow-wrap:anywhere]"
-              title={currentContext.model.id}
-            >
-              {currentContext.model.name}
-            </p>
-            {#if currentContext.speechModel}
-              <p class="mt-2 text-xs text-muted-foreground">
-                Selected speech model
-              </p>
-              <p
-                class="mt-0.5 break-words text-xs text-secondary-foreground [overflow-wrap:anywhere]"
-                title={currentContext.speechModel.id}
-              >
-                {currentContext.speechModel.name}
-              </p>
-            {/if}
-          </div>
-          <div>
-            <p class="content-kicker mb-1">{currentContext.heading}</p>
-            <p class="text-[13px] font-medium text-foreground">
-              {currentContext.next}
-            </p>
-            {#if currentContext.detail}
-              <p
-                class="mt-1 break-words text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
-              >
-                {currentContext.detail}
-              </p>
-            {/if}
-          </div>
-          {#if currentContext.binary}
-            <p
-              class="flex items-start gap-1.5 text-xs text-ink-quiet"
-              title="Installed runtime binary"
-            >
-              <CpuIcon class="mt-px size-3 shrink-0" aria-hidden="true" />
-              <span class="min-w-0 break-words">{currentContext.binary}</span>
-            </p>
-          {/if}
-        </section>
-      {/if}
     </div>
   </SidebarContribution>
 
   {#if current}
     <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-      {#snippet useAction()}
-        {#if !setupPurpose && workflowConnection && onUseRuntime && onReturnToWorkflow}
-          <Button
-            size="xs"
-            disabled={usePending || !!useBlockReason}
-            title={useBlockReason || undefined}
-            onclick={() => void useForWorkflow()}
-            >{usePending
-              ? "Selecting…"
-              : workflowSelected
-                ? `Open ${workflowTarget.label}`
-                : `Use for ${workflowTarget.label}`}</Button
-          >
-        {/if}
-      {/snippet}
       {#snippet recoveryNotice()}
-        {#if useError}<p
-            class="border-b border-hairline px-3 py-2 text-xs text-destructive"
-            role="alert"
-          >
-            {useError}
-          </p>{/if}
         {#if providerRows.length > 1}
           <div
             class="space-y-2 border-b border-warning/30 bg-warning/10 px-3 py-3"
@@ -454,9 +270,7 @@
                   aria-pressed={currentInstance?.instance.id ===
                     duplicate.instance.id}
                   onclick={() => {
-                    setupIntent = null;
-                    selectionGeneration++;
-                    recoveryID = duplicate.instance.id;
+                                      recoveryID = duplicate.instance.id;
                     if (
                       workbench?.compact.current &&
                       workbench.compactPrimaryOpen
@@ -471,40 +285,38 @@
       {/snippet}
       {#key `${current.entry.id}/${currentInstance?.instance.id ?? ""}`}
         <RuntimeDetail
-          {runtime}
+          {session}
           row={currentInstance}
           entry={current.entry}
           locked={workBusy || session.editor.saving || runtime.loading}
           {workBusy}
           {onOpenConnections}
-          connectionCatalog={session.editor.applied?.savedConnections}
           notice={recoveryNotice}
-          {useAction}
-          {setupPurpose}
-          {onReturnToSetup}
+          task={providerTask(current.entry, task)}
+          {onOpenTask}
         />
       {/key}
     </div>
   {:else}
     <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <PaneHeader title="Runtimes" icon={CpuIcon} />
+      <PaneHeader title="Local models" icon={CpuIcon} />
       <div
         class="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto p-5"
       >
         <div class="max-w-sm space-y-3">
           <p class="content-section-title" role="status">
             {runtime.loading
-              ? "Reading runtime inventory…"
+              ? "Reading local models…"
               : runtime.error
-                ? "Runtime inventory unavailable"
-                : "No managed runtimes available"}
+                ? "Local models could not be read"
+                : "No local models for this computer"}
           </p>
           <p class="content-meta">
             {runtime.loading
-              ? "Checking installations and supported runtimes on this machine."
+              ? "Checking what this computer can run."
               : runtime.error
                 ? "Refresh the inventory to try again."
-                : "This platform has no managed runtimes. Configure your speech server in Connections."}
+                : "Freehand cannot run models on this computer. Add a speech server instead."}
           </p>
           {#if !runtime.loading}
             <Button
@@ -514,7 +326,7 @@
                 ? () => void runtime.load()
                 : onOpenConnections}
             >
-              {runtime.error ? "Refresh inventory" : "Open Connections"}
+              {runtime.error ? "Try again" : "Add a server"}
             </Button>
           {/if}
         </div>

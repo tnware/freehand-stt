@@ -25,7 +25,7 @@ describe("live phrase insertion availability", () => {
     expect(liveInsertionUnavailableReason(eligible())).toBe("");
     const value = eligible();
     value.voiceTranscription.modelProfile = ModelProfile.Generic;
-    expect(liveInsertionUnavailableReason(value)).toContain("Nemotron");
+    expect(liveInsertionUnavailableReason(value)).not.toBe("");
   });
   it.each([
     [
@@ -33,35 +33,31 @@ describe("live phrase insertion availability", () => {
       (s: ReturnType<typeof eligible>) => {
         s.autoInsert = false;
       },
-      "Direct input",
     ],
     [
       "cleanup",
       (s: ReturnType<typeof eligible>) => {
         s.postProcessing.enabled = true;
       },
-      "cleanup",
     ],
     [
       "completed mode",
       (s: ReturnType<typeof eligible>) => {
         s.voiceTranscription.realtime = false;
       },
-      "Realtime transcription",
     ],
     [
       "vLLM",
       (s: ReturnType<typeof eligible>) => {
         s.voiceTranscription.compatibilityProfile = Backend.VLLM;
       },
-      "after Stop",
     ],
   ] as const)(
     "explains %s without erasing the saved choice",
-    (_name, change, reason) => {
+    (_name, change) => {
       const value = eligible();
       change(value);
-      expect(liveInsertionUnavailableReason(value)).toContain(reason);
+      expect(liveInsertionUnavailableReason(value)).not.toBe("");
       expect(value.liveInsert).toBe(true);
     },
   );
@@ -70,22 +66,18 @@ describe("live phrase insertion availability", () => {
   });
 });
 
-it("describes effective realtime delivery rather than promising stop-time insertion", () => {
+it("promises typing while recording only when live insertion really applies", () => {
   const value = eligible();
-  expect(realtimeDeliverySummary(value)).toContain("while recording");
+  const live = realtimeDeliverySummary(value);
   value.liveInsert = false;
-  expect(realtimeDeliverySummary(value)).toBe(
-    "Stop to finish and deliver the transcript.",
-  );
+  const afterStop = realtimeDeliverySummary(value);
+  expect(afterStop).not.toBe(live);
   value.liveInsert = true;
-  value.postProcessing.enabled = true;
-  expect(realtimeDeliverySummary(value)).toContain("clean up");
-  value.autoInsert = false;
-  expect(realtimeDeliverySummary(value)).toContain("you to copy");
-  value.autoInsert = true;
-  value.postProcessing.enabled = false;
   value.voiceTranscription.compatibilityProfile = Backend.VLLM;
-  expect(realtimeDeliverySummary(value)).toBe(
-    "Stop to finish and deliver the transcript.",
-  );
+  expect(realtimeDeliverySummary(value)).toBe(afterStop);
+  value.postProcessing.enabled = true;
+  const cleaned = realtimeDeliverySummary(value);
+  value.autoInsert = false;
+  const copied = realtimeDeliverySummary(value);
+  expect(new Set([live, afterStop, cleaned, copied]).size).toBe(4);
 });

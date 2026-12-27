@@ -14,6 +14,7 @@
     historyCount,
     working,
     panelAvailable = true,
+    fill = true,
   }: {
     result: Snippet;
     history: Snippet;
@@ -23,6 +24,8 @@
     historyCount: number;
     working: boolean;
     panelAvailable?: boolean;
+    /** False while another area of the page owns the free height. */
+    fill?: boolean;
   } = $props();
 
   const shell = getWorkbenchLayout();
@@ -50,7 +53,7 @@
   const roomy = new MediaQuery("(min-height: 560px)");
   const tabs = $derived([
     { id: "recent", label: hasHistory ? `Recent · ${historyCount}` : "Recent" },
-    ...(output ? [{ id: "output", label: "Runtime output" }] : []),
+    ...(output ? [{ id: "output", label: "Engine output" }] : []),
     ...(diagnostics ? [{ id: "diagnostics", label: "Diagnostics" }] : []),
   ]);
   // A new capture returns the compact view to its transcript. The user can
@@ -66,7 +69,7 @@
   {:else}{@render history()}{/if}
 {/snippet}
 
-<div bind:this={workspace} class="flex min-h-0 flex-1 flex-col">
+<div bind:this={workspace} class="flex min-h-0 flex-col {fill ? 'flex-1' : 'shrink-0'}">
   {#if shell || !panelAvailable}
     {@render result()}
   {:else if roomy.current && !collapsed}

@@ -76,10 +76,10 @@
   const errors: Record<string, string> = {
     unsupported:
       "This backend has no qualified voice discovery. Enter a voice ID manually.",
-    credential_missing: "Add an API key in Connections, then refresh voices.",
+    credential_missing: "Add an API key in Servers, then refresh voices.",
     credential_unavailable:
-      "Re-enter the saved connection’s API key, then refresh voices.",
-    invalid_settings: "Check the selected connection and model settings.",
+      "Re-enter the server’s API key, then refresh voices.",
+    invalid_settings: "Check the server and model settings.",
     response:
       "The server returned an unexpected voice list. You can still enter a voice ID.",
     response_too_large:
@@ -93,7 +93,7 @@
       ? ""
       : result.errorKind === "http"
         ? result.httpStatus === 401 || result.httpStatus === 403
-          ? "The voice endpoint denied access. Check the connection’s key and permissions."
+          ? "The voice endpoint denied access. Check the server’s key and permissions."
           : result.httpStatus === 404 || result.httpStatus === 405
             ? "This server version does not expose the voice metadata route. Enter a voice ID manually."
             : `Voice discovery failed (HTTP ${result.httpStatus}). You can still enter a voice ID.`
@@ -112,20 +112,35 @@
   }
 </script>
 
-<div class={compact ? "space-y-2" : "space-y-2 px-5 py-4"}>
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <label for={id} class="content-value">Voice</label>
-    <div class="flex flex-wrap items-center gap-2">
-      {#if supported}<PickerRefreshButton
-          label="Refresh voices"
-          {sidebar}
-          {busy}
-          {disabled}
-          onclick={onDiscover}
-        />{/if}
-      {@render actions?.()}
-    </div>
+<div class="form-row" data-shape="field">
+  <div class="form-caption min-w-0">
+    <label for={id} class="form-label">Voice</label>
+  <p
+    id={`${id}-help`}
+    role="status"
+    class={compact && !result && !busy
+      ? "sr-only"
+      : `form-help ${failure && !busy ? "text-warning" : ""}`}
+  >
+    {#if busy}Loading voices…
+    {:else if allowedVoices.length}{voices.length} voices.
+      {failure
+        ? "Server voice refresh failed; the preset list remains available."
+        : ""}
+    {:else if failure}{failure}
+    {:else if result}{voices.length}
+      {result.scope === VoiceScope.VoiceScopeModel
+        ? "voices advertised for this model."
+        : "server voices; availability depends on the selected model."}
+      {result.truncated ? "List limited to 500 entries. " : ""}Custom voice IDs
+      remain available.
+    {:else}{supported
+        ? "Choose a server voice or enter an ID."
+        : "Enter a voice ID supported by your model."}{/if}
+  </p>
   </div>
+  <div class="form-control">
+    <div class="min-w-0 flex-1">
   <Combobox.Root
     {disabled}
     type="single"
@@ -156,7 +171,7 @@
           : supported
             ? "Search or enter a voice ID…"
             : "Enter a voice ID…"}
-        class={pickerControl + " font-mono"}
+        class={pickerControl}
         spellcheck={false}
         maxlength={200}
         oninput={(e) => {
@@ -215,27 +230,14 @@
           </p>{/each}{/key}
     </Picker.Content>
   </Combobox.Root>
-  <p
-    id={`${id}-help`}
-    role="status"
-    class={compact && !result && !busy
-      ? "sr-only"
-      : `text-xs leading-relaxed ${failure && !busy ? "text-warning" : "text-muted-foreground"}`}
-  >
-    {#if busy}Loading voices…
-    {:else if allowedVoices.length}{voices.length} preset voices for this model profile.
-      {failure
-        ? "Server voice refresh failed; the preset list remains available."
-        : ""}
-    {:else if failure}{failure}
-    {:else if result}{voices.length}
-      {result.scope === VoiceScope.VoiceScopeModel
-        ? "voices advertised for this model."
-        : "server voices; availability depends on the selected model."}
-      {result.truncated ? "List limited to 500 entries. " : ""}Custom voice IDs
-      remain available.
-    {:else}{supported
-        ? "Choose a server voice or enter an ID."
-        : "Enter a voice ID supported by your model."}{/if}
-  </p>
+    </div>
+    {#if supported}<PickerRefreshButton
+        label="Refresh voices"
+        sidebar
+        {busy}
+        {disabled}
+        onclick={onDiscover}
+      />{/if}
+    {@render actions?.()}
+  </div>
 </div>

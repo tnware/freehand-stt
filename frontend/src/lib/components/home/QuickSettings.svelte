@@ -278,7 +278,7 @@
           />
         {/snippet}
         {@render field(
-          "Connection",
+          "Runs on",
           controlID("quick-stt-endpoint"),
           sttEndpointMeta,
           sttEndpointControl,
@@ -286,7 +286,6 @@
 
         {#if settings.managedInstanceID}
           {#if runtime}<ManagedRuntimeControls
-              {sidebar}
               workBusy={runtimeWorkBusy}
               {runtime}
               instanceID={settings.managedInstanceID}
@@ -457,7 +456,7 @@
           />
         {/snippet}
         {@render field(
-          "Connection",
+          "Runs on",
           controlID("quick-processing-endpoint"),
           cleanupEndpointMeta,
           cleanupEndpointControl,
@@ -465,7 +464,6 @@
 
         {#if settings.postProcessing.managedInstanceID}
           {#if runtime}<ManagedRuntimeControls
-              {sidebar}
               workBusy={runtimeWorkBusy}
               {runtime}
               instanceID={settings.postProcessing.managedInstanceID}
@@ -553,7 +551,6 @@
               profile={selectedProcessingProfile}
               idPrefix={controlID("quick-s1-mini")}
               disabled={isPending("processing-controls") || !processingEnabled}
-              compact
               onChange={(patch) =>
                 onUpdate({ postProcessing: patch }, "processing-controls")}
             />

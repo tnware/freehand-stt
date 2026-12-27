@@ -10,31 +10,23 @@ describe("workbench layout preferences", () => {
         JSON.stringify({
           primaryOpen: false,
           bottomOpen: "false",
-          secondaryOpen: true,
           tab: "unknown",
           bottomSize: 400,
-          secondarySize: -100,
           outputInstanceID: "untrusted-runtime",
           runtimeInstanceID: "untrusted-manage-target",
           runtimeProviderID: "untrusted-provider",
-          runtimeSetupIntent: {
-            providerID: "untrusted-provider",
-            purpose: "speech",
-          },
           diagnosticWorkflow: "file",
         }),
     });
     const layout = new WorkbenchLayout();
     layout.restore();
     expect(layout.primaryOpen).toBe(false);
-    expect(layout.bottomOpen).toBe(true);
+    expect(layout.bottomOpen).toBe(false);
     expect(layout.tab).toBe("recent");
     expect(layout.bottomSize).toBe(55);
-    expect(layout.secondarySize).toBe(30);
     expect(layout.outputInstanceID).toBe("");
     expect(layout.runtimeInstanceID).toBe("");
     expect(layout.runtimeProviderID).toBe("");
-    expect(layout.runtimeSetupIntent).toBeNull();
     expect(layout.diagnosticWorkflow).toBe("voice");
   });
 
@@ -45,21 +37,15 @@ describe("workbench layout preferences", () => {
     layout.outputInstanceID = "private-runtime";
     layout.runtimeInstanceID = "private-manage-target";
     layout.runtimeProviderID = "private-provider";
-    layout.runtimeSetupIntent = {
-      providerID: "private-provider",
-      purpose: "cleanup",
-    };
     layout.tab = "output";
     layout.claimNotifications("modal");
     layout.claimNotifications("error");
     layout.save();
     expect(JSON.parse(setItem.mock.calls[0][1])).toEqual({
       primaryOpen: true,
-      bottomOpen: true,
-      secondaryOpen: true,
+      bottomOpen: false,
       tab: "output",
       bottomSize: 30,
-      secondarySize: 40,
     });
   });
 
@@ -76,7 +62,7 @@ describe("workbench layout preferences", () => {
       layout.save();
     }).not.toThrow();
     expect(layout.tab).toBe("recent");
-    expect(layout.bottomOpen).toBe(true);
+    expect(layout.bottomOpen).toBe(false);
   });
 });
 
@@ -125,6 +111,7 @@ describe("temporary setup panel suppression", () => {
     const setItem = vi.fn();
     vi.stubGlobal("localStorage", { setItem });
     const layout = new WorkbenchLayout();
+    layout.bottomOpen = true;
     layout.tab = "diagnostics";
     layout.bottomSize = 42;
     const releaseFirst = layout.suppressBottomPanel();

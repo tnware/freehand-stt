@@ -11,9 +11,10 @@
   import { elapsedSeconds, State, type Status } from "$lib/state";
   import { Purpose } from "$bindings/savedconnection";
   import { isCopyRequired } from "$lib/utils/status";
-  import type {
-    TaskConnectionDetails,
-    TaskConnectionStatus,
+  import {
+    connectionSucceeded,
+    type TaskConnectionDetails,
+    type TaskConnectionStatus,
   } from "$lib/utils/connection";
 
   let {
@@ -21,16 +22,14 @@
     resources,
     now,
     toggleShortcut = "",
+    setupCompleted = true,
+    unavailable = "",
     connectionState,
     connectionDetails,
     disabled = false,
     onCheck,
     onEdit,
     onSettings,
-    cleanup = "",
-    delivery = "",
-    commandHint = "Ctrl+K",
-    version = "",
     aboutOpen = false,
     onAbout,
   }: {
@@ -38,18 +37,15 @@
     resources?: ResourceState;
     now: number;
     toggleShortcut?: string;
+    setupCompleted?: boolean;
+    /** Why recording cannot start yet, empty when it can. */
+    unavailable?: string;
     connectionState: TaskConnectionStatus;
     connectionDetails: TaskConnectionDetails;
     disabled?: boolean;
     onCheck: () => void;
     onEdit: () => void;
     onSettings: () => void;
-    /** The cleanup model in force, empty when cleanup is off. */
-    cleanup?: string;
-    /** Where a finished transcript goes. */
-    delivery?: string;
-    commandHint?: string;
-    version?: string;
     aboutOpen?: boolean;
     onAbout: () => void;
   } = $props();
@@ -60,6 +56,20 @@
     await tick();
     action();
   }
+
+  /** Worth a place only when there is something to show or fix. */
+  const showConnection = $derived(
+    !!connectionDetails.selected &&
+      connectionDetails.enabled &&
+      !(unavailable && connectionDetails.purpose === Purpose.Voice),
+  );
+  const healthy = $derived(
+    !!connectionDetails.result &&
+      !connectionDetails.busy &&
+      !connectionDetails.stale &&
+      connectionDetails.runtime?.ready !== false &&
+      connectionSucceeded(connectionDetails.result),
+  );
 
   const clock = $derived.by(() => {
     const seconds = elapsedSeconds(dictation, now);
@@ -89,7 +99,11 @@
       case State.Failed:
         return { label: "Dictation failed", live: false, tone: "bad" };
       default:
-        return { label: "Ready", live: false, tone: "idle" };
+        return {
+          label: setupCompleted ? unavailable || "Ready" : "Not set up yet",
+          live: false,
+          tone: "idle",
+        };
     }
   });
 </script>
@@ -125,13 +139,14 @@
           >{clock}</span
         >
       {/if}
-      {#if !capture.live && toggleShortcut}
+      {#if !capture.live && toggleShortcut && setupCompleted && !unavailable}
         <span class="hidden min-[760px]:inline">
           <ShortcutKeys value={toggleShortcut} label="Recording shortcut" />
         </span>
       {/if}
     </span>
 
+    {#if showConnection}
     <span class="h-3 w-px shrink-0 bg-border" aria-hidden="true"></span>
 
     <Popover.Root bind:open>
@@ -144,9 +159,11 @@
           aria-hidden="true"
         ></span>
         <span class="truncate text-secondary-foreground"
-          >{connectionState.label}</span
+          >{healthy
+            ? connectionDetails.selected?.name
+            : connectionState.label}</span
         >
-        {#if connectionState.detail}<span
+        {#if !healthy && connectionState.detail}<span
             class="hidden truncate text-ink-quiet min-[640px]:inline"
             >{connectionState.detail}</span
           >{/if}
@@ -170,35 +187,11 @@
         {/key}
       </Popover.Content>
     </Popover.Root>
-
-    {#if connectionDetails.model}
-      <span class="h-3 w-px shrink-0 bg-border" aria-hidden="true"></span>
-      <span
-        class="hidden max-w-48 truncate font-mono text-2xs text-ink-quiet min-[900px]:inline"
-        title={connectionDetails.model}>{connectionDetails.model}</span
-      >
     {/if}
   </div>
 
   <div class="flex shrink-0 items-center gap-2.5">
     {#if resources}<ResourceStatus {resources} />{/if}
-    <span class="hidden items-center gap-2.5 min-[1280px]:flex">
-      {#if connectionDetails.purpose !== Purpose.Speech}
-        <span
-          class="max-w-40 truncate"
-          title={cleanup ? `Cleanup ${cleanup}` : "No cleanup"}
-          >{cleanup ? `Cleanup ${cleanup}` : "No cleanup"}</span
-        >
-        <span class="h-3 w-px bg-border" aria-hidden="true"></span>
-      {/if}
-      <span>{delivery}</span>
-      <span class="h-3 w-px bg-border" aria-hidden="true"></span>
-      <span class="font-mono text-muted-foreground">{commandHint}</span>
-      <span class="h-3 w-px bg-border" aria-hidden="true"></span>
-    </span>
-    {#if version}
-      <span class="figure text-ink-quiet">{version}</span>
-    {/if}
     <Button
       variant="ghost"
       size="xs"
@@ -208,7 +201,6 @@
       title={aboutOpen ? "Focus About" : "Open About"}
     >
       <CircleHelpIcon class="size-3" />
-      About
     </Button>
   </div>
 </footer>

@@ -1,8 +1,4 @@
 <script lang="ts">
-  import {
-    runtimeSetupGuidance,
-    type RuntimeSetupPurpose,
-  } from "$lib/utils/runtimeSetupIntent";
   import type { Catalog } from "$bindings/savedconnection";
   import { runtimeDeletionReferences } from "$lib/utils/runtimeDeletion";
   import { onDestroy, type Snippet } from "svelte";
@@ -17,8 +13,8 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import { runtimeBinaryContext } from "$lib/utils/runtimeBinaryContext";
   import CpuIcon from "@lucide/svelte/icons/cpu";
-  import DownloadIcon from "@lucide/svelte/icons/download";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
+  import PlayIcon from "@lucide/svelte/icons/play";
   import PackageIcon from "@lucide/svelte/icons/package";
   import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
@@ -28,8 +24,11 @@
   import ActionDialog from "$lib/components/common/ActionDialog.svelte";
   import ButtonIcon from "$lib/components/ui/button/ButtonIcon.svelte";
   import RuntimeDownloadSource from "$lib/components/settings/RuntimeDownloadSource.svelte";
+  import Disclosure from "$lib/components/common/Disclosure.svelte";
   import RuntimeStatus from "$lib/components/common/RuntimeStatus.svelte";
   import PaneHeader from "$lib/components/home/PaneHeader.svelte";
+  import LocalSetup from "./LocalSetup.svelte";
+  import RuntimeUses from "./RuntimeUses.svelte";
   import RuntimeOutputDrawer from "./RuntimeOutputDrawer.svelte";
   import RuntimeModelCatalog from "./RuntimeModelCatalog.svelte";
   import PanelTabs from "$lib/components/shell/PanelTabs.svelte";
@@ -37,36 +36,57 @@
   import {
     backendLabel,
     runtimePresentation,
-    runtimeModelSelection,
-    runtimeModelsDownloaded,
   } from "$lib/utils/managedRuntime";
-  import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
+  import {
+    localOptionID,
+    localSetupPlan,
+    planSize,
+    taskPurposes,
+    type LocalSetupTask,
+  } from "$lib/utils/localSetupPlan";
+  import type { Session } from "$lib/stores/session.svelte";
 
   let {
-    runtime,
+    session,
     row,
     entry,
     locked = false,
     workBusy = false,
     onOpenConnections,
     notice,
-    useAction,
-    connectionCatalog,
-    setupPurpose,
-    onReturnToSetup,
+    task,
+    onOpenTask,
   }: {
-    runtime: ManagedRuntimeState;
+    session: Session;
     row: InstanceStatus | undefined;
     entry: ProviderDescriptor;
     locked?: boolean;
     workBusy?: boolean;
     onOpenConnections: () => void;
     notice?: Snippet;
-    useAction?: Snippet;
-    connectionCatalog?: Catalog;
-    setupPurpose?: RuntimeSetupPurpose;
-    onReturnToSetup?: (section: "speech" | "processing") => void;
+    /** What this engine is most likely wanted for right now. */
+    task: LocalSetupTask;
+    onOpenTask: (task: LocalSetupTask) => void;
   } = $props();
+  const runtime = $derived(session.runtime);
+  const setup = $derived(session.localSetup);
+  const connectionCatalog = $derived<Catalog | undefined>(
+    session.editor.applied?.savedConnections,
+  );
+  // Installing an engine never takes over a workflow that already has a model.
+  const workflowTaken = $derived(
+    !!connectionCatalog?.selected?.[taskPurposes[task]],
+  );
+  let chosen = $state("");
+  // "Use" on something already loaded is instant; only real work is a step list.
+  const settingUp = $derived(
+    setup.phase !== "idle" &&
+      setup.plan?.provider.id === entry.id &&
+      (setup.phase === "failed" ||
+        setup.plan.installEngine ||
+        setup.plan.downloads.length > 0 ||
+        setup.plan.start),
+  );
   const deletionReferences = $derived(
     runtimeDeletionReferences(connectionCatalog, row?.instance.id ?? ""),
   );
@@ -88,6 +108,9 @@
     view.installed || (!!status?.backend && status.state !== "not_installed"),
   );
   const busy = $derived(!!instance && runtime.isBusy(instance.id));
+  const firstSetup = $derived(
+    settingUp || (!installed && entry.supported && !busy),
+  );
   let installing = $state(false);
   const actionLocked = $derived(
     locked ||
@@ -108,12 +131,6 @@
   );
   const selectedSpeechModel = $derived(
     models.find((model) => model.id === instance?.speechModel),
-  );
-  const selectedModelsReady = $derived(
-    !!instance && runtimeModelsDownloaded(instance, models),
-  );
-  const missingModel = $derived(
-    !selectedModel?.installed ? selectedModel : selectedSpeechModel,
   );
   const identifiers = $derived(
     [
@@ -143,35 +160,11 @@
   const problem = $derived(
     runtime.errorFor(instance?.id ?? entry.id) || view.error,
   );
-  const setup = $derived(
-    setupPurpose
-      ? runtimeSetupGuidance(setupPurpose, entry, row, pending, problem)
-      : null,
-  );
-  const setupMissingModel = $derived(
-    setup?.selected && !setup.selected.installed
-      ? setup.selected
-      : missingModel,
-  );
-  const downloadLabel = $derived(
-    !!setupMissingModel && setupMissingModel.id === instance?.speechModel
-      ? "speech model"
-      : setupPurpose === "speech"
-        ? "transcription model"
-        : setupPurpose === "cleanup"
-          ? "cleanup model"
-          : "model",
-  );
-  let modelCatalog: RuntimeModelCatalog | undefined = $state();
   let preferencesOpen = $state(false);
   let sourceOpen = $state(false);
   let manageOpen = $state(false);
   let panelTab = $state("output");
   let panelCollapsed = $state(false);
-  let probing = $state(false);
-  let installReview = $state(false);
-  let recommendation = $state<BinaryOptions | null>(null);
-  let binaryChoice = $state("auto");
   type Removal =
     { kind: "files" } | { kind: "instance" } | { kind: "model"; model: Model };
   let confirming = $state<Removal | null>(null);
@@ -189,7 +182,7 @@
     else
       removalError =
         error ||
-        "Could not complete removal. Review the runtime status and try again.";
+        "Could not complete removal. Try again.";
   }
   $effect(() => {
     if (!waitingRemoval) return;
@@ -198,7 +191,7 @@
     if (operation?.id !== waitingRemoval.operationID) {
       finishRemoval(
         false,
-        "Runtime status changed. Review it before trying removal again.",
+        "Something else changed first. Check it, then try again.",
       );
     } else if (operation.outcome !== "running") {
       finishRemoval(
@@ -211,27 +204,10 @@
   onDestroy(() => {
     alive = false;
   });
-  const chosenBackend = $derived(
-    binaryChoice === "auto"
-      ? (recommendation?.recommendedBackend ?? "")
-      : binaryChoice,
-  );
-  const choiceAvailable = $derived(
-    !!recommendation?.supported &&
-      !!recommendation.options?.some(
-        (option) =>
-          option.backend === chosenBackend &&
-          option.supported &&
-          option.available,
-      ),
-  );
   const switchable = $derived(
     entry.id === ProviderID.LlamaCPP || entry.id === ProviderID.WhisperCPP,
   );
-  const sourceBackend = $derived(
-    recommendation ? chosenBackend : (status?.backend ?? ""),
-  );
-
+  const sourceBackend = $derived(status?.backend ?? "");
   let installedOptions = $state<BinaryOptions | null>(null);
   const binary = $derived(runtimeBinaryContext(status, installedOptions));
   let checkingInstalledOptions = $state(false);
@@ -255,63 +231,32 @@
       void checkInstalledOptions();
   });
 
-  function reviewInstall() {
-    if (actionLocked || runtime.busy || probing || !entry.models?.length)
-      return;
-    if (switchable) {
-      probing = true;
-      recommendation = null;
-      void runtime
-        .binaryOptions(entry.id)
-        .then((options) => {
-          if (alive) {
-            recommendation = options;
-            binaryChoice = "auto";
-          }
-        })
-        .finally(() => {
-          if (alive) probing = false;
-        });
+  const primaryModel = $derived(selectedSpeechModel ?? selectedModel);
+  /** One action per model: whatever is missing, then running with it. */
+  function useModel(model: Model) {
+    if (!installed || !instance) {
+      chosen = localOptionID(entry.id, model.id);
+      top?.scrollIntoView({ block: "nearest" });
       return;
     }
-    installReview = true;
+    if (actionLocked) return;
+    void setup.run(
+      localSetupPlan({ provider: entry, model }, runtime.instances, null, {
+        autoStart: instance.autoStart,
+      }),
+    );
   }
-  function confirmInstall(backend?: string) {
-    if (
-      actionLocked ||
-      runtime.busy ||
-      probing ||
-      !(switchable
-        ? recommendation && choiceAvailable && backend === chosenBackend
-        : installReview)
-    )
-      return;
-    installing = true;
-    void (async () => {
-      let target = instance;
-      if (!target) {
-        const model =
-          entry.models?.find((item) => item.recommended) ?? entry.models?.[0];
-        if (!model) return;
-        target = {
-          id: entry.id,
-          name: entry.name,
-          provider: entry.id,
-          model: model.id,
-          autoStart: false,
-        };
-        if (!(await runtime.saveInstance(target))) return;
-      }
-      if (alive) recommendation = null;
-      if (backend) await runtime.installBackend(target.id, backend);
-      else await runtime.run(target.id, "Install");
-    })().finally(() => {
-      if (alive) {
-        installing = false;
-        installReview = false;
-      }
-    });
-  }
+  const startPlan = $derived(
+    installed && !running && primaryModel && instance
+      ? localSetupPlan(
+          { provider: entry, model: primaryModel },
+          runtime.instances,
+          null,
+          { autoStart: instance.autoStart },
+        )
+      : null,
+  );
+  let top: HTMLDivElement | undefined = $state();
   function act(action: () => Promise<unknown>) {
     if (!actionLocked) void action();
   }
@@ -363,8 +308,7 @@
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
   <PaneHeader title={entry.name} icon={CpuIcon}>
     {#snippet actions()}
-      {@render useAction?.()}
-      {#if busy && instance}
+      {#if busy && instance && !settingUp}
         <Button
           variant="outline"
           size="xs"
@@ -372,49 +316,25 @@
           disabled={pending === "Cancelling"}
           onclick={() => void runtime.cancel(instance.id)}>Cancel</Button
         >
-      {:else if installed && instance}
-        {#if running}<Button
-            variant="outline"
-            size="xs"
-            disabled={actionLocked}
-            onclick={restart}>Restart</Button
-          >{/if}
-        {#if setup?.chooseModel}
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={actionLocked}
-            onclick={() => void modelCatalog?.focusRole(setup!.role)}
-            >Choose {setup.label} model</Button
-          >
-        {:else if !running && !selectedModelsReady}
-          <Button
-            variant="outline"
-            size="xs"
-            aria-label={setup
-              ? `Download selected ${downloadLabel}`
-              : "Download selected model"}
-            disabled={actionLocked || !setupMissingModel}
-            onclick={() =>
-              setupMissingModel &&
-              act(() =>
-                runtime.downloadModel(instance.id, setupMissingModel.id),
-              )}><DownloadIcon class="size-3" />Download {downloadLabel}</Button
-          >
-        {:else}
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={actionLocked}
-            onclick={() =>
-              act(() => runtime.run(instance.id, running ? "Stop" : "Start"))}
-            >{running ? "Stop" : "Start"}</Button
-          >
-        {/if}
+      {:else if running && instance}
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={actionLocked}
+          onclick={restart}>Restart</Button
+        >
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={actionLocked}
+          onclick={() => act(() => runtime.run(instance.id, "Stop"))}
+          >Stop</Button
+        >
       {/if}
     {/snippet}
   </PaneHeader>
   {@render notice?.()}
+  {#if installed}
   <div
     class="workbench-toolbar runtime-toolbar"
     role="group"
@@ -458,31 +378,12 @@
           onclick={() => layout.showOutput(instance.id)}>View output</Button
         >
       {/if}
-      <Button variant="ghost" size="xs" onclick={onOpenConnections}
-        >Open Connections</Button
-      >
     </div>
   </div>
+  {/if}
   <div class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3">
-    {#if setup}
-      <section
-        class="space-y-2 border-b border-hairline py-3"
-        aria-label={`Local ${setup.label} setup guidance`}
-      >
-        <p class="content-kicker">Local {setup.label} setup</p>
-        <h3 class="content-section-title">{setup.next}</h3>
-        <p class="content-meta">{setup.detail}</p>
-        {#if onReturnToSetup}
-          <Button
-            variant="outline"
-            size="xs"
-            onclick={() => onReturnToSetup?.(setup.section)}
-            >Return to {setup.settingsLabel}</Button
-          >
-        {/if}
-      </section>
-    {/if}
-    {#if busy || view.completion || problem}
+    <div bind:this={top}></div>
+    {#if !settingUp && (busy || problem)}
       <div
         class="space-y-1.5 border-b border-hairline py-3"
         role="status"
@@ -503,18 +404,12 @@
             >
           </p>
           {#if view.percent !== null}<progress
-              class="h-1.5 w-full accent-primary"
+              class="w-full"
               max="100"
               value={view.percent}
               aria-label="Runtime operation progress"
             ></progress>{/if}
-        {:else if view.completion && !problem}<p
-            class="text-[12px] text-secondary-foreground"
-          >
-            {view.operationModel
-              ? `${view.operationModel}: `
-              : ""}{view.completion}
-          </p>{/if}
+        {/if}
         {#if problem}<p
             class="break-words text-[12px] text-destructive"
             role="alert"
@@ -529,107 +424,70 @@
           >{/if}
       </div>
     {/if}
-    {#if !installed}
-      <div class="flex flex-col gap-3 border-b border-hairline py-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="min-w-0 flex-[1_1_12rem]">
-            <p class="content-section-title">
-              {entry.supported
-                ? busy
-                  ? "Installation in progress"
-                  : "Not installed"
-                : "Unavailable on this machine"}
-            </p>
-            <p class="content-meta mt-0.5">
-              {entry.unavailableReason ||
-                (entry.supported
-                  ? "Install the runtime, then download a model."
-                  : "Choose a supported runtime or connect to a speech server.")}
-            </p>
-          </div>
-          {#if entry.supported}
-            <Button
-              size="xs"
-              disabled={actionLocked ||
-                probing ||
-                runtime.busy ||
-                !entry.models?.length}
-              onclick={reviewInstall}
-              ><DownloadIcon class="size-3" />{probing
-                ? "Checking…"
-                : recommendation
-                  ? "Re-check"
-                  : "Install"}</Button
-            >
-          {:else}<Button variant="outline" size="xs" onclick={onOpenConnections}
-              >Use a connection</Button
-            >{/if}
-        </div>
-        {#if probing}<p class="text-xs text-ink-quiet" role="status">
-            Checking host binary options · no files are downloaded
-          </p>{/if}
-        {#if recommendation}
-          <section
-            class="border-y border-hairline py-3"
-            aria-label="Runtime binary recommendation"
-          >
-            <p class="content-section-title">
-              Recommended: {backendLabel(recommendation.recommendedBackend)}
-            </p>
-            <p class="mt-0.5 font-mono text-xs text-ink-quiet">
-              {recommendation.os} · {recommendation.architecture} · {recommendation.reason}
-            </p>
-            <div class="mt-2.5 flex flex-wrap gap-1.5">
-              <Button
-                variant={binaryChoice === "auto" ? "soft" : "outline"}
-                size="xs"
-                aria-pressed={binaryChoice === "auto"}
-                disabled={actionLocked}
-                onclick={() => (binaryChoice = "auto")}
-                >Auto (recommended)</Button
-              >
-              {#each recommendation.options ?? [] as option (option.backend)}<Button
-                  variant={binaryChoice === option.backend ? "soft" : "outline"}
-                  size="xs"
-                  aria-pressed={binaryChoice === option.backend}
-                  disabled={actionLocked ||
-                    !option.supported ||
-                    !option.available}
-                  title={option.reason}
-                  onclick={() => (binaryChoice = option.backend)}
-                  >{backendLabel(option.backend)}</Button
-                >{/each}
-            </div>
-            {#if choiceAvailable}<p
-                class="content-meta mt-3"
-                aria-label="Selected installation backend"
-              >
-                Will install: <strong class="font-medium text-foreground"
-                  >{backendLabel(chosenBackend)}</strong
-                >
-              </p>{/if}
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-ink-quiet">
-                Downloads on install · checksum pinned
-              </p>
-              <Button
-                size="xs"
-                disabled={actionLocked || runtime.busy || !choiceAvailable}
-                onclick={() => confirmInstall(chosenBackend)}
-                >Download and install</Button
-              ><Button
-                variant="ghost"
-                size="xs"
-                onclick={() => (recommendation = null)}>Not now</Button
-              >
-            </div>
-          </section>
-        {/if}
+    {#if firstSetup}
+      <div class="runtime-next">
+        <LocalSetup
+          {session}
+          {entry}
+          bind:chosen
+          {task}
+          use={!workflowTaken}
+          disabled={locked || workBusy}
+          label={`Set up ${entry.name}`}
+        />
       </div>
+    {:else if !entry.supported}
+      <section class="runtime-card" aria-label="Runtime availability">
+        <div class="min-w-0 flex-1">
+          <p class="content-section-title">Unavailable on this computer</p>
+          <p class="content-meta mt-0.5">
+            {entry.unavailableReason ||
+              "Choose another engine, or use a speech server."}
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onclick={onOpenConnections}
+          >Use a server</Button
+        >
+      </section>
+    {:else if startPlan && !busy}
+      <section class="runtime-card" aria-label="Next step">
+        <div class="min-w-0 flex-1">
+          <p class="content-section-title">
+            {primaryModel?.name}
+            {startPlan.downloads.length ? "is not downloaded yet" : "is not running"}
+          </p>
+          <p class="content-meta mt-0.5">
+            {startPlan.downloads.length
+              ? `${planSize(startPlan)} to download. It starts when that finishes.`
+              : "It is downloaded and ready to start."}
+          </p>
+        </div>
+        <Button
+          disabled={actionLocked}
+          onclick={() => {
+            if (startPlan) void setup.run(startPlan);
+          }}
+          ><PlayIcon />{startPlan.downloads.length
+            ? "Download and start"
+            : "Start"}</Button
+        >
+      </section>
+    {:else if running && instance}
+      <RuntimeUses
+        {session}
+        {entry}
+        instanceID={instance.id}
+        disabled={actionLocked}
+        {onOpenTask}
+      />
     {/if}
-    <RuntimeModelCatalog
-      bind:this={modelCatalog}
-      preferredRole={setup?.role}
+    {#if firstSetup}
+      <!-- The card above already offers the models most people want. -->
+      {#if !settingUp}<Disclosure title="All models"
+          >{@render catalog()}</Disclosure
+        >{/if}
+    {:else}{@render catalog()}{/if}
+    {#snippet catalog()}<RuntimeModelCatalog
       {models}
       {entry}
       {row}
@@ -642,16 +500,8 @@
         if (instance && installed)
           act(() => runtime.run(instance.id, "RefreshCatalog"));
       }}
-      onGet={(model) => {
-        if (instance && installed && !running)
-          act(() => runtime.downloadModel(instance.id, model.id));
-      }}
-      onSelect={(model) => {
-        if (instance && installed && !running)
-          act(() =>
-            runtime.saveInstance(runtimeModelSelection(instance, model)),
-          );
-      }}
+      {chosen}
+      onUse={useModel}
       onDisableSpeech={() => {
         if (instance && installed && !running)
           act(() => runtime.saveInstance({ ...instance, speechModel: "" }));
@@ -663,18 +513,18 @@
       onCancel={() => {
         if (instance) void runtime.cancel(instance.id);
       }}
-    />
+    />{/snippet}
     <section
       class="runtime-settings"
       aria-labelledby={`${uid}-settings-heading`}
     >
       <h3 id={`${uid}-settings-heading`} class="content-kicker mb-2">
-        Runtime settings
+        Settings
       </h3>
       <div class="runtime-settings-list">
         {#if instance}
           <DisclosureButton
-            title="Runtime preferences"
+            title="Preferences"
             icon={SlidersHorizontalIcon}
             summary={instance.autoStart
               ? "starts with Freehand"
@@ -733,7 +583,7 @@
                     disabled={actionLocked || running}
                   >
                     <legend class="content-section-title mb-2"
-                      >Runtime binary</legend
+                      >Runs on</legend
                     >
                     <p
                       class="content-meta mb-2"
@@ -794,7 +644,7 @@
                     models and saved Connections.
                   </p>{/if}
                 <p class="content-meta">
-                  Stopping or removing files keeps saved Connections selected.
+                  Workflows that use it keep it selected.
                   There is no automatic fallback.
                 </p>
               </div>
@@ -823,7 +673,7 @@
         {/if}
         {#if instance}
           <DisclosureButton
-            title="Manage runtime"
+            title="Remove"
             icon={WrenchIcon}
             summary="remove files · delete entry"
             open={manageOpen}
@@ -846,7 +696,7 @@
                   class="text-destructive"
                   disabled={actionLocked || running}
                   onclick={() => (confirming = { kind: "instance" })}
-                  >Delete runtime</Button
+                  >Delete entry</Button
                 >
               </div>{/if}
           </div>
@@ -860,7 +710,7 @@
       class:h-56={!panelCollapsed}
     >
       <PanelTabs
-        tabs={[{ id: "output", label: "Runtime output" }]}
+        tabs={[{ id: "output", label: "Engine output" }]}
         bind:active={panelTab}
         bind:collapsed={panelCollapsed}
         note="memory only · not written to disk"
@@ -872,36 +722,6 @@
   {/if}
 </div>
 <ActionDialog
-  open={installReview}
-  title={`Install ${entry.name}?`}
-  description="Downloads the runtime software for this machine. Model files are downloaded separately, and nothing starts automatically."
-  icon={DownloadIcon}
-  busy={installing}
-  ondismiss={() => (installReview = false)}
->
-  <p class="text-sm">Version {entry.version}</p>
-  {#if entry.source}
-    <RuntimeDownloadSource source={entry.source} />
-    <p class="text-xs text-muted-foreground">
-      Release builds are listed for reference. The installer chooses the
-      supported build for this machine and verifies its checksum.
-    </p>
-  {/if}
-  <p class="text-sm">Next: download a model, then start the runtime.</p>
-  {#snippet actions()}
-    <Button
-      variant="outline"
-      data-dialog-initial-focus
-      disabled={installing}
-      onclick={() => (installReview = false)}>Not now</Button
-    >
-    <Button
-      disabled={actionLocked || runtime.busy}
-      onclick={() => confirmInstall()}>Download and install</Button
-    >
-  {/snippet}
-</ActionDialog>
-<ActionDialog
   open={confirming !== null}
   busy={removing}
   icon={Trash2Icon}
@@ -912,30 +732,25 @@
       ? `Remove runtime files: ${instance?.name}?`
       : `Delete runtime instance: ${instance?.name}?`}
   description={confirming?.kind === "model"
-    ? "Deletes this downloaded model. If selected, this Connection becomes unavailable until you download it again or select another model."
+    ? "Deletes this downloaded model. Workflows that use it stop working until you download it again or choose another model."
     : confirming?.kind === "files"
-      ? "Deletes this runtime's binary and downloaded models. The instance and its saved Connections remain for repair. Other installations are untouched."
-      : "Deletes the runtime entry and its built-in connection. Downloaded files remain; remove runtime files separately if wanted."}
+      ? "Deletes this engine and its downloaded models. Workflows that use it stop working until you set it up again. Other engines are untouched."
+      : "Removes this entry only. Downloaded files stay on disk."}
   error={removalError}
   ondismiss={dismissRemoval}
 >
   {#if confirming?.kind === "instance"}
     {#if deletionReferences.workflows.length}
       <p class="text-sm">
-        Choose another connection in these workflows before deleting:
+        Choose something else in these workflows before deleting:
         {deletionReferences.workflows.join(", ")}.
       </p>
     {/if}
     {#if deletionReferences.connections.length}
       <p class="text-sm">
-        In Connections, delete or change the runtime target of these custom
-        saved connections first: {deletionReferences.connections.join(", ")}.
+        In Servers, delete or change these entries first: {deletionReferences.connections.join(", ")}.
       </p>
     {/if}
-    <p class="text-sm text-muted-foreground">
-      The built-in connection is removed automatically. You do not need to
-      delete it in Connections. Deletion will not switch workflows for you.
-    </p>
   {/if}
   {#snippet actions()}
     <Button
@@ -955,13 +770,27 @@
         : confirming?.kind === "model"
           ? "Delete model"
           : confirming?.kind === "files"
-            ? "Remove runtime files"
-            : "Delete runtime"}
+            ? "Remove engine and models"
+            : "Delete entry"}
     </Button>
   {/snippet}
 </ActionDialog>
 
 <style>
+  .runtime-next {
+    margin-block: 16px 8px;
+  }
+  .runtime-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-block: 16px 8px;
+    padding: 16px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+  }
   .runtime-toolbar {
     flex-wrap: nowrap;
     gap: 8px;

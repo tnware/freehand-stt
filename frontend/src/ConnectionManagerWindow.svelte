@@ -11,9 +11,7 @@
     connectionWorkflows,
   } from "$lib/utils/connectionChoices";
   import ConnectionList from "$lib/components/settings/ConnectionList.svelte";
-  import BuiltInConnectionDetails from "$lib/components/settings/BuiltInConnectionDetails.svelte";
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
-  import * as WindowingService from "$bindings/windowing/service";
   import ConnectionSaveActions from "$lib/components/settings/ConnectionSaveActions.svelte";
   import PendingChangesDialog from "$lib/components/settings/PendingChangesDialog.svelte";
   import ConnectionDiagnostics from "$lib/components/settings/ConnectionDiagnostics.svelte";
@@ -40,18 +38,12 @@
     initialRequest,
     workbenchPage = false,
     onReturn,
-    onManageRuntime = () => {
-      void WindowingService.OpenSettings("local-runtime").catch((cause) =>
-        session.messages.fail(cause),
-      );
-    },
     onCancelClose = () => {},
   }: {
     session: Session;
     initialRequest: ConnectionManagerRequest;
     workbenchPage?: boolean;
     onReturn: (purpose?: Purpose) => void;
-    onManageRuntime?: () => void;
     onCancelClose?: () => void;
   } = $props();
   const layout = getWorkbenchLayout();
@@ -81,18 +73,7 @@
     ),
   );
   let revision = 0;
-  const showingDetails = $derived(
-    !!editor.connectionDraft || !!selected?.builtIn,
-  );
-  const runtimeStatus = $derived(
-    session.runtime.statusFor(selected?.details.managedInstanceID ?? ""),
-  );
-  const runtimeInstance = $derived(
-    runtimeStatus?.instance ??
-      editor.applied?.managedRuntimes?.find(
-        (instance) => instance.id === selected?.details.managedInstanceID,
-      ),
-  );
+  const showingDetails = $derived(!!editor.connectionDraft);
 
   async function prepare() {
     request = initialRequest;
@@ -107,10 +88,12 @@
       if (connection) editor.beginConnection(connection);
       else
         session.messages.reportFailure(
-          "This connection is no longer available.",
+          "This server is no longer saved.",
         );
     } else {
-      const entries = editor.applied?.savedConnections.entries ?? [];
+      const entries = (
+        editor.applied?.savedConnections.entries ?? []
+      ).filter((entry) => !entry.builtIn);
       if (entries.length === 1) {
         selectedID = entries[0].id;
         editor.beginConnection(entries[0]);
@@ -191,7 +174,7 @@
       selectedID = connection.id;
       activateFor = undefined;
       editor.beginConnection(connection);
-      if (connection.builtIn || editor.connectionDraft?.id === connection.id)
+      if (editor.connectionDraft?.id === connection.id)
         void closeCatalog();
     });
   }
@@ -332,7 +315,6 @@
       event.key === "Escape" &&
       !event.defaultPrevented &&
       !layout?.compactPrimaryOpen &&
-      !layout?.compactSecondaryOpen &&
       !discardOpen &&
       !deleteOpen
     ) {
@@ -345,7 +327,7 @@
 <div
   class="flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent text-foreground"
 >
-  <PaneHeader title="Connections" icon={ServerIcon}>
+  <PaneHeader title="Servers" icon={ServerIcon}>
     {#snippet actions()}
       {#if fullPage && !layout?.primaryVisible}
         <Button
@@ -353,25 +335,25 @@
           size="xs"
           onclick={() => layout?.togglePrimary()}
         >
-          Show connections
+          Show servers
         </Button>
       {/if}
       {#if showingDetails && !fullPage}<Button
           variant="ghost"
           size="xs"
           disabled={busy}
-          onclick={() => leave(false)}><ArrowLeftIcon />All connections</Button
+          onclick={() => leave(false)}><ArrowLeftIcon />All servers</Button
         >{/if}
-      <Button
-        variant="outline"
-        size="xs"
-        disabled={busy}
-        onclick={() => leave(true)}>Done</Button
-      >
+      {#if !editor.connectionDraft?.creating}<Button
+          variant="outline"
+          size="xs"
+          disabled={busy}
+          onclick={() => leave(true)}>Done</Button
+        >{/if}
     {/snippet}
   </PaneHeader>
   {#if loading}<p class="px-5 py-3 text-[13px] text-muted-foreground">
-      Loading connections…
+      Loading servers…
     </p>
   {:else if visible && editor.applied}
     {#if !editor.connectionDraft && inlineError}<p
@@ -412,25 +394,20 @@
         </aside>
       {/if}
       {#if showingDetails}<section
-          aria-label={selected?.builtIn
-            ? "Connection details"
-            : "Connection editor"}
+          aria-label="Server editor"
           class="flex min-h-0 min-w-0 flex-1 flex-col"
         >
           <div class="workbench-toolbar min-h-[34px] justify-between">
             <div class="flex min-w-0 items-center gap-2.5">
               <ProviderIcon
-                profile={selected?.builtIn
-                  ? (runtimeInstance?.provider ??
-                    selected.details.compatibilityProfile)
-                  : (editor.connectionDraft?.details.compatibilityProfile ??
-                    selected?.details.compatibilityProfile)}
+                profile={editor.connectionDraft?.details.compatibilityProfile ??
+                  selected?.details.compatibilityProfile}
                 size={16}
               />
               <h2 class="content-section-title truncate">
                 {editor.connectionDraft?.creating
-                  ? "New connection"
-                  : (selected?.name ?? "Edit connection")}
+                  ? "New server"
+                  : (selected?.name ?? "Edit server")}
               </h2>
             </div>
             {#if selected}<div class="flex items-center gap-1">
@@ -462,20 +439,20 @@
                           class="flex size-4 shrink-0 items-center justify-center text-primary"
                         >
                           {#if current}<CheckIcon /><span class="sr-only"
-                              >Current connection</span
+                              >In use now</span
                             >{/if}
                         </span>
                       </Menu.Item>
                     {/each}
                   </Menu.Content></Menu.Root
                 >
-                {#if !selected.builtIn}<Menu.Root
+                <Menu.Root
                     ><Menu.Trigger disabled={busy}>
                       {#snippet child({ props })}<Button
                           {...props}
                           size="icon-xs"
                           variant="ghost"
-                          aria-label="Connection actions"
+                          aria-label="Server actions"
                           ><EllipsisIcon /></Button
                         >{/snippet}
                     </Menu.Trigger><Menu.Content
@@ -502,7 +479,7 @@
                             class="text-xs text-muted-foreground">In use</span
                           >
                           <span class="sr-only"
-                            >Choose another connection in its active workflows
+                            >Choose something else in its active workflows
                             before deleting.</span
                           >
                         {:else if editor.connectionDirty}<span
@@ -511,25 +488,13 @@
                           >{/if}
                       </Menu.Item>
                     </Menu.Content></Menu.Root
-                  >{/if}
+                  >
               </div>{/if}
           </div>
           <main
             class="connection-fields @container min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-3"
           >
-            {#if selected?.builtIn}
-              <BuiltInConnectionDetails
-                connection={selected}
-                instance={runtimeInstance}
-                status={runtimeStatus}
-                pending={session.runtime.pendingFor(runtimeInstance?.id ?? "")}
-                problem={session.runtime.errorFor(runtimeInstance?.id ?? "")}
-                providers={session.runtime.providers}
-                {busy}
-                {onManageRuntime}
-                onWorkflow={(purpose) => void openWorkflow(purpose)}
-              />
-            {:else}<ConnectionsSection
+            <ConnectionsSection
                 {editor}
                 runtime={session.runtime}
                 bind:activateFor
@@ -539,9 +504,9 @@
                 error={inlineError}
                 onBack={cancelEdit}
                 onSaved={saved}
-              />{/if}
+              />
             {#if selected}<Disclosure
-                title={`Connection check · ${connectionStatusLabel(editor.savedConnectionChecks[selected.id] ?? null)}`}
+                title={`Server check · ${connectionStatusLabel(editor.savedConnectionChecks[selected.id] ?? null)}`}
                 icon={ActivityIcon}
                 class="border-t border-hairline"
               >
@@ -553,7 +518,7 @@
                     onclick={() => editor.testSavedConnection(selected.id)}
                     >{editor.managedConnectionTesting
                       ? "Checking…"
-                      : "Check connection"}</Button
+                      : "Check server"}</Button
                   >
                   <p class="content-meta">
                     Checks metadata without running a model.
@@ -570,7 +535,7 @@
                 </div>
               </Disclosure>{/if}
           </main>
-          {#if !selected?.builtIn}<footer
+          <footer
               class="shrink-0 border-t border-hairline px-5 py-2"
             >
               <ConnectionSaveActions
@@ -579,7 +544,7 @@
                 formID="connection-editor"
                 onBack={cancelEdit}
               />
-            </footer>{/if}
+            </footer>
         </section>
       {:else if fullPage}
         <section
@@ -588,15 +553,14 @@
         >
           <h2 class="content-section-title flex items-center gap-2">
             <ServerIcon class="content-section-icon" aria-hidden="true" />Choose
-            a connection
+            a server
           </h2>
           <p class="content-meta mt-2 max-w-lg">
-            Select a saved server or built-in runtime from the sidebar to review
-            its settings, check its connection, or choose which workflows use
-            it.
+            Pick one from the sidebar to change it, check it, or choose what uses
+            it. Models that run on this computer are under Local models.
           </p>
           <Button class="mt-4" variant="outline" disabled={busy} onclick={add}
-            >Create connection</Button
+            >Add server</Button
           >
         </section>
       {/if}
@@ -612,7 +576,7 @@
 <PendingChangesDialog
   open={discardOpen}
   {busy}
-  title="Save connection changes?"
+  title="Save server changes?"
   description="Your edits will be kept until you save or discard them."
   error={session.messages.error}
   errorClass="text-sm text-destructive"
@@ -629,7 +593,7 @@
   {busy}
   icon={Trash2Icon}
   tone="danger"
-  title="Delete connection?"
+  title="Delete server?"
   description={`Remove “${selected?.name}” and its unused stored credential.`}
   error={session.messages.error}
   ondismiss={() => (deleteOpen = false)}
@@ -643,7 +607,7 @@
     >
     <Button variant="destructive" disabled={busy} onclick={remove}>
       <ButtonIcon icon={Trash2Icon} {busy} />
-      {busy ? "Deleting…" : "Delete connection"}
+      {busy ? "Deleting…" : "Delete server"}
     </Button>
   {/snippet}
 </ActionDialog>

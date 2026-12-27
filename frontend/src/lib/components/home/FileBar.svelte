@@ -1,8 +1,8 @@
 <script lang="ts">
   import ButtonIcon from "$lib/components/ui/button/ButtonIcon.svelte";
-  import PlayIcon from "@lucide/svelte/icons/play";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
+  import PlayIcon from "@lucide/svelte/icons/play";
   import FolderOpenIcon from "@lucide/svelte/icons/folder-open";
   import FileAudioIcon from "@lucide/svelte/icons/file-audio";
   import XIcon from "@lucide/svelte/icons/x";
@@ -23,6 +23,7 @@
     clearing = false,
     blocked = "",
     resettingStreaming = false,
+    onStartRuntime,
     onChoose,
     onStart,
     onCancel,
@@ -31,6 +32,7 @@
     onOpenSettings,
     optionsDisabled = false,
     showSettings = true,
+    stage = false,
   }: {
     status: FileTranscriptionStatus;
     choosing?: boolean;
@@ -39,6 +41,8 @@
     clearing?: boolean;
     blocked?: string;
     resettingStreaming?: boolean;
+    /** Present when the selected local model only needs starting. */
+    onStartRuntime?: () => void;
     onChoose: () => void;
     onStart: () => void;
     onCancel: () => void;
@@ -47,6 +51,8 @@
     onOpenSettings: () => void;
     optionsDisabled?: boolean;
     showSettings?: boolean;
+    /** Fill the page as its one focal area while there is no transcript. */
+    stage?: boolean;
   } = $props();
 
   const hasFile = $derived(
@@ -74,6 +80,13 @@
     size > 0 ? Math.min(100, Math.round((uploaded / size) * 100)) : 0,
   );
 
+  // Details keeps the exact error; this line is for deciding what to do next.
+  const failure = $derived.by(() => {
+    const code = /^http \((\d{3})\)/.exec(status.message ?? "")?.[1];
+    if (code) return `The server answered with an error (${code}).`;
+    return status.message || "The endpoint did not return a transcript.";
+  });
+
   function formatBytes(bytes: number): string {
     if (!bytes) return "";
     const units = ["KB", "MB", "GB"];
@@ -91,15 +104,17 @@
   File selection and request actions remain together above the transcript.
 -->
 <section
-  class="@container flex flex-col gap-2 border-b border-hairline bg-layer-fill px-3 py-2"
+  class="transport @container"
+  data-stage={stage ? "" : undefined}
+  data-has-file={hasFile ? "" : undefined}
   aria-label="Audio file"
   data-state={status.phase}
 >
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <div class="flex min-w-0 basis-56 flex-[2] flex-wrap items-center gap-2">
+  <div class="transport-row">
+    <div class="transport-file">
       {#if hasFile}
         <FileAudioIcon class="content-section-icon" aria-hidden="true" />
-        <span class="min-w-0 basis-24 flex-1">
+        <span class="transport-filename">
           <span class="content-value block truncate" title={status.fileName}
             >{status.fileName || "Audio file"}</span
           >
@@ -121,6 +136,7 @@
       {:else}
         <Button
           size="sm"
+          class="transport-primary"
           onclick={onChoose}
           aria-busy={choosing}
           disabled={busy || !!blocked}
@@ -129,7 +145,12 @@
           <ButtonIcon icon={FolderOpenIcon} busy={choosing} />
           Choose audio file
         </Button>
-        <span class="content-meta">{blocked || "no microphone required"}</span>
+        <span class="transport-meta"
+          >{blocked || "The transcript opens here, ready to copy."}</span
+        >
+      {/if}
+      {#if onStartRuntime && !working}
+        <Button size="sm" onclick={onStartRuntime}><PlayIcon />Start it</Button>
       {/if}
       {#if hasFile}
         <Button
@@ -144,9 +165,7 @@
       {/if}
     </div>
 
-    <div
-      class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2"
-    >
+    <div class="transport-actions">
       {#if showSettings}<WorkflowSettingsButton
           label="Audio file settings"
           disabled={optionsDisabled}
@@ -154,7 +173,7 @@
         />{/if}
       {#if status.streamingUnavailable && !status.streamingProfileUnavailable && !working}
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           onclick={onTryStreamingAgain}
           aria-busy={resettingStreaming}
@@ -186,6 +205,8 @@
       {:else if hasFile}
         <Button
           size="sm"
+          variant={completed ? "outline" : "default"}
+          class="transport-primary"
           onclick={onStart}
           aria-busy={starting}
           disabled={busy || !status.canStart || !!blocked}
@@ -208,10 +229,13 @@
 
   {#if failed}
     <div
-      class="flex items-center justify-between gap-2 text-xs text-destructive"
+      class="flex items-start justify-between gap-2 text-xs text-destructive"
       role="status"
     >
-      <span>Transcription failed</span><FeedbackDetails
+      <span class="line-clamp-2 min-w-0 break-words pt-1"
+        ><span class="font-medium">Transcription failed.</span>
+        {failure}</span
+      ><FeedbackDetails
         title="Transcription failed"
         label="File transcription error details"
         message={status.message || "The endpoint did not return a transcript."}
@@ -219,8 +243,14 @@
         onAction={onOpenSettings}
       />
     </div>
-  {:else if status.message || blocked}
-    <p class="content-meta" role="status">
+  {:else if status.message || (blocked && hasFile)}
+    <!-- The transcript below says the same thing once it has arrived. -->
+    <p
+      class={completed && status.transcript && !blocked
+        ? "sr-only"
+        : "content-meta"}
+      role="status"
+    >
       {blocked || status.message}
     </p>
   {/if}
@@ -241,7 +271,7 @@
     </div>
   {/if}
 
-  {#if status.streamingNotice}
+  {#if status.streamingNotice && !status.streamingProfileUnavailable}
     <p class="content-meta">
       {status.streamingNotice}
     </p>

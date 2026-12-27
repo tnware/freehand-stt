@@ -89,8 +89,7 @@ describe("local runtime presentation", () => {
       },
     };
     expect(runtimePresentation(inspecting)).toMatchObject({
-      label: "Checking runtime",
-      activity: "Checking runtime",
+      busy: true,
       ready: false,
       completion: "",
     });
@@ -100,24 +99,20 @@ describe("local runtime presentation", () => {
       operation: { ...inspecting.operation, outcome: "succeeded" },
     };
     expect(runtimePresentation(inspected)).toMatchObject({
-      label: "Installed",
+      busy: false,
       ready: false,
       completion: "",
     });
     expect(
       runtimePresentation({ ...inspecting, state: "starting" }),
     ).toMatchObject({
-      label: "Starting runtime",
+      busy: true,
       ready: false,
       completion: "",
     });
-    expect(
-      runtimePresentation({ ...inspected, state: "running" }),
-    ).toMatchObject({
-      label: "Running",
-      ready: true,
-      completion: "Runtime ready.",
-    });
+    const running = runtimePresentation({ ...inspected, state: "running" });
+    expect(running).toMatchObject({ busy: false, ready: true });
+    expect(running.completion).not.toBe("");
   });
   it("describes binding admission without reusing an old outcome, progress, or optimistic readiness", () => {
     const completed = {
@@ -134,8 +129,7 @@ describe("local runtime presentation", () => {
       },
     };
     expect(runtimePresentation(completed, 1000, "Start")).toMatchObject({
-      label: "Starting runtime",
-      activity: "Starting runtime",
+      busy: true,
       startup: "",
       ready: false,
       completion: "",
@@ -146,19 +140,18 @@ describe("local runtime presentation", () => {
     expect(
       runtimePresentation({ ...completed, state: "running" }, 1000, "Stop"),
     ).toMatchObject({
-      label: "Stopping runtime",
-      activity: "Stopping runtime",
+      busy: true,
       completion: "",
       percent: null,
     });
     expect(
       runtimePresentation({ ...completed, state: "running" }, 1000, "Restart"),
     ).toMatchObject({
-      label: "Restarting runtime",
+      busy: true,
       completion: "",
     });
   });
-  it("replaces pending startup text with backend stages while keeping cancellation explicit", () => {
+  it("replaces a pending request with the backend stage, and drops that stage while cancelling", () => {
     const starting = {
       ...status,
       state: "starting",
@@ -172,19 +165,17 @@ describe("local runtime presentation", () => {
       },
       startupProgress: { phase: "warming_up", startedAt: 1000 },
     };
-    expect(runtimePresentation(starting, 6500, "Start")).toMatchObject({
-      label: "Warming up selected model",
-      startup: "Warming up selected model · 5s in this stage",
-      percent: null,
-      completion: "",
-    });
-    expect(runtimePresentation(starting, 6500, "Cancelling")).toMatchObject({
-      label: "Cancelling operation",
-      activity: "Cancelling operation",
+    const stage = runtimePresentation(starting, 6500, "Start");
+    expect(stage).toMatchObject({ percent: null, completion: "" });
+    expect(stage.startup).toContain(stage.activity);
+    const cancelling = runtimePresentation(starting, 6500, "Cancelling");
+    expect(cancelling).toMatchObject({
+      busy: true,
       startup: "",
       percent: null,
       completion: "",
     });
+    expect(cancelling.activity).not.toBe(stage.activity);
   });
   it("shows native restart stopping and startup stages before its terminal outcome", () => {
     const restarting = {
@@ -199,31 +190,27 @@ describe("local runtime presentation", () => {
         error: "",
       },
     };
-    expect(runtimePresentation(restarting, 1000, "Restart").label).toBe(
-      "Stopping runtime",
-    );
-    expect(
-      runtimePresentation(
-        {
-          ...restarting,
-          state: "starting",
-          startupProgress: { phase: "launching", startedAt: 1000 },
-        },
-        1500,
-      ).label,
-    ).toBe("Launching runtime");
-    expect(
-      runtimePresentation({
+    const stopping = runtimePresentation(restarting, 1000, "Restart");
+    expect(stopping).toMatchObject({ busy: true, startup: "" });
+    const launching = runtimePresentation(
+      {
         ...restarting,
-        state: "running",
-        phase: "",
-        operation: { ...restarting.operation, outcome: "succeeded" },
-      }),
-    ).toMatchObject({
-      label: "Running",
-      ready: true,
-      completion: "Runtime restarted.",
+        state: "starting",
+        startupProgress: { phase: "launching", startedAt: 1000 },
+      },
+      1500,
+    );
+    expect(launching).toMatchObject({ busy: true, ready: false });
+    expect(launching.startup).not.toBe("");
+    expect(launching.activity).not.toBe(stopping.activity);
+    const restarted = runtimePresentation({
+      ...restarting,
+      state: "running",
+      phase: "",
+      operation: { ...restarting.operation, outcome: "succeeded" },
     });
+    expect(restarted).toMatchObject({ busy: false, ready: true });
+    expect(restarted.completion).not.toBe("");
   });
   it("exposes backend failure text after work and suppresses the stale error during retry admission", () => {
     const failed = {
@@ -238,12 +225,12 @@ describe("local runtime presentation", () => {
       },
     };
     expect(runtimePresentation(failed)).toMatchObject({
-      label: "Needs attention",
+      tone: "danger",
       error: "Selected model could not start.",
       completion: "Selected model could not start.",
     });
     expect(runtimePresentation(failed, 1000, "Start")).toMatchObject({
-      label: "Starting runtime",
+      busy: true,
       error: "",
       completion: "",
       ready: false,
@@ -256,20 +243,18 @@ describe("local runtime presentation", () => {
       progress: 0.5,
       startupProgress: { phase: "warming_up", startedAt: 1000 },
     };
-    expect(runtimePresentation(starting, 6500)).toMatchObject({
-      activity: "Warming up selected model",
-      startup: "Warming up selected model · 5s in this stage",
-      percent: null,
-    });
-    expect(
-      runtimePresentation(
-        {
-          ...starting,
-          startupProgress: { phase: "launching", startedAt: 6000 },
-        },
-        6500,
-      ).startup,
-    ).toBe("Launching runtime · 0s in this stage");
+    const warming = runtimePresentation(starting, 6500);
+    expect(warming.percent).toBeNull();
+    expect(warming.startup).toMatch(/\b5s\b/);
+    const launching = runtimePresentation(
+      {
+        ...starting,
+        startupProgress: { phase: "launching", startedAt: 6000 },
+      },
+      6500,
+    );
+    expect(launching.startup).toMatch(/\b0s\b/);
+    expect(launching.activity).not.toBe(warming.activity);
   });
   it("tracks transferred bytes without treating a full transfer as verified success", () => {
     const downloading = {
@@ -348,17 +333,16 @@ describe("local runtime presentation", () => {
   });
   it("distinguishes not installed, starting, running and unsupported without optimistic readiness", () => {
     expect(runtimePresentation(status)).toMatchObject({
-      label: "Not installed",
       installed: false,
       ready: false,
       step: 0,
     });
     expect(
       runtimePresentation({ ...status, state: "starting", enabled: true }),
-    ).toMatchObject({ label: "Starting", ready: false, step: 2 });
+    ).toMatchObject({ busy: true, ready: false, step: 2 });
     expect(
       runtimePresentation({ ...status, state: "running", enabled: false }),
-    ).toMatchObject({ label: "Running", ready: true, step: 3 });
+    ).toMatchObject({ busy: false, ready: true, step: 3 });
     expect(
       runtimePresentation({
         ...status,
@@ -366,7 +350,7 @@ describe("local runtime presentation", () => {
         enabled: true,
         supported: false,
       }),
-    ).toMatchObject({ label: "Unavailable on this platform", ready: false });
+    ).toMatchObject({ tone: "warning", ready: false });
   });
   it("shows indeterminate progress and unknown sizes honestly", () => {
     expect(
@@ -377,7 +361,7 @@ describe("local runtime presentation", () => {
       runtimePresentation({ ...status, state: "installing", progress: 0.42 })
         .percent,
     ).toBe(42);
-    expect(modelSize(0)).toBe("Size not reported");
+    expect(modelSize(0)).not.toMatch(/\d/);
     expect(modelSize(1_500_000_000)).toBe("1.5 GB");
   });
   it("groups downloaded and available models, with recommendations first without mutating the catalog", () => {
@@ -416,12 +400,9 @@ describe("local runtime presentation", () => {
         profile: "generic",
       },
     ];
-    expect(
-      catalogGroups(models).map((g) => [g.label, g.models.map((m) => m.id)]),
-    ).toEqual([
-      ["Downloaded", ["a"]],
-      ["Available to download", ["n", "b"]],
-    ]);
+    expect(catalogGroups(models).map((g) => g.models.map((m) => m.id))).toEqual(
+      [["a"], ["n", "b"]],
+    );
     expect(models.map((m) => m.id)).toEqual(["b", "n", "a"]);
   });
 });

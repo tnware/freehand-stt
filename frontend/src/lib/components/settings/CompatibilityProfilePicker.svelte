@@ -28,8 +28,10 @@
 
 <ValueRow
   {id}
-  label="Backend"
-  hint={selected && !selected.available ? selected.description : ""}
+  label="Server type"
+  hint={selected && !selected.available
+    ? selected.description
+    : "Not sure? Generic works with most servers and providers."}
 >
   {#snippet control()}
     <Select.Root
@@ -41,13 +43,13 @@
       <Select.Trigger {id} class="w-full"
         ><span class="flex min-w-0 items-center gap-2"
           ><ProviderIcon profile={selected?.id} size={22} /><span
-            class="truncate">{selected?.label ?? "Choose a profile"}</span
+            class="truncate">{selected?.label ?? "Choose a server type"}</span
           ></span
         ></Select.Trigger
       >
       <Select.Content class="max-h-80">
         <Select.Group>
-          <Select.Label>Available profiles</Select.Label>
+          <Select.Label>Server types</Select.Label>
           {#each available as profile (profile.id)}
             <Select.Item value={profile.id} label={profile.label}
               ><ProviderIcon
@@ -62,9 +64,9 @@
   {/snippet}
 </ValueRow>
 {#if selected && !selected.available}
-  <p class="px-5 pb-3 text-xs leading-relaxed text-muted-foreground">
-    This saved profile is unavailable; your selection has not changed. Choose an
-    available profile to use this connection. Generic may work if your server
+  <p class="form-note">
+    This saved server type is unavailable; your selection has not changed.
+    Choose an available one to use this server. Generic may work if your server
     supports its API.
   </p>
 {/if}

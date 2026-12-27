@@ -41,14 +41,27 @@
 </script>
 
 {#if profiles.length !== 1 || !selected || selected.id !== ID.Generic}
-  <div class={compact ? "space-y-2" : "space-y-2 px-5 py-3"}>
+  <div class="form-row" data-shape={compact ? "stacked" : "field"}>
+    <div class="form-caption min-w-0">
     <div class="flex items-center gap-1">
-      <label for={id} class="content-value">Model profile</label>
+      <label for={id} class="form-label">Model profile</label>
       {#if selected?.description}<FieldHelp
           label="About this model profile"
           text={selected.description}
         />{/if}
     </div>
+    <p id={`${id}-help`} class="form-help">
+      Sets which options are offered. It does not change the loaded model.
+    </p>
+    {#if !selected}<p id={`${id}-unavailable`} class="text-xs text-warning">
+        This model profile is unavailable for the selected server.
+      </p>{/if}
+    {#if issue}<p id={`${id}-issue`} class="text-xs text-destructive">
+        {issue.message}
+      </p>{/if}
+    </div>
+    <div class="form-control">
+      <div class="min-w-0 flex-1">
     {#if profiles.length === 1 && selected}
       <div
         class="flex min-h-8 items-center gap-2 rounded-md border border-input bg-well px-3 text-[13px]"
@@ -107,23 +120,15 @@
         </Select.Content>
       </Select.Root>
     {/if}
-    <p id={`${id}-help`} class="text-xs leading-relaxed text-muted-foreground">
-      Match this profile to the model you use. It controls model-specific
-      options, not which model is loaded.
-    </p>
-    {#if !selected}<p id={`${id}-unavailable`} class="text-xs text-warning">
-        This model profile is unavailable for the selected connection.
-      </p>{/if}
-    {#if issue}<p id={`${id}-issue`} class="text-xs text-destructive">
-        {issue.message}
-      </p>{/if}
+      </div>
+    </div>
   </div>
 {/if}
 {#if selected?.language || selected?.reasoningOffRequired}
   <div
     class={compact
       ? "flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
-      : "flex flex-wrap items-center gap-2 px-5 pb-3 text-xs text-muted-foreground"}
+      : "flex flex-wrap items-center gap-2 py-2.5 text-xs text-muted-foreground"}
   >
     {#if selected.language}<Badge variant="outline"
         >{selected.language === "en"

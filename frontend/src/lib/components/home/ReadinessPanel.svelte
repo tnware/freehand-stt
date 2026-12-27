@@ -1,10 +1,4 @@
 <script lang="ts">
-  import type {
-    ProviderDescriptor,
-    InstanceStatus,
-  } from "$bindings/managedruntime";
-  import { localSpeechSetup } from "$lib/utils/localSpeechSetup";
-  import ProviderIcon from "$lib/components/ProviderIcon.svelte";
   import Disclosure from "$lib/components/common/Disclosure.svelte";
   import type { Snippet } from "svelte";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -22,10 +16,14 @@
   let {
     readiness,
     serverControls,
-    providers = [],
-    instances = [],
-    onManageRuntime,
-    onChooseServer,
+    reuse,
+    onReuse,
+    hasConnections = true,
+    localSetup,
+    local = "checking",
+    settingUp = false,
+    serverSetup,
+    connecting = $bindable(false),
     task = "voice",
     embedded = false,
     testing = false,
@@ -38,10 +36,18 @@
   }: {
     readiness: Readiness;
     serverControls?: Snippet;
-    providers?: ProviderDescriptor[];
-    instances?: InstanceStatus[];
-    onManageRuntime?: (providerID?: string, instanceID?: string) => void;
-    onChooseServer?: () => void;
+    /** The other workflow's server, offered before starting from nothing. */
+    reuse?: { name: string; model: string; from: string } | null;
+    onReuse?: () => void;
+    /** Without a saved connection there is nothing to pick from. */
+    hasConnections?: boolean;
+    /** Choosing, downloading and starting a model on this computer. */
+    localSetup?: Snippet;
+    local?: "checking" | "available" | "unavailable";
+    settingUp?: boolean;
+    /** Address, key and model for a server of the user's own. */
+    serverSetup?: Snippet;
+    connecting?: boolean;
     task?: "voice" | "file";
     embedded?: boolean;
     testing?: boolean;
@@ -61,11 +67,17 @@
           step.settingsSection === "local-runtime"),
     ),
   );
-  const localSetup = $derived(localSpeechSetup(providers, instances));
-  const existingSetup = $derived(
-    !configuredServer ? localSetup.existing : null,
+  const localPending = $derived(
+    configuredServer?.settingsSection === "local-runtime" &&
+      configuredServer.status !== "complete",
   );
-  const localRecommendation = $derived(localSetup.recommendation);
+  /** One thing at a time: a local model being chosen or set up is the page. */
+  const localFirst = $derived(
+    !!localSetup &&
+      (settingUp ||
+        localPending ||
+        (local === "available" && !configuredServer && !reuse)),
+  );
   const action = $derived(nextReadinessAction(readiness));
   const remaining = $derived(
     readiness.steps.filter(
@@ -90,7 +102,7 @@
   const recoveryTitle = $derived(
     action.kind === "settings"
       ? {
-          server: "Choose a transcription connection",
+          server: "Choose what transcribes your speech",
           credential: "Check your authentication",
           microphone: "Check your microphone",
           shortcut: "Choose a recording shortcut",
@@ -98,22 +110,29 @@
         }[action.step]
       : "Connection needs attention",
   );
+  // Audio files with nothing selected are at the same first step as dictation,
+  // so both use one setup page. Only dictation has a setup to finish.
+  const firstUse = $derived(
+    readiness.initialSetup || !readiness.connectionSelected,
+  );
   const title = $derived(
-    readiness.initialSetup
+    firstUse
       ? task === "file"
         ? "Set up file transcription"
         : "Set up dictation"
       : recoveryTitle,
   );
+  const hasOptions = $derived(
+    (!localFirst &&
+      (!!configuredServer || (!!localSetup && local === "available"))) ||
+      (!!serverControls && hasConnections && !reuse && !settingUp) ||
+      !readiness.initialSetup,
+  );
   function proceed() {
     if (busy) return;
     if (action.kind === "complete") onComplete();
     else if (action.kind === "check") onTestConnection();
-    else if (action.kind === "settings") {
-      if (action.section === "local-runtime" && onManageRuntime)
-        onManageRuntime(undefined, readiness.managedInstanceID);
-      else onOpenSettings(action.section);
-    }
+    else if (action.kind === "settings") onOpenSettings(action.section);
   }
 </script>
 
@@ -121,7 +140,7 @@
   class="readiness min-h-0 flex-1 overflow-y-auto"
   aria-label={readiness.initialSetup ? "First-run setup" : "Task recovery"}
 >
-  {#if !embedded && !readiness.initialSetup}
+  {#if !embedded && !firstUse}
     <PaneHeader
       icon={ListChecksIcon}
       {title}
@@ -130,7 +149,7 @@
         : "Voice transcription"}
     />
   {/if}
-  {#if readiness.initialSetup}
+  {#if firstUse}
     <div class="welcome">
       <header class="welcome-header">
         <div class="welcome-mark" aria-hidden="true">
@@ -139,47 +158,52 @@
         <div class="min-w-0 space-y-2">
           <h2 class="welcome-title">{title}</h2>
           <p class="welcome-description">
-            {configuredServer?.settingsSection === "local-runtime" &&
-            configuredServer.status !== "complete"
-              ? "Finish setup for your selected local model."
-              : existingSetup
-                ? "Continue setting up your local runtime and model."
-                : configuredServer
-                  ? task === "voice"
-                    ? "Check your connection and recording settings."
-                    : "Check your connection before transcribing audio files."
-                  : task === "voice"
-                    ? "Install a local speech model or connect to a transcription service."
-                    : "Choose a model for transcribing audio files."}
+            {connecting && !settingUp
+              ? "Use your own speech server or an online provider."
+              : settingUp || localPending
+              ? "Freehand downloads the model, starts it, and selects it for you."
+              : configuredServer
+                ? task === "voice"
+                  ? "Check your connection and recording settings."
+                  : "Check your connection before transcribing audio files."
+                : reuse
+                  ? `Use the same model as ${reuse.from}, or choose another.`
+                  : local === "available"
+                    ? "Choose a speech model. It runs on this computer, so your audio stays here."
+                    : "Choose a server to turn speech into text."}
           </p>
         </div>
       </header>
-      {#if !(onManageRuntime && !configuredServer && action.kind === "settings" && action.step === "server")}
-        <section class="welcome-action" aria-label="Next setup step">
+      {#if connecting && serverSetup && !settingUp}
+        <div class="mt-5">{@render serverSetup()}</div>
+      {:else}
+      {#if !localFirst && configuredServer}
+        <section
+          class="welcome-action"
+          data-step="next"
+          aria-label="Next setup step"
+        >
           <p class="content-meta" aria-live="polite">
             {readiness.canComplete
               ? "Connection checks passed."
-              : action.kind === "settings" &&
-                  action.step === "server" &&
-                  !configuredServer
-                ? "Choose local processing or an existing server."
-                : action.kind === "check"
+              : action.kind === "check"
                   ? "Check the connection. No audio will be sent."
-                  : (nextIssue?.detail ?? "Choose a transcription connection.")}
+                  : (nextIssue?.detail ?? "Choose a server and model.")}
           </p>
           <div class="mt-4 flex flex-wrap items-center gap-2">
             {@render primaryAction()}
           </div>
         </section>
       {/if}
-      {#if configuredServer}
+      {#if configuredServer && !localFirst}
         <section
           class="welcome-action"
-          aria-label="Current transcription connection"
+          data-step="current"
+          aria-label="Current server and model"
         >
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0 flex-1">
-              <p class="content-section-title">Current connection and model</p>
+              <p class="content-section-title">Current server and model</p>
               <p class="content-meta mt-1 break-words">
                 {configuredServer.summary ?? configuredServer.detail}
               </p>
@@ -195,161 +219,79 @@
           </div>
         </section>
       {/if}
-      {#if onManageRuntime && existingSetup}
-        <section
-          class="welcome-action"
-          aria-label="Continue local speech setup"
-        >
-          <p class="content-kicker">{existingSetup.context.heading}</p>
-          <h3 class="content-section-title mt-1">
-            {existingSetup.context.next}
-          </h3>
-          <p class="content-meta mt-2 break-words">
-            {existingSetup.context.model.label}: {existingSetup.context.model
-              .name}
-          </p>
-          {#if existingSetup.context.detail}<p class="content-meta mt-1">
-              {existingSetup.context.detail}
-            </p>{/if}
-          <Button
-            class="mt-3"
-            disabled={busy}
-            onclick={() =>
-              onManageRuntime?.(
-                existingSetup.provider.id,
-                existingSetup.instance.instance.id,
-              )}
-          >
-            {existingSetup.instance.status.state === "running"
-              ? "Review and use local model"
-              : "Continue local setup"}
-          </Button>
-        </section>
-      {/if}
-      {#if onManageRuntime && !configuredServer && !existingSetup}
-        <section class="local-choice" aria-label="Local speech setup">
-          <div class="local-heading">
-            <h3 class="content-section-title">
-              {localSetup.availability === "unavailable"
-                ? "Connect to a speech server"
-                : "Run on this computer"}
-            </h3>
-            {#if localRecommendation}<span class="recommendation-label"
-                >Recommended</span
-              >{/if}
-          </div>
-          {#if localRecommendation}
-            <div class="model-identity">
-              <div class="model-icon">
-                <ProviderIcon
-                  profile={localRecommendation.provider.id}
-                  size={32}
-                />
-              </div>
-              <div class="min-w-0">
-                <p class="model-name">{localRecommendation.model.name}</p>
-                <p class="content-meta mt-1">
-                  {localRecommendation.provider.name}
-                </p>
-                <p class="content-meta mt-2">
-                  {localRecommendation.model.description}
-                </p>
-              </div>
+      {#if reuse && onReuse && !configuredServer && !settingUp}
+        <section class="local-choice" aria-label="Use the same server">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <h3 class="content-section-title">Same as {reuse.from}</h3>
+              <p class="content-meta mt-1 break-words">
+                {[reuse.name, reuse.model].filter(Boolean).join(" · ")}
+              </p>
             </div>
-          {:else}
-            <p class="content-meta mt-3">
-              {localSetup.availability === "unavailable"
-                ? "Built-in transcription is not available on this platform. Use your own server or a compatible provider."
-                : localSetup.availability === "unknown"
-                  ? "Check available local engines and platform requirements."
-                  : "View supported local engines and models."}
-            </p>
-          {/if}
-          {#if localSetup.availability === "available"}
-            <p class="content-meta mt-2">
-              Download a speech engine and model, then transcribe locally.
-              You’ll review the download before it starts.
-            </p>
-          {/if}
-          <div class="local-actions">
-            {#if localSetup.availability === "unavailable" && onChooseServer}<Button
-                disabled={busy}
-                onclick={onChooseServer}>Use a server</Button
-              >{/if}
-            <Button
-              variant={localSetup.availability === "available" &&
-              action.kind === "settings" &&
-              action.step === "server"
-                ? "default"
-                : "outline"}
-              disabled={busy}
-              onclick={() =>
-                onManageRuntime?.(localRecommendation?.provider.id)}
-              >{localRecommendation
-                ? "Set up local speech"
-                : "Browse local engines"}</Button
-            >
+            <Button disabled={busy} onclick={onReuse}>Use {reuse.name}</Button>
           </div>
-          {#if localRecommendation}<button
-              type="button"
-              class="mt-3 text-xs text-muted-foreground underline-offset-4 hover:underline"
-              disabled={busy}
-              onclick={() => onManageRuntime?.()}
-              >See all local engines and models</button
-            >{/if}
         </section>
       {/if}
-      {#if !configuredServer && !existingSetup && onManageRuntime && onChooseServer && localSetup.availability !== "unavailable"}
-        <div class="server-alternative">
+      {#if localFirst && localSetup}
+        <div class="mt-5">{@render localSetup()}</div>
+      {:else if local === "checking" && !configuredServer && !reuse}
+        <p class="content-meta mt-5" role="status">
+          Checking what this computer can run…
+        </p>
+      {/if}
+      {#if serverSetup && !settingUp && (!configuredServer || localPending)}
+        <div class="server-alternative" data-step="connect-server">
           <div class="min-w-0">
-            <p class="content-section-title">Connect to a service</p>
+            <p class="content-section-title">
+              {localFirst ? "Already have a server?" : "Use a server"}
+            </p>
             <p class="content-meta mt-1">
-              Connect to your own endpoint or a provider.
+              Connect to your own speech server or an online provider.
             </p>
           </div>
-          <Button variant="outline" disabled={busy} onclick={onChooseServer}
-            >Use a server</Button
+          <Button
+            variant={localFirst || reuse ? "outline" : "default"}
+            disabled={busy}
+            onclick={() => (connecting = true)}>Connect to a server</Button
           >
         </div>
       {/if}
-      <div class="welcome-options">
-        {#if (configuredServer || existingSetup) && (onManageRuntime || onChooseServer)}
-          <Disclosure title="Other connection options">
-            <div class="flex flex-wrap gap-2 py-2">
-              {#if onManageRuntime}<Button
-                  variant="outline"
-                  disabled={busy}
-                  onclick={() => onManageRuntime?.()}
-                  >Browse local engines</Button
-                >{/if}
-              {#if onChooseServer}<Button
-                  variant="outline"
-                  disabled={busy}
-                  onclick={onChooseServer}>Use a server</Button
-                >{/if}
-            </div>
+      <div class="welcome-options" class:divided={hasOptions}>
+        {#if localSetup && local === "available" && !localFirst}
+          <Disclosure title="Run a model on this computer">
+            <div class="py-2">{@render localSetup()}</div>
           </Disclosure>
         {/if}
-        {#if serverControls}
+        {#if serverControls && hasConnections && !reuse && !settingUp}
           <Disclosure
-            title="Connection and model"
+            title="Server and model"
             description="On your computer, your server, or a provider."
           >
             <div class="py-2">{@render serverControls()}</div>
           </Disclosure>
         {/if}
-        <Disclosure title="Setup details">
-          <p class="content-meta py-2">
-            Connection checks read server metadata only. Your first
-            transcription confirms that the selected model can run.
-          </p>
-          <div class="divide-y divide-hairline">
-            {#each readiness.steps as step (step.id)}{@render readyStep(
-                step,
-              )}{/each}
-          </div>
-        </Disclosure>
+        {#if !readiness.initialSetup}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="my-2"
+            disabled={busy}
+            onclick={onDismiss}>Back to workspace</Button
+          >
+        {/if}
+        {#if configuredServer && !localFirst}<Disclosure title="Setup details">
+            <p class="content-meta py-2">
+              Connection checks read server metadata only. Your first
+              transcription confirms that the selected model can run.
+            </p>
+            <div class="divide-y divide-hairline">
+              {#each readiness.steps as step (step.id)}{@render readyStep(
+                  step,
+                )}{/each}
+            </div>
+          </Disclosure>{/if}
       </div>
+      {/if}
     </div>
   {:else}
     <div class="flex w-full max-w-[640px] flex-col gap-4 px-3 py-4">
@@ -403,7 +345,7 @@
       {/if}
       {#if connectionNeedsAttention && serverControls}
         <Disclosure
-          title="Connection and model"
+          title="Server and model"
           class="border-t border-hairline"
         >
           {@render serverControls()}
@@ -415,13 +357,7 @@
 
 {#snippet primaryAction()}
   <Button
-    variant={readiness.initialSetup &&
-    onManageRuntime &&
-    action.kind === "settings" &&
-    action.step === "server"
-      ? "outline"
-      : "default"}
-    size={readiness.initialSetup ? "default" : "sm"}
+    size={firstUse ? "default" : "sm"}
     disabled={busy || action.kind === "wait"}
     onclick={proceed}
     class="min-w-0"
@@ -501,50 +437,6 @@
     border-radius: var(--radius-lg);
     background: var(--subtle-fill);
   }
-  .local-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .recommendation-label {
-    border: 1px solid var(--hairline);
-    border-radius: 0.375rem;
-    padding: 0.125rem 0.375rem;
-    color: var(--accent-text);
-    font-size: 10px;
-    font-weight: 500;
-  }
-  .model-identity {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.875rem;
-    margin-block: 1.125rem;
-  }
-  .model-icon {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 3rem;
-    height: 3rem;
-    background: var(--background);
-    border: 1px solid var(--hairline);
-    border-radius: 0.75rem;
-  }
-  .model-name {
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-  .local-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 1rem;
-  }
   .server-alternative {
     display: flex;
     flex-wrap: wrap;
@@ -556,7 +448,7 @@
   .welcome-action {
     margin-block: 1.25rem;
   }
-  .welcome-options {
+  .welcome-options.divided {
     margin-top: 0.75rem;
     border-top: 1px solid var(--hairline);
   }

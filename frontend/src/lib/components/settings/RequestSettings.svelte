@@ -19,26 +19,28 @@
     onCheck: () => void;
     children: Snippet;
   } = $props();
+  const unreachable = $derived(!!connection && !connection.reachable);
+  // Name what needs attention; the connection itself may be fine.
   const attention = $derived(
-    connection &&
-      (!connection.reachable ||
-        connection.checks?.some(
-          (check) => check.status === CheckStatus.CheckAttention,
-        )),
+    connection?.checks?.find(
+      (check) => check.status === CheckStatus.CheckAttention,
+    )?.summary,
   );
   const description = $derived(
     stale
       ? "Timeout · Settings changed; check the connection again."
-      : attention
+      : unreachable
         ? `Timeout · Connection needs attention (${connectionStatusLabel(connection)}).`
-        : "Timeout and connection check",
+        : attention
+          ? `Timeout · ${attention}`
+          : "Timeout and connection check",
   );
 </script>
 
 <SettingsDisclosure title="Request settings" {description}>
   {@render children()}
   {#if connection}
-    <div class="px-5 py-4">
+    <div class="py-3">
       <ConnectionDiagnostics result={connection} {stale} {busy} {onCheck} />
     </div>
   {/if}

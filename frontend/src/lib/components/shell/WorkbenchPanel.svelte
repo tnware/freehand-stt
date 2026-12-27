@@ -35,7 +35,7 @@
         ? `Recent · ${session.history.entries.length}`
         : "Recent",
     },
-    { id: "output", label: "Runtime output" },
+    { id: "output", label: "Engine output" },
     { id: "diagnostics", label: "Diagnostics" },
   ]);
   const instances = $derived(
@@ -176,7 +176,7 @@
         <div
           id={outputPanelID}
           role="tabpanel"
-          aria-label={outputRow?.instance.name ?? "Runtime output selection"}
+          aria-label={outputRow?.instance.name ?? "Engine output selection"}
           class="flex min-h-0 min-w-0 flex-1 flex-col"
         >
           {#if outputRow}
@@ -188,8 +188,8 @@
               class="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-5 py-3 text-center text-xs text-muted-foreground"
             >
               {layout.outputInstanceID
-                ? "The selected runtime is no longer available. Choose another runtime to inspect its output."
-                : "Install a local runtime to inspect its output."}
+                ? "This engine is no longer installed. Choose another to see its output."
+                : "Set up a local model to see its output."}
             </p>
           {/if}
         </div>
@@ -234,7 +234,7 @@
               ? "Checking…"
               : diagnosticResult || diagnosticStatus === "failed"
                 ? "Check again"
-                : "Check connection"}
+                : "Check server"}
           </Button>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
@@ -250,7 +250,7 @@
           {:else}
             <p class="text-[13px] text-muted-foreground" role="status">
               {!hasConnection
-                ? "Choose a connection in this workflow's configuration sidebar."
+                ? "Set up this workflow first."
                 : diagnosticBusy
                   ? "Checking the saved connection…"
                   : diagnosticStatus === "failed"

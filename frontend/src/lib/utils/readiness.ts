@@ -185,17 +185,17 @@ export function appReadiness(
   if (managed) {
     const view = runtimePresentation(runtime);
     const modelName =
-      view.selected?.name ?? runtime?.selectedModel ?? "Local runtime";
+      view.selected?.name ?? runtime?.selectedModel ?? "Local model";
     const setupDetail = !runtime
-      ? "Refresh the runtime inventory to find this installation."
+      ? "This model could not be found. Choose another."
       : !runtime.supported
-        ? "Unavailable on this machine. Choose another local runtime or a server connection."
+        ? "It cannot run on this computer. Choose another model or a server."
         : view.busy
           ? view.activity
           : view.error || runtime.state === "error"
-            ? "Review the runtime error before continuing."
+            ? "Review the error before continuing."
             : !view.installed
-              ? "Install this runtime to continue."
+              ? "Set it up to continue."
               : !view.selected?.installed
                 ? "Download the selected model to continue."
                 : runtime.selectedSpeechModel &&
@@ -205,10 +205,10 @@ export function appReadiness(
                         model.installed,
                     )
                   ? "Download the selected speech model before starting."
-                  : "Start this runtime to continue.";
+                  : "Start it to continue.";
     allSteps[0] = {
       id: "server",
-      label: "Local speech runtime",
+      label: "Local model",
       summary: modelName,
       detail: view.ready ? modelName : `${modelName} · ${setupDetail}`,
       status: view.ready ? "complete" : "attention",
@@ -225,7 +225,7 @@ export function appReadiness(
     };
     allSteps[4] = {
       id: "connection",
-      label: "Runtime readiness",
+      label: "Local model",
       detail: runtime?.error || (view.busy ? view.activity : view.label),
       status: view.ready ? "complete" : "attention",
       blocking: !view.ready,

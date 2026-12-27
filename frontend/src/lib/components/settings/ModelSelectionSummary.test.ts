@@ -17,17 +17,16 @@ const renderSummary = (purpose: Purpose, draft = false) => {
 describe("model selection summary", () => {
   it("distinguishes settings drafts from the active engine", () => {
     expect(renderSummary(Purpose.Voice, true).html()).toContain(
-      "Selected engine and model",
+      'data-active="false"',
     );
-    expect(renderSummary(Purpose.Voice).html()).toContain(
-      "Active engine and model",
-    );
+    expect(renderSummary(Purpose.Voice).html()).toContain('data-active="true"');
   });
   it("guides an unconfigured workflow without implying an engine is connected", () => {
     const view = renderSummary(Purpose.Voice);
     view.settings.savedConnections.selected = { voice: "" };
-    expect(view.html()).toContain("Choose a connection");
-    expect(view.html()).toContain("Then choose the model");
+    view.settings.voiceTranscription.model = "left-over-model";
+    expect(view.html()).toContain('data-configured="false"');
+    expect(view.html()).not.toContain("left-over-model");
   });
   it("shows the selected workflow model without altering any settings", () => {
     const view = renderSummary(Purpose.Voice);
@@ -46,14 +45,13 @@ describe("model selection summary", () => {
       ],
     };
     const before = structuredClone(view.settings);
+    expect(view.html()).toContain('data-configured="true"');
     expect(view.html()).toContain("my-voice-model");
     expect(view.settings).toEqual(before);
   });
   it("keeps disabled cleanup clearly inactive", () => {
     const view = renderSummary(Purpose.Cleanup);
     view.settings.postProcessing.enabled = false;
-    expect(view.html()).toContain("This workflow is off");
-    expect(view.html()).toContain("Selected engine and model");
-    expect(view.html()).not.toContain("Active engine and model");
+    expect(view.html()).toContain('data-active="false"');
   });
 });

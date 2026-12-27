@@ -2,65 +2,64 @@
 @import "@fontsource-variable/archivo";
 @import "tw-animate-css";
 @import "shadcn-svelte/tailwind.css";
+@import "./theme.css";
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Freehand pairs its brand blue with neutral black and charcoal dark surfaces
- * and neutral white light surfaces. Semantic roles stay consistent across
- * solid and Mica appearances; status colours remain separate from the brand.
+ * Graphite: neutral greys with ink as the accent. The only saturated colours
+ * are status and recording, so those always stand out. Semantic roles stay
+ * consistent across solid and Mica appearances.
  */
 :root {
   /* Surfaces, recessed to raised. --sunk is the only one below the page
    * ground: it is the inside of a meter, a log or a live-text well, and it
    * has to be darker than what surrounds it or the recess inverts. */
-  --sunk: #d6d9e0;
-  --well: #e8eaef;
-  --background: #f7f8fa;
-  --layer-fill: #eceef2;
-  --secondary: #eff1f5;
+  --sunk: #d9d9d8;
+  --well: #efefee;
+  --background: #fafafa;
+  --layer-fill: #f0f0ef;
+  --secondary: #f0f0ef;
   --card: #ffffff;
   --popover: #ffffff;
-  --popover-foreground: #202020;
+  --popover-foreground: #1b1b1a;
   --dialog-surface: #ffffff;
   --dialog-stroke: #dddddd;
   --dialog-smoke: rgb(28 28 28 / 24%);
 
   /* Ink, strongest to quietest. */
-  --foreground: #202020;
-  --card-foreground: #303030;
-  --secondary-foreground: #555555;
-  --muted-foreground: #6b6b6b;
-  --ink-quiet: #6b6b6b;
+  --foreground: #1b1b1a;
+  --card-foreground: #1b1b1a;
+  --secondary-foreground: #2f2f2e;
+  --muted-foreground: #5f5f5c;
+  --ink-quiet: #5f5f5c;
   --ink-disabled: #aaaaaa;
 
   /* Accent. One hue, four weights: fill, hover, text-on-surface, rest. */
-  --primary: #326fe5;
+  --primary: #2b2b29;
   --primary-foreground: #ffffff;
-  --primary-hover: #245fcf;
-  /* Filled actions reuse the existing brand blue in both themes so their
-   * white labels stay readable; brighter dark-mode blue remains an accent. */
-  --action-primary: #326fe5;
-  --action-primary-hover: #245fcf;
+  --primary-hover: #000000;
+  --action-primary: #2b2b29;
+  --action-primary-hover: #000000;
   --action-primary-foreground: #ffffff;
-  --accent-text: #245fcf;
-  --accent-wash: rgb(50 111 229 / 12%);
-  --accent-wash-strong: rgb(50 111 229 / 20%);
-  --accent-edge: rgb(50 111 229 / 32%);
-  --meter: #326fe5;
-  --meter-rest: #c9d9f7;
+  --accent-text: #1b1b1a;
+  --accent-wash: rgb(43 43 41 / 8%);
+  --accent-wash-strong: rgb(43 43 41 / 13%);
+  --accent-edge: rgb(43 43 41 / 34%);
+  --meter: #2b2b29;
+  --meter-rest: rgb(43 43 41 / 22%);
 
   /* Controls. A control is a subtle raise; an input is a recessed well. */
   --control-fill: #ffffff;
-  --control-fill-hover: #eef0f4;
-  --control-fill-pressed: #e8e8e8;
+  --control-fill-hover: #f0f0ef;
+  --control-fill-pressed: #efefee;
   --control-fill-active: #ffffff;
-  --subtle-fill-hover: rgb(30 40 70 / 6%);
-  --subtle-fill-pressed: rgb(30 40 70 / 10%);
+  --subtle-fill-hover: rgb(0 0 0 / 6%);
+  --subtle-fill-pressed: rgb(0 0 0 / 10%);
 
   /* Registry aliases. Accent is the wash that menus and hovers reach for. */
-  --muted: #eceef3;
-  --accent: #eceef3;
-  --accent-foreground: #333333;
+  --muted: #f0f0ef;
+  --accent: #f0f0ef;
+  --accent-foreground: #1b1b1a;
 
   /* Status. Green and amber darken on light so they stay legible as text. */
   --success: #0f7a4f;
@@ -76,11 +75,11 @@
   --record-edge: rgb(207 77 98 / 35%);
   --record-text: #a82f44;
 
-  --border: #c6cad4;
-  --input: #b8bdca;
-  --ring: #326fe5;
-  --card-stroke: #ced2dc;
-  --hairline: rgb(30 40 70 / 12%);
+  --border: rgb(0 0 0 / 20%);
+  --input: rgb(0 0 0 / 28%);
+  --ring: #2b2b29;
+  --card-stroke: rgb(0 0 0 / 20%);
+  --hairline: rgb(0 0 0 / 10%);
   /* The 1px highlight that separates a panel from its ground. */
   --highlight: #ffffff;
 
@@ -96,66 +95,84 @@
   --lift: 0 1px 2px rgb(28 28 28 / 5%), 0 4px 14px rgb(28 28 28 / 3%);
   --float: 0 8px 24px rgb(0 0 0 / 16%), 0 2px 6px rgb(0 0 0 / 8%);
 
-  --chart-1: #2563eb;
-  --chart-2: #475569;
-  --chart-3: #64748b;
-  --chart-4: #94a3b8;
-  --chart-5: #c0c7d2;
+  --chart-1: #2b2b29;
+  --chart-2: #525250;
+  --chart-3: #737370;
+  --chart-4: #9c9c99;
+  --chart-5: #c8c8c5;
 
   --radius: 0.5rem;
 
-  --sidebar: #e6e9f0;
-  --sidebar-foreground: #202020;
-  --sidebar-primary: #326fe5;
+  --sidebar: #e4e4e3;
+  --sidebar-foreground: #1b1b1a;
+  --sidebar-primary: #2b2b29;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #dfe3ec;
-  --sidebar-accent-foreground: #333333;
-  --sidebar-border: #c6cad4;
-  --sidebar-ring: #326fe5;
+  --sidebar-accent: #f0f0ef;
+  --sidebar-accent-foreground: #1b1b1a;
+  --sidebar-border: rgb(0 0 0 / 20%);
+  --sidebar-ring: #2b2b29;
+  --chrome: #e4e4e3;
+  --subtle-fill: var(--well);
+
+  /* Measures shared by every page: header, inset, controls and type. */
+  --l-head: 48px;
+  --l-inset: 20px;
+  --l-ctl: 32px;
+  --l-ctl-sm: 26px;
+  --l-r: 6px;
+  --l-r-lg: 8px;
+  --l-title: 16px;
+  --l-ui: 13px;
+  --l-small: 12px;
+  --l-read: 15px;
+  --l-rail: 78px;
+  --l-side: 256px;
+  --l-row: 36px;
+  --l-setting: 14px;
 }
 
 .dark {
   /* Charcoal surfaces separate the canvas, content and floating controls.
-	 * Brand blue is reserved for actions and selected state. */
-  --sunk: #08090b;
-  --well: #101114;
-  --background: #0e0f12;
-  --layer-fill: #17191d;
-  --secondary: #24272d;
-  --card: #1d1f25;
-  --popover: #242424;
-  --popover-foreground: #f2f2f2;
-  --dialog-surface: #242424;
-  --dialog-stroke: #383838;
+	 * Near-white is reserved for actions and selected state. */
+  --sunk: #0d0d0d;
+  --well: #292929;
+  --background: #1f1f1f;
+  --layer-fill: #272727;
+  --secondary: #272727;
+  --card: #272727;
+  --popover: #272727;
+  --popover-foreground: #f1f1ef;
+  --dialog-surface: #272727;
+  --dialog-stroke: rgb(255 255 255 / 17%);
   --dialog-smoke: rgb(0 0 0 / 55%);
 
-  --foreground: #f2f2f2;
-  --card-foreground: #f2f2f2;
-  --secondary-foreground: #c2c2c2;
-  --muted-foreground: #a0a0a0;
-  --ink-quiet: #929292;
+  --foreground: #f1f1ef;
+  --card-foreground: #f1f1ef;
+  --secondary-foreground: #dadad7;
+  --muted-foreground: #a3a3a0;
+  --ink-quiet: #a3a3a0;
   --ink-disabled: #606060;
 
-  --primary: #4d8dff;
-  --primary-foreground: #080808;
-  --primary-hover: #76a9ff;
-  --accent-text: #76a9ff;
-  --accent-wash: rgb(77 141 255 / 16%);
-  --accent-wash-strong: rgb(77 141 255 / 26%);
-  --accent-edge: rgb(77 141 255 / 40%);
-  --meter: #4d8dff;
-  --meter-rest: #303030;
+  --primary: #e9e9e6;
+  --primary-foreground: #161616;
+  --primary-hover: #ffffff;
+  --accent-text: #ffffff;
+  --accent-wash: rgb(233 233 230 / 12%);
+  --accent-wash-strong: rgb(233 233 230 / 18%);
+  --accent-edge: rgb(233 233 230 / 38%);
+  --meter: #e9e9e6;
+  --meter-rest: rgb(233 233 230 / 24%);
 
-  --control-fill: rgb(200 215 245 / 7%);
-  --control-fill-hover: rgb(200 215 245 / 12%);
-  --control-fill-pressed: rgb(200 215 245 / 5%);
-  --control-fill-active: rgb(200 215 245 / 10%);
-  --subtle-fill-hover: rgb(200 215 245 / 7%);
-  --subtle-fill-pressed: rgb(200 215 245 / 5%);
+  --control-fill: rgb(255 255 255 / 7%);
+  --control-fill-hover: rgb(255 255 255 / 12%);
+  --control-fill-pressed: rgb(255 255 255 / 5%);
+  --control-fill-active: rgb(255 255 255 / 10%);
+  --subtle-fill-hover: rgb(255 255 255 / 7%);
+  --subtle-fill-pressed: rgb(255 255 255 / 5%);
 
-  --muted: rgb(200 215 245 / 7%);
-  --accent: rgb(200 215 245 / 7%);
-  --accent-foreground: #f2f2f2;
+  --muted: #272727;
+  --accent: #272727;
+  --accent-foreground: #f1f1ef;
 
   /* Green and amber lighten on dark for the same reason they darken on light. */
   --success: #56c7a0;
@@ -166,11 +183,11 @@
   --record-edge: rgb(207 77 98 / 45%);
   --record-text: #f0a8b3;
 
-  --border: #484f5e;
-  --input: #535b6c;
-  --ring: #76a9ff;
-  --card-stroke: rgb(200 215 245 / 16%);
-  --hairline: rgb(200 215 245 / 13%);
+  --border: rgb(255 255 255 / 17%);
+  --input: rgb(255 255 255 / 22%);
+  --ring: #e9e9e6;
+  --card-stroke: rgb(255 255 255 / 17%);
+  --hairline: rgb(255 255 255 / 9%);
   --highlight: rgb(210 210 210 / 6%);
 
   --scrollbar-thumb: rgb(210 210 210 / 30%);
@@ -179,20 +196,25 @@
   --lift: 0 1px 2px rgb(0 0 0 / 22%), 0 6px 18px rgb(0 0 0 / 10%);
   --float: 0 10px 28px rgb(0 0 0 / 55%), 0 2px 8px rgb(0 0 0 / 30%);
 
-  --chart-1: #4d8dff;
-  --chart-2: #c3cbd7;
-  --chart-3: #9aa6b8;
-  --chart-4: #8796ad;
+  --chart-1: #e9e9e6;
+  --chart-2: #c8c8c5;
+  --chart-3: #a3a3a0;
+  --chart-4: #858582;
   --chart-5: #606060;
 
-  --sidebar: #14161b;
-  --sidebar-foreground: #f2f2f2;
-  --sidebar-primary: #4d8dff;
-  --sidebar-primary-foreground: #121212;
-  --sidebar-accent: rgb(200 215 245 / 8%);
-  --sidebar-accent-foreground: #f2f2f2;
-  --sidebar-border: #484f5e;
-  --sidebar-ring: #76a9ff;
+  --sidebar: #141414;
+  --sidebar-foreground: #f1f1ef;
+  --sidebar-primary: #e9e9e6;
+  --sidebar-primary-foreground: #161616;
+  --sidebar-accent: #272727;
+  --sidebar-accent-foreground: #f1f1ef;
+  --sidebar-border: rgb(255 255 255 / 17%);
+  --sidebar-ring: #e9e9e6;
+  --chrome: #141414;
+  --subtle-fill: var(--well);
+  --action-primary: #e9e9e6;
+  --action-primary-hover: #ffffff;
+  --action-primary-foreground: #161616;
 }
 
 /*
@@ -201,6 +223,7 @@
  * launch, so translucent CSS is never painted over a still-solid native window.
  */
 :root[data-material="mica"] {
+  --chrome: transparent;
   --well: rgb(15 15 15 / 5%);
   --layer-fill: rgb(255 255 255 / 40%);
   --secondary: rgb(255 255 255 / 55%);
@@ -743,9 +766,327 @@ html.dark[data-material="mica"] #app {
   }
 }
 
-/* Settings groups own their shared inset; rows retain full-width separators. */
+/* Capture controls. As a bar they sit above the transcript; as a stage they are
+ * the page, until there is something to read. The markup is the same. */
+.transport {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--layer-fill);
+  padding: 8px 12px;
+}
+.transport-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.transport-status {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+.transport-file {
+  display: flex;
+  min-width: 0;
+  flex: 2 1 14rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.transport-filename {
+  min-width: 0;
+  flex: 1 1 6rem;
+}
+.transport-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.transport-meta {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.transport-clock {
+  color: var(--foreground);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.transport-actions {
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+.transport-actions:empty {
+  display: none;
+}
+.transport-wave {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.transport[data-stage] {
+  width: 100%;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  border-bottom: 0;
+  background: transparent;
+  padding: 24px;
+}
+.transport[data-stage] :is(.transport-row, .transport-status) {
+  flex-direction: column;
+}
+.transport[data-stage] .transport-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.transport[data-stage] .transport-file {
+  max-width: 34rem;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+}
+.transport[data-stage][data-has-file] .transport-file {
+  flex-direction: row;
+}
+.transport[data-stage] .transport-filename {
+  flex: 0 1 auto;
+}
+.transport[data-stage] .transport-actions {
+  justify-content: center;
+  margin-left: 0;
+}
+.transport[data-stage] .transport-label {
+  font-size: 20px;
+  line-height: 1.3;
+}
+.transport[data-stage] .transport-label > svg {
+  display: none;
+}
+.transport[data-stage] .transport-label > svg.animate-spin {
+  display: block;
+}
+.transport[data-stage] .transport-meta {
+  justify-content: center;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.transport[data-stage] .transport-clock {
+  font-size: 16px;
+}
+.transport[data-stage] .transport-wave {
+  width: min(26rem, 100%);
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+}
+.transport[data-stage] .transport-wave .content-meta {
+  max-width: none;
+}
+.transport[data-stage] .transport-primary {
+  height: 40px;
+  padding-inline: 20px;
+  font-size: 14px;
+}
+.result-toolbar {
+  min-height: 40px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  border-bottom: 0;
+}
+.result-body {
+  width: 100%;
+  padding: 4px 12px 20px;
+}
+.composer {
+  min-height: 6rem;
+  flex: 1;
+  resize: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 14px 12px;
+  font-size: 15px;
+  line-height: 26px;
+}
+.composer:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.composer-bar {
+  display: flex;
+  min-height: 44px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  border-top: 1px solid var(--hairline);
+  padding: 6px 12px;
+}
+.setup-strip {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 12px 12px 0;
+  border-radius: var(--radius-lg);
+  background: var(--well);
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--secondary-foreground);
+}
+
+/* Inside a panel, an empty state is one line of text and its action. */
+.empty-compact > div {
+  margin-block: 0;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px 12px;
+}
+.empty-compact > div > [aria-hidden="true"] {
+  display: none;
+}
+.empty-compact > div > .content-meta {
+  max-width: none;
+  flex: 1 1 18rem;
+}
+.empty-compact > div > :last-child {
+  margin-top: 0;
+}
+
+/* One form grammar for every settings surface: a caption, then a control in a
+ * shared field column. A narrow pane stacks fields and keeps switches inline. */
+.settings-group {
+  --form-pad: 10px;
+  --form-field: 20rem;
+  min-width: 0;
+}
 .settings-group > * {
   padding-inline: 0;
+}
+.settings-group > * + * {
+  border-top: 1px solid var(--hairline);
+}
+.settings-stack {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+}
+.settings-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.settings-group-icon > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+}
+.form-row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 24px;
+  padding-block: var(--form-pad, 10px);
+}
+.form-row[data-shape="inline"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.form-label {
+  display: block;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.form-help,
+.form-error {
+  max-width: 60ch;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--destructive);
+}
+.form-control {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.form-row:is([data-shape="field"], [data-shape="stacked"]) > .form-control {
+  flex-wrap: nowrap;
+}
+.form-value {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.form-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.form-note {
+  padding-block: 10px;
+  max-width: 76ch;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.form-control input[type="number"] {
+  display: block;
+  width: 6.5rem;
+  margin-inline-start: auto;
+}
+@container (min-width: 560px) {
+  .form-row[data-shape="field"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--form-field, 20rem));
+  }
 }
 
 [data-slot="popover-content"],

@@ -6,8 +6,8 @@ export function modelSources(
   edited: readonly string[] = [],
 ): string {
   const sources = [];
-  if (edited.includes(model)) sources.push("Edited");
-  if (saved.includes(model)) sources.push("Saved");
-  if (server.includes(model)) sources.push("Server");
-  return sources.join(" · ") || "Manual ID";
+  if (edited.includes(model)) sources.push("Unsaved changes");
+  else if (saved.includes(model)) sources.push("Used before");
+  if (server.includes(model)) sources.push("On this server");
+  return sources.join(" · ") || "Entered by hand";
 }

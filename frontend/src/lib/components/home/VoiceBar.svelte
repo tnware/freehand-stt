@@ -3,6 +3,7 @@
   import SquareIcon from "@lucide/svelte/icons/square";
   import XIcon from "@lucide/svelte/icons/x";
 
+  import PlayIcon from "@lucide/svelte/icons/play";
   import MicIcon from "@lucide/svelte/icons/mic";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { Button } from "$lib/components/ui/button";
@@ -33,6 +34,7 @@
     busy = false,
     availability,
     onCheckConnection,
+    onStartRuntime,
     connectionCheckDisabled = false,
     microphone = "System default",
     toggleShortcut = "",
@@ -42,12 +44,14 @@
     onOpenOptions,
     optionsDisabled = false,
     showSettings = true,
+    stage = false,
   }: {
     status: Status;
     now: number;
     busy?: boolean;
     availability?: VoiceCaptureAvailability;
     onCheckConnection?: () => Promise<void>;
+    onStartRuntime?: () => void;
     connectionCheckDisabled?: boolean;
     microphone?: string;
     toggleShortcut?: string;
@@ -57,6 +61,8 @@
     onOpenOptions: () => void;
     optionsDisabled?: boolean;
     showSettings?: boolean;
+    /** Fill the page as its one focal area while there is no transcript. */
+    stage?: boolean;
   } = $props();
 
   let pending = $state(false);
@@ -108,13 +114,15 @@
 </script>
 
 <section
-  class="@container flex flex-col gap-2 border-b border-hairline bg-layer-fill px-3 py-2"
+  class="transport @container"
+  data-stage={stage ? "" : undefined}
+  data-state={recording ? "recording" : inactive ? "idle" : "working"}
   aria-label="Voice capture"
 >
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <div class="min-w-0 basis-56 flex-1">
+  <div class="transport-row">
+    <div class="transport-status">
       <p
-        class="content-section-title flex items-center gap-2"
+        class="transport-label"
         class:text-destructive={failed}
         class:text-warning={recovery || (inactive && availability?.attention)}
         role="status"
@@ -130,9 +138,9 @@
         {/if}
         {label}
       </p>
-      <div class="content-meta mt-1 flex flex-wrap items-center gap-2">
+      <div class="transport-meta">
         {#if recording || captureClock.seconds > 0}<span
-            class="content-value font-mono tabular-nums"
+            class="transport-clock"
             aria-label="Capture duration">{clock}</span
           >{/if}
         {#if recording && status.autoStopState === AutoStopState.AutoStopCountdown}
@@ -147,7 +155,7 @@
           {#if (failed || recovery) && availability?.label}<span
               >{availability.label}</span
             >{/if}
-          {#if availability?.detail}<span class="min-w-0 break-words"
+          {#if availability?.detail && (availability.attention || availability.blocked || availability.busy || availability.action)}<span class="min-w-0 break-words"
               >{availability.detail}</span
             >{/if}
           {#if !availability?.blocked && toggleShortcut}
@@ -155,7 +163,7 @@
               value={toggleShortcut}
               label="Toggle recording shortcut"
             />
-            <span>to record from your application</span>
+            <span>from any app</span>
           {/if}
           {#if availability?.action === "check" && onCheckConnection}<button
               type="button"
@@ -165,16 +173,17 @@
             >{:else if availability?.action === "runtime"}<button
               type="button"
               class="text-accent-text hover:underline"
-              onclick={onOpenSettings}>Manage runtime</button
+              onclick={onOpenSettings}>Open Local models</button
+            >{:else if availability?.action === "start" && onStartRuntime}<Button
+              size="sm"
+              onclick={onStartRuntime}><PlayIcon />Start it</Button
             >{/if}
         {/if}
       </div>
     </div>
-    <div
-      class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2"
-    >
+    <div class="transport-actions">
       {#if showSettings}<WorkflowSettingsButton
-          label="Voice settings"
+          label="Transcription settings"
           disabled={optionsDisabled}
           onclick={onOpenOptions}
         />{/if}
@@ -203,6 +212,7 @@
       {#if recording || status.state === State.Idle || status.state === State.Failed}
         <Button
           size="sm"
+          class="transport-primary"
           aria-busy={pending}
           disabled={pending ||
             !canToggleRecording(
@@ -223,7 +233,7 @@
       {/if}
     </div>
   </div>
-  {#if recording}<div class="flex items-center gap-3">
+  {#if recording}<div class="transport-wave">
       <div class="min-w-0 flex-1">
         <Waveform
           active

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import { Role } from "$bindings/compatibility";
   import {
     ProviderID,
@@ -7,7 +6,6 @@
     type Model,
     type ProviderDescriptor,
   } from "$bindings/managedruntime";
-  import BoxIcon from "@lucide/svelte/icons/box";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import DownloadIcon from "@lucide/svelte/icons/download";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
@@ -16,6 +14,7 @@
   import XIcon from "@lucide/svelte/icons/x";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import { localSetupOption } from "$lib/utils/localSetupPlan";
   import RuntimeModelDetails from "./RuntimeModelDetails.svelte";
   import {
     isSpeechRuntimeModel,
@@ -39,12 +38,11 @@
     cancelling,
     view,
     onRefresh,
-    onGet,
-    onSelect,
+    chosen = "",
+    onUse,
     onRemove,
     onCancel,
     onDisableSpeech,
-    preferredRole,
   }: {
     models: Model[];
     entry: ProviderDescriptor;
@@ -55,12 +53,12 @@
     cancelling: boolean;
     view: ReturnType<typeof runtimePresentation>;
     onRefresh: () => void;
-    onGet: (model: Model) => void;
-    onSelect: (model: Model) => void;
+    /** Picked for an engine that is not installed yet. */
+    chosen?: string;
+    onUse: (model: Model) => void;
     onRemove: (model: Model) => void;
     onCancel: () => void;
     onDisableSpeech: () => void;
-    preferredRole?: Role;
   } = $props();
 
   const uid = $props.id();
@@ -78,7 +76,7 @@
   let expandedModels = $state<Record<string, boolean>>({});
   const largeCatalog = $derived(models.length > 6);
   const query = $derived(largeCatalog ? filter.trim().toLowerCase() : "");
-  const groups = $derived(runtimeModelGroups(entry.id, models, preferredRole));
+  const groups = $derived(runtimeModelGroups(entry.id, models));
   const families = $derived(groups.flatMap((group) => group.families));
   const initialFamily = $derived(
     families.find((family) =>
@@ -113,7 +111,7 @@
     entry.supported && row?.status.supported !== false,
   );
   const unavailableReason = $derived(
-    entry.unavailableReason || "This runtime is unavailable on this machine",
+    entry.unavailableReason || "This engine cannot run on this computer",
   );
   const controlsLocked = $derived(!supported || locked || running);
   const catalogID = `${uid}-models`;
@@ -167,34 +165,8 @@
           )
         ? "Cleanup"
         : model.realtime
-          ? "Streaming"
-          : "Batch";
-  /** Explicit keyboard-accessible navigation. No model action is invoked. */
-  export async function focusRole(role: Role) {
-    const group = groups.find((group) =>
-      group.families.some((family) =>
-        family.models.some((model) =>
-          model.contracts?.some((contract) => contract.role === role),
-        ),
-      ),
-    );
-    const family = group?.families.find((family) =>
-      family.models.some((model) =>
-        model.contracts?.some((contract) => contract.role === role),
-      ),
-    );
-    const model = family?.models.find((model) =>
-      model.contracts?.some((contract) => contract.role === role),
-    );
-    if (!group || !family || !model) return;
-    filter = "";
-    expandedGroups[group.id] = true;
-    expandedFamilies[family.id] = true;
-    await tick();
-    const target = document.getElementById(`${modelID(model.id)}-trigger`);
-    target?.focus();
-    target?.scrollIntoView({ block: "nearest" });
-  }
+          ? "Live"
+          : "";
   function clearFilter() {
     filter = "";
     filterInput?.focus();
@@ -207,7 +179,7 @@
       id={`${uid}-heading`}
       class="content-section-title flex items-center gap-2"
     >
-      <BoxIcon class="content-section-icon" aria-hidden="true" />Models
+      Models
     </h3>
     <div class="flex min-w-0 flex-wrap items-center gap-2">
       {#if largeCatalog}
@@ -236,41 +208,24 @@
             >{/if}
         </div>
       {/if}
-      <Button
-        variant="outline"
-        size="xs"
-        disabled={!supported || locked}
-        title={!supported
-          ? unavailableReason
-          : !installed
-            ? "Install this runtime first"
-            : undefined}
-        onclick={onRefresh}
-        ><RefreshCwIcon class="size-3" aria-hidden="true" />Refresh catalog</Button
-      >
+      {#if installed && supported}<Button
+          variant="ghost"
+          size="icon-xs"
+          disabled={locked}
+          aria-label="Refresh catalog"
+          title="Refresh catalog"
+          onclick={onRefresh}
+          ><RefreshCwIcon class="size-3.5" aria-hidden="true" /></Button
+        >{/if}
     </div>
   </div>
   <p class="content-meta pb-2">
     {!supported
-      ? "This runtime is unavailable on this machine. You can review its models or choose another runtime."
-      : !installed
-        ? "Install the runtime to download or select models. Browsing is metadata-only."
-        : running
-          ? "Stop the runtime to download, remove, or select a model. Start it again when ready."
-          : "Browsing and selecting do not download files. Use Download to get a model."}
+      ? "This engine cannot run on this computer. You can still look through its models."
+      : entry.models?.some(isSpeechRuntimeModel)
+        ? "One speech-to-text model runs at a time. A text-to-speech model can run beside it."
+        : "One model runs at a time."}
   </p>
-  {#if supported && entry.id === ProviderID.WhisperCPP && models.some((model) => model.recommended)}
-    <p class="content-meta pb-2">
-      For a starting point, choose a model marked Recommended. Expand a family
-      to compare language and file variants.
-    </p>
-  {/if}
-  {#if supported && entry.models?.some(isSpeechRuntimeModel)}
-    <p class="content-meta pb-2">
-      Choose one transcription model and optionally a speech model. Both load in
-      this runtime; Start and Stop affect both.
-    </p>
-  {/if}
   <div
     id={catalogID}
     class="model-catalog min-w-0"
@@ -360,7 +315,7 @@
                     class="catalog-model"
                     class:model-selected={selected}
                   >
-                    <div class="model-row" class:speech-model={speechModel}>
+                    <div class="model-row">
                       <button
                         type="button"
                         class="disclosure-trigger model-identity"
@@ -395,102 +350,93 @@
                             id={`${modelID(model.id)}-description`}
                             class="mt-0.5 block break-words text-xs font-normal leading-relaxed text-muted-foreground"
                           >
-                            {model.description || variant || task(model)}
+                            {variant ||
+                              localSetupOption(entry, model, "voice").summary ||
+                              task(model)}
                           </span>
                         </span>
                       </button>
-                      <span
-                        class="model-size text-right text-xs text-secondary-foreground"
-                      >
-                        <span class="block text-muted-foreground"
-                          >{task(model)}</span
+                      <span class="model-meta">
+                        <span title={modelSize(model.sizeBytes)}
+                          >{[
+                            task(model),
+                            model.sizeBytes ? modelSize(model.sizeBytes) : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}</span
                         >
-                        <span
-                          class="font-mono"
-                          title={modelSize(model.sizeBytes)}
-                          >{model.sizeBytes
-                            ? modelSize(model.sizeBytes)
-                            : "—"}</span
-                        >
-                      </span>
-                      <span class="model-status text-xs text-ink-quiet">
-                        {#if selected}<span
-                            class="block font-medium {loaded
-                              ? 'text-success'
-                              : 'text-accent-text'}"
-                            >{loaded ? "Loaded" : "Selected"}</span
+                        {#if installed && supported}<span
+                            class={selected
+                              ? loaded
+                                ? "text-success"
+                                : "text-accent-text"
+                              : ""}
+                            >{[
+                              downloading && busy
+                                ? "Downloading"
+                                : loaded
+                                  ? "Running"
+                                  : model.installed
+                                    ? "Downloaded"
+                                    : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}</span
                           >{/if}
-                        <span class="block">
-                          {downloading && busy
-                            ? "Downloading"
-                            : model.installed
-                              ? "Downloaded"
-                              : "Not downloaded"}
-                        </span>
                       </span>
-                      <div
-                        class="model-actions"
-                        class:speech-actions={speechModel}
-                      >
-                        <div class="transfer-slot">
-                          {#if !(downloading && busy)}
-                            {#if !model.installed}<Button
-                                variant="outline"
-                                size="xs"
-                                disabled={controlsLocked}
-                                title={!supported
-                                  ? unavailableReason
-                                  : !installed
-                                    ? "Install this runtime first"
-                                    : running
-                                      ? "Stop the runtime before downloading a model"
-                                      : undefined}
-                                onclick={() => onGet(model)}
-                                ><DownloadIcon
+                      {#if supported}
+                        <div class="model-actions">
+                          {#if model.installed}<Button
+                              variant="ghost"
+                              size="icon-xs"
+                              disabled={controlsLocked}
+                              aria-label={`Delete ${model.name}`}
+                              title={running
+                                ? "Stop it to remove downloaded files"
+                                : "Remove downloaded files"}
+                              onclick={() => onRemove(model)}
+                              ><Trash2Icon
+                                class="size-3.5"
+                                aria-hidden="true"
+                              /></Button
+                            >{/if}
+                          {#if !installed}
+                            {@const picked =
+                              chosen === `${entry.id}/${model.id}`}
+                            <Button
+                              variant={picked ? "soft" : "outline"}
+                              size="xs"
+                              aria-pressed={picked}
+                              aria-label={`Choose ${model.name}`}
+                              disabled={busy}
+                              onclick={() => onUse(model)}
+                              >{picked ? "Chosen" : "Choose"}</Button
+                            >
+                          {:else if !selected}<Button
+                              variant="outline"
+                              size="xs"
+                              aria-label={`${model.installed ? "Use" : "Download and use"} ${model.name}`}
+                              disabled={locked}
+                              title={running && !speechModel
+                                ? "Replaces the running model"
+                                : undefined}
+                              onclick={() => onUse(model)}
+                              >{#if !model.installed}<DownloadIcon
                                   class="size-3"
                                   aria-hidden="true"
-                                />Download</Button
-                              >{/if}
-                            {#if model.installed}<Button
-                                variant="ghost"
-                                size="xs"
-                                class="size-6 p-0"
-                                disabled={controlsLocked}
-                                aria-label={`Delete ${model.name}`}
-                                title="Remove downloaded files"
-                                onclick={() => onRemove(model)}
-                                ><Trash2Icon
-                                  class="size-3.5"
-                                  aria-hidden="true"
-                                /></Button
-                              >{/if}
-                          {/if}
-                        </div>
-                        <div class="selection-slot">
-                          {#if !selected}<Button
+                                />Download and use{:else}Use{/if}</Button
+                            >{:else if speechModel}<Button
+                              data-action="disable-speech"
                               variant="outline"
                               size="xs"
                               disabled={controlsLocked}
-                              title={!supported
-                                ? unavailableReason
-                                : !installed
-                                  ? "Install this runtime first"
-                                  : running
-                                    ? "Stop the runtime before selecting a model"
-                                    : "Select this model without downloading files"}
-                              onclick={() => onSelect(model)}>Select</Button
+                              title={running
+                                ? "Stop it to turn this off"
+                                : "Stops loading this speech model. Downloaded files are kept."}
+                              onclick={onDisableSpeech}>Turn off</Button
                             >{/if}
                         </div>
-                        {#if speechModel}<div class="disable-slot">
-                            {#if selected && speechModel}<Button
-                                variant="outline"
-                                size="xs"
-                                disabled={controlsLocked}
-                                title="Deselect this speech model. Downloaded files are kept."
-                                onclick={onDisableSpeech}>Disable</Button
-                              >{/if}
-                          </div>{/if}
-                      </div>
+                      {/if}
                     </div>
                     {#if downloading}<div
                         class="space-y-1 py-2 pl-[30px] pr-2 text-xs text-secondary-foreground"
@@ -507,7 +453,7 @@
                             >
                           </div>
                           {#if view.percent !== null}<progress
-                              class="h-1.5 w-full accent-primary"
+                              class="w-full"
                               max="100"
                               value={view.percent}
                               aria-label={`${model.name} download progress`}
@@ -546,7 +492,7 @@
       >
         {query
           ? "No models match your filter."
-          : "No qualified models in this runtime's catalog yet."}
+          : "No models for this engine yet."}
       </p>
     {/each}
   </div>
@@ -619,11 +565,28 @@
   }
   .model-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 56px 96px 152px;
-    min-height: 60px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    min-height: 56px;
     align-items: center;
-    gap: 8px;
-    padding: 4px 10px 4px 0;
+    gap: 4px 12px;
+    padding: 4px 12px 4px 0;
+  }
+  .model-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-size: 12px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--muted-foreground);
+  }
+  .model-actions {
+    display: flex;
+    min-width: 168px;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
   }
   .model-identity,
   .model-identity[aria-expanded="true"] {
@@ -643,82 +606,21 @@
     outline: 2px solid var(--ring);
     outline-offset: -2px;
   }
-  .model-row.speech-model {
-    grid-template-columns: minmax(0, 1fr) 56px 96px 212px;
-  }
-  .model-actions {
-    display: grid;
-    grid-template-columns: 88px 60px;
-    align-items: center;
-    gap: 4px;
-  }
-  .model-actions.speech-actions {
-    grid-template-columns: 88px 56px 60px;
-  }
-  .transfer-slot,
-  .selection-slot,
-  .disable-slot {
-    display: flex;
-    min-height: 24px;
-    justify-content: flex-end;
-  }
   .model-selected .model-identity:hover {
     background: transparent;
   }
-  @container (max-width: 620px) {
-    .model-row,
-    .model-row.speech-model {
-      grid-template-columns: minmax(0, 1fr) auto 104px;
-      row-gap: 2px;
-      padding-block: 4px;
-    }
-    .model-identity {
-      grid-column: 1 / 3;
-    }
-    .model-actions,
-    .model-actions.speech-actions {
-      grid-template-columns: minmax(0, 1fr);
-      grid-column: 3;
-      grid-row: 1 / 3;
-      flex-wrap: wrap;
-    }
-    .model-size {
-      display: flex;
-      gap: 8px;
-      padding-left: 30px;
-      text-align: left;
-    }
-    .model-status {
-      text-align: right;
-    }
-  }
-  @container (max-width: 400px) {
-    .model-row,
-    .model-row.speech-model {
+  @container (max-width: 560px) {
+    .model-row {
       grid-template-columns: minmax(0, 1fr) auto;
-      row-gap: 4px;
-      padding-block: 6px;
+      padding-block: 4px 8px;
     }
     .model-identity {
       grid-column: 1 / -1;
     }
-    .model-actions,
-    .model-actions.speech-actions {
-      grid-column: 2;
-      grid-row: 2 / 4;
-      max-width: 104px;
-      flex-wrap: wrap;
-    }
-    .model-size {
-      grid-column: 1;
-      grid-row: 2;
-      flex-wrap: wrap;
-    }
-    .model-status {
-      grid-column: 1;
-      grid-row: 3;
+    .model-meta {
+      align-items: flex-start;
       padding-left: 30px;
-      text-align: left;
+      white-space: normal;
     }
   }
 </style>

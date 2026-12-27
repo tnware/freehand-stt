@@ -1,4 +1,3 @@
-import type { RuntimeSetupIntent } from "$lib/utils/runtimeSetupIntent";
 import { getContext, setContext, type Snippet } from "svelte";
 import { MediaQuery, SvelteSet } from "svelte/reactivity";
 
@@ -17,36 +16,26 @@ export class WorkbenchLayout {
   notificationsPaused = $derived(this.#modalNotificationOwners.size > 0);
   errorOwned = $derived(this.#inlineErrorOwners.size > 0);
   primaryOpen = $state(true);
-  bottomOpen = $state(true);
-  secondaryOpen = $state(true);
+  /** Closed until asked for: it holds history and diagnostics, not the task. */
+  bottomOpen = $state(false);
   compactPrimaryOpen = $state(false);
-  compactSecondaryOpen = $state(false);
   tab = $state<WorkbenchTab>("recent");
   bottomSize = $state(30);
-  secondarySize = $state(40);
   outputInstanceID = $state("");
   /** An explicit Manage action, consumed when the runtime inventory opens. */
   runtimeInstanceID = $state("");
   /** An explicit setup recommendation; navigation only, never installation. */
   runtimeProviderID = $state("");
   /** One-use navigation intent. Never persisted or applied to runtime settings. */
-  runtimeSetupIntent = $state<RuntimeSetupIntent | null>(null);
   diagnosticWorkflow = $state<"voice" | "file">("voice");
   sidebars = $state<Partial<Record<SidebarID, Snippet>>>({});
-  details = $state<Snippet>();
   compact = new MediaQuery("(max-width: 699px)");
   bottomAvailable = new MediaQuery("(min-height: 560px)");
-  secondaryAvailable = new MediaQuery("(min-width: 1100px)");
   primaryVisible = $derived(
     this.compact.current ? this.compactPrimaryOpen : this.primaryOpen,
   );
   bottomVisible = $derived(
     this.bottomOpen && this.bottomAvailable.current && !this.bottomSuppressed,
-  );
-  secondaryVisible = $derived(
-    this.secondaryAvailable.current
-      ? this.secondaryOpen
-      : this.compactSecondaryOpen,
   );
 
   /** Temporarily make room for setup without changing saved panel preferences. */
@@ -72,7 +61,6 @@ export class WorkbenchLayout {
   }
 
   togglePrimary() {
-    this.compactSecondaryOpen = false;
     if (this.compact.current)
       this.compactPrimaryOpen = !this.compactPrimaryOpen;
     else this.primaryOpen = !this.primaryOpen;
@@ -90,12 +78,6 @@ export class WorkbenchLayout {
       )
       ?.focus();
   }
-  toggleSecondary() {
-    this.compactPrimaryOpen = false;
-    if (this.secondaryAvailable.current)
-      this.secondaryOpen = !this.secondaryOpen;
-    else this.compactSecondaryOpen = !this.compactSecondaryOpen;
-  }
   showOutput(id: string) {
     this.outputInstanceID = id;
     this.tab = "output";
@@ -105,18 +87,12 @@ export class WorkbenchLayout {
     try {
       const value = JSON.parse(localStorage.getItem(storageKey) ?? "null");
       if (!value || typeof value !== "object") return;
-      for (const field of [
-        "primaryOpen",
-        "bottomOpen",
-        "secondaryOpen",
-      ] as const)
+      for (const field of ["primaryOpen", "bottomOpen"] as const)
         if (typeof value[field] === "boolean") this[field] = value[field];
       if (["recent", "output", "diagnostics"].includes(value.tab))
         this.tab = value.tab;
       if (Number.isFinite(value.bottomSize))
         this.bottomSize = Math.max(18, Math.min(55, value.bottomSize));
-      if (Number.isFinite(value.secondarySize))
-        this.secondarySize = Math.max(30, Math.min(55, value.secondarySize));
     } catch {
       /* Layout storage is optional. */
     }
@@ -125,10 +101,8 @@ export class WorkbenchLayout {
     const value = {
       primaryOpen: this.primaryOpen,
       bottomOpen: this.bottomOpen,
-      secondaryOpen: this.secondaryOpen,
       tab: this.tab,
       bottomSize: this.bottomSize,
-      secondarySize: this.secondarySize,
     };
     try {
       localStorage.setItem(storageKey, JSON.stringify(value));

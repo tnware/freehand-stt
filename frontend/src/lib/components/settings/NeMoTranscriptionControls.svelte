@@ -27,11 +27,11 @@
   title="NeMo transcription controls"
   description="Punctuation, text formatting, and server processing"
 >
-  <div class="space-y-4 py-3">
-    <div class="flex items-center justify-between gap-3">
-      <label for={`${uid}-punctuation`} class="content-value"
-        >Automatic punctuation</label
-      >
+  <div class="form-row" data-shape="inline">
+    <div class="form-caption min-w-0">
+      <label for={`${uid}-punctuation`} class="form-label">Automatic punctuation</label>
+    </div>
+    <div class="form-control">
       <Switch
         id={`${uid}-punctuation`}
         checked={!options.disablePunctuation}
@@ -39,10 +39,16 @@
         onCheckedChange={(enabled) => update({ disablePunctuation: !enabled })}
       />
     </div>
-    <div class="flex items-center justify-between gap-3">
-      <label for={`${uid}-normalize`} class="content-value"
-        >Normalize numbers and dates</label
-      >
+  </div>
+  <div class="form-row" data-shape="inline">
+    <div class="form-caption min-w-0">
+      <label for={`${uid}-normalize`} class="form-label">Normalize numbers and dates</label>
+      <p class="form-help">
+        Turns “twenty one” into “21”. Needs language-specific grammars configured
+        on the server. Off keeps spoken wording.
+      </p>
+    </div>
+    <div class="form-control">
       <Switch
         id={`${uid}-normalize`}
         checked={options.normalize}
@@ -50,15 +56,16 @@
         onCheckedChange={(normalize) => update({ normalize })}
       />
     </div>
-    <p class="text-xs text-muted-foreground">
-      Requests inverse text normalization, such as “twenty one” → “21”. Requires
-      language-specific grammars configured on the server. Off preserves spoken
-      wording.
-    </p>
-    <div class="flex items-center justify-between gap-3">
-      <label for={`${uid}-profanity`} class="content-value"
-        >Profanity filter</label
-      >
+  </div>
+  <div class="form-row" data-shape="inline">
+    <div class="form-caption min-w-0">
+      <label for={`${uid}-profanity`} class="form-label">Profanity filter</label>
+      <p class="form-help">
+        Needs a word list configured on the server. Freehand cannot tell whether
+        the list or grammars are loaded.
+      </p>
+    </div>
+    <div class="form-control">
       <Switch
         id={`${uid}-profanity`}
         checked={options.profanityFilter}
@@ -66,19 +73,26 @@
         onCheckedChange={(profanityFilter) => update({ profanityFilter })}
       />
     </div>
-    <p class="text-xs text-muted-foreground">
-      Requires a word list configured on the server. Freehand cannot verify
-      whether the list or normalization grammars are loaded.
-    </p>
-    {#if managed}<p class="text-xs text-muted-foreground">
-        Managed runtimes do not install normalization grammars or a profanity
-        word list. These requests have no effect without those assets.
-      </p>{/if}
-    {#if realtime}
-      <div class="space-y-2">
-        <label for={`${uid}-endpointing`} class="content-value"
-          >Server endpointing delay (ms)</label
+  </div>
+  {#if managed}<p class="form-note">
+      Managed runtimes do not install normalization grammars or a profanity word
+      list. These requests have no effect without those assets.
+    </p>{/if}
+  {#if realtime}
+    <div class="form-row" data-shape="inline">
+      <div class="form-caption min-w-0">
+        <label for={`${uid}-endpointing`} class="form-label"
+          >Server endpointing delay</label
         >
+        <p class="form-help">
+          How long a pause ends an utterance: 100–10,000 ms, or 0 for the server
+          default. Endpointing must already be on at the server; this does not
+          change Freehand’s microphone stop controls.
+          {#if managed}Managed NeMo uses its default endpointing configuration.
+            This override cannot enable endpointing.{/if}
+        </p>
+      </div>
+      <div class="form-control">
         <Input
           id={`${uid}-endpointing`}
           type="number"
@@ -97,16 +111,8 @@
             });
           }}
         />
-        <p class="text-xs text-muted-foreground">
-          0 uses the server default. Use 100–10,000 ms to adjust when a pause
-          finishes an utterance. Endpointing must already be enabled on the
-          server; this does not change Freehand’s microphone stop controls.
-        </p>
-        {#if managed}<p class="text-xs text-muted-foreground">
-            Managed NeMo uses its default endpointing configuration. This
-            override cannot enable endpointing.
-          </p>{/if}
+        <span class="form-value">ms</span>
       </div>
-    {/if}
-  </div>
+    </div>
+  {/if}
 </SettingsDisclosure>

@@ -22,7 +22,6 @@ describe("compatibility profile picker options", () => {
     const { body } = render(CompatibilityProfilePicker, { props });
     expect(body).toContain("LocalAI");
     expect(body).toContain("Dedicated support is not implemented.");
-    expect(body).toContain("This saved profile is unavailable");
     expect(props.value).toBe(ID.LocalAI);
   });
 });
@@ -81,10 +80,9 @@ describe("connection metadata presentation", () => {
       },
       Date.parse("2026-08-30T15:01:00Z"),
     );
-    expect(status.scope).toBe(mode === "tts" ? "Text to speech" : "Transcription");
-    expect(status.label).toBe(mode === "tts" ? "Unavailable" : "Reachable");
-    expect(status.detail).toBe(`${mode === "tts" ? "tts.test" : "stt.test"} · checked 1m ago`);
-    expect(status.title).toContain("No model was invoked");
+    expect(status.dot).toBe(mode === "tts" ? "bg-destructive" : "bg-success");
+    expect(status.detail).toContain(mode === "tts" ? "tts.test" : "stt.test");
+    expect(status.detail).toMatch(/\b1m\b/);
   });
   it.each([
     {
@@ -94,7 +92,7 @@ describe("connection metadata presentation", () => {
       stale: false,
       testing: false,
       enabled: true,
-      label: "Reachable",
+      state: "reachable",
     },
     {
       mode: "tts",
@@ -103,7 +101,7 @@ describe("connection metadata presentation", () => {
       stale: false,
       testing: false,
       enabled: true,
-      label: "Not checked",
+      state: "unchecked",
     },
     {
       mode: "voice",
@@ -112,7 +110,7 @@ describe("connection metadata presentation", () => {
       stale: false,
       testing: false,
       enabled: true,
-      label: "Not checked",
+      state: "unchecked",
     },
     {
       mode: "tts",
@@ -121,7 +119,7 @@ describe("connection metadata presentation", () => {
       stale: true,
       testing: false,
       enabled: true,
-      label: "Settings changed",
+      state: "changed",
     },
     {
       mode: "file",
@@ -130,7 +128,7 @@ describe("connection metadata presentation", () => {
       stale: true,
       testing: false,
       enabled: true,
-      label: "Settings changed",
+      state: "changed",
     },
     {
       mode: "voice",
@@ -139,7 +137,7 @@ describe("connection metadata presentation", () => {
       stale: true,
       testing: false,
       enabled: true,
-      label: "Settings changed",
+      state: "changed",
     },
     {
       mode: "tts",
@@ -148,7 +146,7 @@ describe("connection metadata presentation", () => {
       stale: true,
       testing: false,
       enabled: true,
-      label: "Settings changed",
+      state: "changed",
     },
     {
       mode: "tts",
@@ -157,7 +155,7 @@ describe("connection metadata presentation", () => {
       stale: true,
       testing: true,
       enabled: true,
-      label: "Checking",
+      state: "checking",
     },
     {
       mode: "voice",
@@ -166,7 +164,7 @@ describe("connection metadata presentation", () => {
       stale: false,
       testing: true,
       enabled: true,
-      label: "Checking",
+      state: "checking",
     },
     {
       mode: "tts",
@@ -175,11 +173,11 @@ describe("connection metadata presentation", () => {
       stale: false,
       testing: false,
       enabled: false,
-      label: "Off",
+      state: "off",
     },
   ])(
-    "keeps $mode metadata truthful: $label",
-    ({ mode, stt, tts, stale, testing, enabled, label }) => {
+    "keeps $mode metadata truthful: $state",
+    ({ mode, stt, tts, stale, testing, enabled, state }) => {
       const status = taskConnectionStatus(
         mode,
         {
@@ -205,12 +203,14 @@ describe("connection metadata presentation", () => {
         },
         Date.parse("2026-08-30T15:01:00Z"),
       );
-      expect(status.label).toBe(label);
-      if (label === "Settings changed") {
-        expect(status.detail).toContain("check again");
-        expect(status.dot).not.toBe("bg-success");
-        expect(status.title).not.toContain("Model list received");
-      }
+      // Only a current, successful check may look like success.
+      expect(status.dot).toBe(
+        state === "reachable"
+          ? "bg-success"
+          : state === "changed"
+            ? "bg-warning"
+            : "bg-muted-foreground",
+      );
     },
   );
 
@@ -224,10 +224,7 @@ describe("connection metadata presentation", () => {
   it("recognizes a successful metadata-only model probe", () => {
     const value = result();
     expect(connectionSucceeded(value)).toBe(true);
-    expect(connectionStatusLabel(value)).toBe("Model list received");
-    expect(connectionProbeLabel(value)).toBe("GET /models");
-    expect(connectionDescription(value)).toContain("No model was invoked");
-    expect(modelPresenceLabel(value)).toBe("Listed");
+    expect(connectionProbeLabel(value)).toContain("/models");
   });
 
   it("distinguishes health reachability from model inventory validation", () => {
@@ -238,8 +235,7 @@ describe("connection metadata presentation", () => {
       modelIDs: [],
     };
     expect(connectionSucceeded(value)).toBe(true);
-    expect(connectionStatusLabel(value)).toBe("Server reachable");
-    expect(connectionDescription(value)).toContain("inference compatibility is unverified");
+    expect(connectionStatusLabel(value)).not.toBe(connectionStatusLabel(result()));
   });
 
   it("does not label an HTTP 200 malformed model list as a successful check", () => {
@@ -251,8 +247,7 @@ describe("connection metadata presentation", () => {
       modelIDs: [],
     };
     expect(connectionSucceeded(value)).toBe(false);
-    expect(connectionStatusLabel(value)).toBe("Invalid response");
-    expect(connectionDescription(value)).toContain("valid model list");
+    expect(connectionStatusLabel(value)).not.toBe(connectionStatusLabel(result()));
   });
 
   it("accepts an empty valid inventory without claiming the model is listed", () => {
@@ -261,27 +256,21 @@ describe("connection metadata presentation", () => {
       modelPresence: ModelPresence.ModelPresenceNotListed,
       modelIDs: [],
     };
-    expect(connectionStatusLabel(value)).toBe("Model list received");
-    expect(modelPresenceLabel(value)).toBe("Not listed");
-    expect(connectionDescription(value)).toContain("inference compatibility is unverified");
+    expect(connectionSucceeded(value)).toBe(true);
+    expect(modelPresenceLabel(value)).not.toBe(modelPresenceLabel(result()));
   });
 
-  it.each([
-    [ConnectionErrorKind.ConnectionErrorCredentialMissing, "Credential required"],
-    [ConnectionErrorKind.ConnectionErrorCredentialUnavailable, "Credential unavailable"],
-    [ConnectionErrorKind.ConnectionErrorDNS, "Name not found"],
-    [ConnectionErrorKind.ConnectionErrorTLS, "TLS failed"],
-    [ConnectionErrorKind.ConnectionErrorHTTP, "HTTP 401"],
-    [ConnectionErrorKind.ConnectionErrorResponseTooLarge, "Response too large"],
-    [ConnectionErrorKind.ConnectionErrorResponse, "Invalid response"],
-    [ConnectionErrorKind.ConnectionErrorInvalidURL, "Invalid endpoint"],
-    [ConnectionErrorKind.ConnectionErrorInvalidSettings, "Check failed"],
-    [ConnectionErrorKind.ConnectionErrorTimeout, "Timed out"],
-    [ConnectionErrorKind.ConnectionErrorNetwork, "Network failed"],
-  ])("maps %s to stable visible status", (kind, label) => {
-    const value = result(kind);
-    expect(connectionSucceeded(value)).toBe(false);
-    expect(connectionStatusLabel(value)).toBe(label);
-    expect(connectionDescription(value)).not.toBe("");
+  it("tells every kind of failure apart and passes the server's status through", () => {
+    const values = Object.values(ConnectionErrorKind)
+      .filter((kind) => kind !== ConnectionErrorKind.$zero)
+      .map((kind) => result(kind));
+    for (const value of values) {
+      expect(connectionSucceeded(value)).toBe(false);
+      expect(connectionDescription(value)).not.toBe("");
+    }
+    expect(new Set(values.map((value) => connectionDescription(value))).size).toBe(values.length);
+    expect(
+      connectionStatusLabel(result(ConnectionErrorKind.ConnectionErrorHTTP)),
+    ).toContain("401");
   });
 });

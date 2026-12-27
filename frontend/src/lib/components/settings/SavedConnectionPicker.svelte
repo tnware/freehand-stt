@@ -42,14 +42,27 @@
 </script>
 
 <section
-  class="border-t border-hairline py-3"
-  aria-label={inactive ? "Saved manual connection" : "Active connection"}
+  class="settings-group"
+  aria-label={inactive ? "Saved server" : "What this uses"}
 >
-  <div class="flex min-w-0 flex-col gap-1.5">
-    <label for={`saved-connection-${purpose}`} class="content-value"
-      >Connection</label
-    >
-    <div class="min-w-0">
+  <div class="form-row" data-shape="field">
+    <div class="form-caption min-w-0">
+      <label for={`saved-connection-${purpose}`} class="form-label"
+        >Runs on</label
+      >
+      <p
+        class="form-help"
+        title={selected
+          ? connectionTargetLabel(selected, runtimeInstances)
+          : undefined}
+      >
+        {#if dirty}Save or discard your edits before switching.
+        {:else if selected}{connectionTargetLabel(selected, runtimeInstances)}
+        {:else if entries.length}Choose a server or a local model.
+        {:else}Add a server, or set up a local model.{/if}
+      </p>
+    </div>
+    <div class="form-control">
       <ConnectionSelect
         id={`saved-connection-${purpose}`}
         {catalog}
@@ -60,33 +73,14 @@
         {onAdd}
         onManage={onBrowse}
       />
+      {#if !selected?.builtIn}<Button
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        aria-label={selected ? "Edit server" : "Add server"}
+        onclick={selected ? onManage : onAdd}
+        >{selected ? "Edit" : "Add"}</Button
+      >{/if}
     </div>
   </div>
-  <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-    <Button
-      variant="outline"
-      size="xs"
-      disabled={busy}
-      onclick={selected ? onManage : onAdd}
-      >{selected?.builtIn
-        ? "Connection details"
-        : selected
-          ? "Edit connection"
-          : "Add connection"}</Button
-    >
-    {#if selected}<p
-        class="min-w-0 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]"
-        title={connectionTargetLabel(selected, runtimeInstances)}
-      >
-        {connectionTargetLabel(selected, runtimeInstances)}
-      </p>
-    {:else}<p class="mt-2 text-xs text-muted-foreground">
-        {entries.length
-          ? "Choose a saved connection to configure this feature."
-          : "Add a server connection or set up a local runtime. Built-in connections appear automatically."}
-      </p>{/if}
-  </div>
-  {#if dirty}<p class="mt-2 text-xs text-muted-foreground">
-      Save or discard your edits before switching connections.
-    </p>{/if}
 </section>

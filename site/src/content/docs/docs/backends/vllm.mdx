@@ -79,7 +79,7 @@ with automatic language detection or English:
 | --- | --- |
 | Used for | **Voice transcription** (and Audio-file transcription if needed) |
 | Base URL | `http://127.0.0.1:8052/v1` |
-| Authentication | **None**; enable **Allow HTTP for this connection** |
+| Authentication | **None** |
 | Model / profile | `Qwen/Qwen3-ASR-0.6B` / **Qwen3-ASR** |
 | Realtime transcription | **Off** for this recipe; use the [1.7B setup](../../models/qwen3-asr/#run-the-server) for realtime |
 
@@ -117,9 +117,9 @@ Check `/health` and `/v1/models` at port **8053**, then follow
 | --- | --- |
 | Used for | **Cleanup** |
 | Base URL | `http://127.0.0.1:8053/v1` |
-| Authentication | **None**; enable **Allow HTTP for this connection** |
+| Authentication | **None** |
 | Model / profile | `superwhisper/s1-mini` / **S1-mini by Superwhisper** |
-| Workflow | Enable cleanup in **Voice transcription → Preferences → Transcript cleanup** and save |
+| Workflow | Enable cleanup in **Voice transcription → Cleanup** and save |
 
 Freehand requests reasoning off for S1-mini. This example's **2,048-token
 context** is intended for short transcripts.
@@ -138,11 +138,11 @@ volume remains.
 
 <Steps>
 
-1. In **Connections**, create a **vLLM** entry. Under **Used for**, enable
+1. In **Servers**, create a **vLLM** entry. Under **Used for**, enable
    **Voice transcription**, **Audio-file transcription**, or **Cleanup** for
    the routes your deployment exposes.
 2. Enter a Base URL ending in `/v1`, such as `http://127.0.0.1:8000/v1`,
-   authentication, and HTTP permission. Choose **Save connection**.
+   authentication, and HTTP permission. Choose **Save server**.
 3. Select the connection on its workflow page, then choose the served model ID
    and matching model profile. Save your changes.
 4. Check connection metadata, then explicitly try the selected model with a

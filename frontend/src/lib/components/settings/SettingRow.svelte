@@ -8,19 +8,20 @@
 
   let {
     title,
-    compact = false,
+    stacked = false,
     description = "",
     controlID,
     control,
     children,
   }: {
     title: string;
-    compact?: boolean;
+    /** Content that needs the whole row, such as a long text field. */
+    stacked?: boolean;
     description?: string;
     controlID?: string;
-    /** Trailing control: a switch, a button, a segmented group. */
+    /** A compact trailing control, or the current value beside `children`. */
     control?: Snippet;
-    /** Full-width content below the title, for dependent fields. */
+    /** A control that fills the shared field column. */
     children?: Snippet;
   } = $props();
 
@@ -39,36 +40,29 @@
 </script>
 
 <div
-  class={compact ? "py-2" : "py-3"}
+  class="form-row"
+  data-shape={stacked ? "stacked" : children ? "field" : "inline"}
   role="group"
   aria-labelledby={titleID}
   aria-describedby={[description ? descriptionID : null, issue ? errorID : null]
     .filter(Boolean)
     .join(" ") || undefined}
 >
-  <div
-    class="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2"
-  >
-    <div class="min-w-0 flex-[1_1_8rem]">
-      <FieldCaption
-        label={title}
-        {controlID}
-        labelID={titleID}
-        {description}
-        {descriptionID}
-        error={issue?.message}
-        {errorID}
-      />
-    </div>
-    {#if control}
-      <div
-        class="ml-auto mt-0.5 flex max-w-full shrink-0 flex-wrap items-center gap-2"
-      >
-        {@render control()}
-      </div>
-    {/if}
-  </div>
+  <FieldCaption
+    label={title}
+    {controlID}
+    labelID={titleID}
+    {description}
+    {descriptionID}
+    error={issue?.message}
+    {errorID}
+  />
   {#if children}
-    <div class="mt-2">{@render children()}</div>
+    <div class="form-control">
+      <div class="min-w-0 flex-1">{@render children()}</div>
+      {#if control}<div class="form-value">{@render control()}</div>{/if}
+    </div>
+  {:else if control}
+    <div class="form-control">{@render control()}</div>
   {/if}
 </div>

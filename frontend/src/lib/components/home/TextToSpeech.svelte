@@ -3,11 +3,8 @@
   import EraserIcon from "@lucide/svelte/icons/eraser";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
-  import StatusBadge from "$lib/components/common/StatusBadge.svelte";
   import type { SeekRequest } from "$bindings/tts";
   import type { Snippet } from "svelte";
-  import SettingsIcon from "@lucide/svelte/icons/settings";
-  import SquarePenIcon from "@lucide/svelte/icons/square-pen";
   import Volume2Icon from "@lucide/svelte/icons/volume-2";
   import PlaybackBar from "$lib/components/home/PlaybackBar.svelte";
   import WorkflowSettingsButton from "./WorkflowSettingsButton.svelte";
@@ -144,42 +141,29 @@
   class="@container flex min-h-0 flex-1 flex-col overflow-hidden"
   aria-label="Speech composer"
 >
-  <div class="workbench-toolbar flex-wrap gap-y-1 py-1">
-    <SquarePenIcon class="content-section-icon" aria-hidden="true" />
-    <h2 class="content-title">Compose</h2>
-    <div
-      class="mr-auto min-w-0"
-      role="status"
-      title="Local configuration only; connection checks appear in the footer."
-    >
-      <StatusBadge
-        tone={failed ? "danger" : working ? "accent" : "neutral"}
-        class={working ? "font-semibold" : ""}>{stateLabel}</StatusBadge
-      >
+  <h2 class="sr-only">Compose</h2>
+  {#if quickSettings || showSettings}
+    <div class="workbench-toolbar justify-end">
+      {#if quickSettings}{@render quickSettings()}{/if}
+      {#if showSettings}<WorkflowSettingsButton
+          label="Text to speech settings"
+          disabled={optionsDisabled}
+          onclick={onOpenSettings}
+        />{/if}
     </div>
-    {#if quickSettings}
-      <div class="min-w-0 shrink-0">{@render quickSettings()}</div>
-    {/if}
-    {#if showSettings}<WorkflowSettingsButton
-        label="Text to speech settings"
-        disabled={optionsDisabled}
-        onclick={onOpenSettings}
-      />{/if}
-  </div>
+  {/if}
   <div class="flex min-h-24 flex-1 flex-col overflow-y-auto">
     {#if !configured}
       <div
-        class="content-callout mx-3 mt-3 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5"
+        class="setup-strip"
       >
         <p
           id={setupGuidanceID}
-          class="min-w-0 flex-1 text-xs leading-relaxed text-accent-text"
+          class="min-w-0 flex-1"
         >
-          Choose a connection, model, and voice in speech settings. You can
-          write your text now.
+          Set up a voice before you press Speak.
         </p>
-        <Button variant="soft" size="sm" onclick={onOpenSettings}
-          ><ButtonIcon icon={SettingsIcon} />Configure speech</Button
+        <Button size="sm" data-action="configure" onclick={onOpenSettings}>Configure speech</Button
         >
       </div>
     {/if}
@@ -191,7 +175,7 @@
       aria-describedby={`speech-character-count speech-compose-shortcut${!configured ? ` ${setupGuidanceID}` : ""}`}
       aria-keyshortcuts="Control+Enter"
       onkeydown={composerKey}
-      class="field-sizing-fixed min-h-24 flex-1 resize-none rounded-none border-0 bg-transparent px-3 py-3.5 text-[15px] leading-[26px] text-foreground focus-visible:ring-2 focus-visible:ring-inset"
+      class="composer field-sizing-fixed"
       placeholder="Write or paste text to speak…"
     />
   </div>
@@ -201,7 +185,7 @@
     the current audio.
   </p>
   <div
-    class="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-hairline px-3 py-1"
+    class="composer-bar"
   >
     <span
       id="speech-character-count"
@@ -218,6 +202,12 @@
           · Shorten text to speak</span
         >{/if}
     </span>
+    {#if configured && (working || failed || (isOwnSession && status.phase === TTSPhase.Completed))}
+      <span
+        class="text-xs {failed ? 'text-destructive' : 'text-muted-foreground'}"
+        role="status">{stateLabel}</span
+      >
+    {/if}
     <div class="ml-auto flex shrink-0 items-center gap-2">
       <Button
         variant="ghost"
@@ -247,38 +237,25 @@
       </Button>
     </div>
   </div>
-  {#if configured || showPlayback}
+  {#if showPlayback}
     <div
       class="flex min-h-20 max-h-32 shrink-0 flex-col justify-center overflow-y-auto border-t border-hairline bg-layer-fill"
       aria-label="Generated audio"
     >
-      {#if showPlayback}
-        <PlaybackBar
-          {status}
-          {onPause}
-          {onResume}
-          {onRestart}
-          {onSeek}
-          {seeking}
-          {saving}
-          {onStop}
-          {onSave}
-          {onClear}
-          {onOpenSettings}
-          embedded
-        />
-      {:else}
-        <div class="flex items-center gap-3 px-3 py-3">
-          <Volume2Icon class="content-section-icon" aria-hidden="true" />
-          <div class="min-w-0 space-y-1">
-            <p class="content-section-title">Ready when you are</p>
-            <p class="content-meta">
-              Press Speak to generate audio. Playback and save controls appear
-              here.
-            </p>
-          </div>
-        </div>
-      {/if}
+      <PlaybackBar
+        {status}
+        {onPause}
+        {onResume}
+        {onRestart}
+        {onSeek}
+        {seeking}
+        {saving}
+        {onStop}
+        {onSave}
+        {onClear}
+        {onOpenSettings}
+        embedded
+      />
     </div>
   {/if}
 </section>

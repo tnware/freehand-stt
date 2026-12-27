@@ -249,7 +249,7 @@ than debug logging. The private tail is not saved as a log file.
 
 | Viewer | When text is shown |
 | --- | --- |
-| Embedded **Runtime output** tab | Immediately on opening or switching runtime tabs; retains the selected runtime across workflows, Connections, Local runtime, and History |
+| Embedded **Runtime output** tab | Immediately on opening or switching runtime tabs; retains the selected runtime across workflows, Servers, Local models, and History |
 | Standalone **Process output** window | Requires **Show output** each opening or runtime switch |
 | Hidden viewer, different tab/runtime, global Settings, or hidden workspace | Clears displayed text and revokes reads; leaves the runtime and private tail running |
 | Reopened embedded tab | Immediately reads the available tail again |

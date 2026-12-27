@@ -27,8 +27,8 @@ does not download, run, or inspect a model to determine its behavior.
 
 <Steps>
 
-1. Open **Model → Model options** in Voice transcription, Audio file, or
-   Text to speech. For cleanup, open **Preferences → Transcript cleanup**
+1. Open **Transcription** in Voice transcription or Audio file, or **Voice and
+   speed** in Text to speech. For cleanup, open **Cleanup**
    in either transcription workflow.
 2. Select the connection, then choose or enter its exact **Model** ID.
 3. Review **Model profile** beneath the picker. Choose a specialized profile
@@ -44,12 +44,12 @@ already loaded on the server.
   </TabItem>
   <TabItem label="Managed local connection">
 
-Choose a downloaded model in **Local runtimes**, then select its built-in
-Connection in the workflow. Freehand supplies the model ID and matching profile.
+Choose **Use** beside a model in **Local models**, or set one up from the
+workflow itself. Freehand supplies the model ID and matching profile.
 Voice and audio files share the runtime's transcription model. NeMo can also
 load a separate MagpieTTS model for speech.
 
-See [Local runtimes](../guides/local-runtime/#choose-a-runtime-and-model) for
+See [Local models](../guides/local-runtime/#choose-a-runtime-and-model) for
 available models and supported computers.
 
   </TabItem>
@@ -62,7 +62,7 @@ available models and supported computers.
 | Text to speech | Generic, Qwen3-TTS on vLLM-Omni, or MagpieTTS on NeMo |
 
 With **Nemotron**, **Qwen3-ASR**, or **Voxtral Mini Realtime**, Voice's
-**Model options** also offer **Realtime transcription** and optional
+**Transcription** page also offers **Realtime transcription** and optional
 overlay captions. Turning realtime off keeps the same connection and model
 for completed recordings. Audio-file transcription has its own selection.
 
@@ -116,7 +116,7 @@ then review its profile and options.
 
 | Action | Result |
 | --- | --- |
-| Switch models in the options sidebar | Changes the draft; returning to a model restores its unsaved edits |
+| Switch models on a workflow page | Changes the draft; returning to a model restores its unsaved edits |
 | **Save** | Applies the current selection and all edited model options together |
 | Save fails | Keeps applied settings active and preserves the draft for correction |
 | **Discard** | Restores the applied selection and clears all model drafts |

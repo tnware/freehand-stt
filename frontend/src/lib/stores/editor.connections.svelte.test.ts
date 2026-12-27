@@ -312,11 +312,11 @@ describe("saved connection editor", () => {
 
 describe("task connection creation", () => {
   it.each([
-    Purpose.Voice,
-    Purpose.Transcription,
-    Purpose.Cleanup,
-    Purpose.Speech,
-  ])("preselects %s and requests one atomic save", async (purpose) => {
+    [Purpose.Voice, [Purpose.Voice, Purpose.Transcription]],
+    [Purpose.Transcription, [Purpose.Voice, Purpose.Transcription]],
+    [Purpose.Cleanup, [Purpose.Cleanup]],
+    [Purpose.Speech, [Purpose.Speech]],
+  ])("preselects %s and requests one atomic save", async (purpose, uses) => {
     const next = configured();
     const SaveSettings = vi.fn(() => CancellablePromise.resolve(next));
     const { editor } = createEditor(
@@ -326,7 +326,7 @@ describe("task connection creation", () => {
     );
     editor.applySettingsSnapshot(configured());
     editor.beginConnection(undefined, purpose);
-    expect(editor.connectionDraft!.uses).toEqual([purpose]);
+    expect(editor.connectionDraft!.uses).toEqual(uses);
     editor.connectionDraft!.name = "New task server";
     editor.connectionDraft!.details.baseURL = "https://new.example.test/v1";
     expect(await editor.saveConnection(purpose)).toBe(true);
@@ -336,7 +336,7 @@ describe("task connection creation", () => {
         connectionChange: expect.objectContaining({
           action: Action.Create,
           activateFor: purpose,
-          uses: [purpose],
+          uses,
         }),
       }),
     );
@@ -359,6 +359,95 @@ describe("task connection creation", () => {
     expect(editor.applied!.savedConnections.selected!.speech).toBe("speech");
     editor.cancelConnectionEdit();
     expect(editor.connectionDraft).toBeNull();
+  });
+});
+
+describe("saving a connection form", () => {
+  function editorWith(
+    SaveSettings = vi.fn(() => CancellablePromise.resolve(configured())),
+  ) {
+    const { editor, messages } = createEditor(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        settings: { SaveSettings },
+      }),
+    );
+    editor.applySettingsSnapshot(configured());
+    return { editor, messages, SaveSettings };
+  }
+  function lastChange(SaveSettings: ReturnType<typeof vi.fn>) {
+    return SaveSettings.mock.lastCall![0].connectionChange;
+  }
+
+  it("names an unnamed server and permits HTTP only on this computer", async () => {
+    const { editor, SaveSettings } = editorWith();
+    editor.beginConnection();
+    editor.connectionDraft!.details.baseURL = "http://127.0.0.1:8000/v1";
+    await editor.saveConnection();
+    expect(lastChange(SaveSettings)).toMatchObject({
+      name: "Local server",
+      details: { allowInsecureHTTP: true },
+    });
+    editor.beginConnection();
+    editor.connectionDraft!.details.baseURL = "http://192.168.1.20:8000/v1";
+    await editor.saveConnection();
+    expect(lastChange(SaveSettings)).toMatchObject({
+      name: "192.168.1.20",
+      details: { allowInsecureHTTP: false },
+    });
+  });
+
+  it("does not warn about edits when an open form has none", () => {
+    const { editor, messages } = editorWith();
+    editor.beginConnection(editor.applied!.savedConnections.entries![0]);
+    expect(editor.applySettingsSnapshot(configured())).toBe(false);
+    expect(messages.info).toBe("");
+    editor.connectionDraft!.name = "Renamed";
+    editor.applySettingsSnapshot(configured());
+    expect(messages.info).toContain("Saved settings changed");
+  });
+
+  it("enables, selects and sets the model when Voice reuses the file server", async () => {
+    const start = configured();
+    start.compatibilityProfiles.transcription = [
+      {
+        ...start.compatibilityProfiles.transcription![0],
+        id: ID.Generic,
+        available: true,
+      },
+    ];
+    let current = start;
+    const SaveSettings = vi.fn(
+      (request: {
+        settings: Settings;
+        connectionChange?: { action: Action; uses?: Purpose[] | null };
+      }) => {
+        const next = structuredClone(
+          $state.snapshot(request.settings),
+        ) as Settings;
+        const change = request.connectionChange;
+        if (change?.action === Action.Update)
+          next.savedConnections.entries![0].uses = [...change.uses!];
+        if (change?.action === Action.Select)
+          next.savedConnections.selected!.voice = "first";
+        current = next;
+        return CancellablePromise.resolve(next);
+      },
+    );
+    const { editor } = createEditor(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        settings: { SaveSettings: SaveSettings as never },
+      }),
+    );
+    editor.applySettingsSnapshot(start);
+    expect(await editor.reuseConnection(Purpose.Voice)).toBe(true);
+    expect(
+      SaveSettings.mock.calls.map(([r]) => r.connectionChange?.action),
+    ).toEqual([Action.Update, Action.Select, undefined]);
+    expect(current.savedConnections.entries![0].uses).toEqual([
+      Purpose.Transcription,
+      Purpose.Voice,
+    ]);
+    expect(current.voiceTranscription.model).toBe(start.model);
   });
 });
 

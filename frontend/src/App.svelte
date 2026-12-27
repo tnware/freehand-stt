@@ -3,22 +3,17 @@
   import CopyIcon from "@lucide/svelte/icons/copy";
   import SquareIcon from "@lucide/svelte/icons/square";
   import MicIcon from "@lucide/svelte/icons/mic";
-  import PanelRightIcon from "@lucide/svelte/icons/panel-right";
   import PanelBottomIcon from "@lucide/svelte/icons/panel-bottom";
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
   import { Purpose } from "$bindings/savedconnection";
-  import { useRuntimeConnection } from "$lib/utils/runtimeWorkflowUse";
   import { windowMaterial } from "$lib/platform";
   import { onMount, tick, untrack } from "svelte";
-  import { Events, Window } from "@wailsio/runtime";
+  import { Application, Events, Window } from "@wailsio/runtime";
   import type { ConnectionManagerRequest } from "$bindings/windowing";
   import { ModeWatcher, setMode } from "mode-watcher";
-  import * as BuildInfoService from "$bindings/buildinfo/service";
   import * as WindowingService from "$bindings/windowing/service";
   import ActivityRail from "$lib/components/shell/ActivityRail.svelte";
   import TitleBar from "$lib/components/shell/TitleBar.svelte";
-  import XIcon from "@lucide/svelte/icons/x";
-  import { Button } from "$lib/components/ui/button";
   import TitleBarMenu, {
     type TitleMenu,
   } from "$lib/components/shell/TitleBarMenu.svelte";
@@ -53,6 +48,7 @@
     configurationRealm,
   } from "$lib/configuration-realms";
   import { canToggleRecording, isRecording } from "$lib/utils/status";
+  import { managedVoiceAvailability } from "$lib/utils/voiceCaptureAvailability";
   import { ShellNavigation } from "$lib/shell-navigation.svelte";
   import ConfigurationRecoveryDialog from "$lib/components/settings/ConfigurationRecoveryDialog.svelte";
   import type { SettingsSectionID } from "$lib/navigation";
@@ -98,9 +94,6 @@
   let alive = true;
   let navigationGeneration = 0;
   let inputMode = $state("voice");
-  // The status strip carries the same release identity About shows, read from
-  // the one build-info source rather than restated here.
-  let version = $state("");
   let now = $state(Date.now());
   const footerConnection = $derived(
     taskConnectionDetails(inputMode, session.editor),
@@ -108,6 +101,18 @@
   const footerStatus = $derived(
     taskConnectionStatus(inputMode, session.editor, now),
   );
+  /** The shortcut cannot record until Voice's own local model is running. */
+  const voiceUnavailable = $derived.by(() => {
+    const id =
+      session.editor.applied?.voiceTranscription.managedInstanceID ?? "";
+    if (!id) return "";
+    return managedVoiceAvailability(session.runtime.statusFor(id)?.status, now, {
+      pending: session.runtime.pendingFor(id),
+      busy: session.runtime.isBusy(id),
+      checking: session.runtime.loading || !session.runtime.providers.length,
+      error: session.runtime.errorFor(id),
+    }).label;
+  });
   // Endpoint freshness only needs a coarse tick, but the status bar now shows
   // a running clock, so pay for the fast timer only while capture is live.
   $effect(() => {
@@ -149,27 +154,16 @@
         ? ["connections" as const]
         : GENERAL_SECTIONS,
   );
-  const secondaryAvailable = $derived(
-    auxPane === null ||
-      (auxPane === "history" && (inspectorOpen || !!layout.details)),
-  );
-  const inspectorVisible = $derived(
-    inspectorOpen &&
-      inspectorRealm === activePane &&
-      (layout.secondaryAvailable.current || layout.compactSecondaryOpen),
-  );
-  const secondaryShown = $derived(
-    inspectorOpen
-      ? inspectorVisible
-      : auxPane === "history" && !!layout.details && layout.secondaryVisible,
-  );
   const recentPanelHidden = $derived(
-    (auxPane === "runtimes" ||
+    (inspectorOpen ||
+      auxPane === "runtimes" ||
       auxPane === "connections" ||
       auxPane === "history") &&
       layout.tab === "recent",
   );
-  const panelAvailable = $derived(auxPane !== "settings" && !recentPanelHidden);
+  const panelAvailable = $derived(
+    auxPane !== "settings" && !recentPanelHidden,
+  );
   const bottomAvailable = $derived(
     panelAvailable &&
       layout.bottomAvailable.current &&
@@ -228,7 +222,6 @@
   function leaveSettings(action: () => void) {
     const finish = () => {
       inspectorOpen = false;
-      layout.compactSecondaryOpen = false;
       navigation.done();
       action();
     };
@@ -284,15 +277,6 @@
       keywords: "panel show hide recent output diagnostics",
       disabled: !bottomAvailable,
       run: () => layout.toggleBottom(),
-    },
-    {
-      id: "layout:secondary",
-      icon: PanelRightIcon,
-      group: "Layout",
-      label: "Toggle secondary sidebar",
-      keywords: "right sidebar history details show hide",
-      disabled: !secondaryAvailable,
-      run: toggleSecondary,
     },
     ...PANES.map((pane) => ({
       id: `go:${pane.id}`,
@@ -393,7 +377,7 @@
         [
           {
             id: "file:connections",
-            label: "Connections",
+            label: "Servers",
             run: () => openSettings("connections"),
           },
           {
@@ -411,6 +395,18 @@
               void Window.Close().catch((cause) =>
                 session.messages.fail(cause),
               ),
+          },
+          {
+            // Closing only hides the window; local models keep running.
+            id: "file:quit",
+            label: "Quit Freehand",
+            // The same shutdown the tray uses, once unsaved edits are settled.
+            run: () =>
+              leaveSettings(() => {
+                void Application.Quit().catch((cause) =>
+                  session.messages.fail(cause),
+                );
+              }),
           },
         ],
       ],
@@ -437,15 +433,11 @@
             checked:
               command.id === "layout:primary"
                 ? layout.primaryVisible && primaryAvailable
-                : command.id === "layout:bottom"
-                  ? bottomAvailable && layout.bottomVisible
-                  : secondaryShown,
+                : bottomAvailable && layout.bottomVisible,
             shortcut:
               command.id === "layout:primary"
                 ? "Ctrl+B"
-                : command.id === "layout:bottom"
-                  ? "Ctrl+J"
-                  : "Ctrl+Alt+B",
+                : "Ctrl+J",
           })),
       ],
     },
@@ -525,14 +517,12 @@
         event.isComposing
       )
         return;
-      if (event.altKey && key !== "b") return;
+      if (event.altKey) return;
       if (key === "j" && !bottomAvailable) return;
-      if (key === "b" && !event.altKey && !primaryAvailable) return;
-      if (key === "b" && event.altKey && !secondaryAvailable) return;
+      if (key === "b" && !primaryAvailable) return;
       event.preventDefault();
       if (key === "k") commandsOpen = !commandsOpen;
       else if (key === "j") layout.toggleBottom();
-      else if (event.altKey) toggleSecondary();
       else layout.togglePrimary();
     }
     window.addEventListener("keydown", commandKey);
@@ -554,13 +544,6 @@
         aboutOpen = event.data;
       },
     );
-    void BuildInfoService.Current()
-      .then((info) => {
-        if (alive) version = info.version;
-      })
-      .catch(() => {
-        if (alive) version = "";
-      });
 
     void WindowingService.AboutVisible()
       .then((visible) => {
@@ -618,13 +601,6 @@
       inputMode = realm;
       auxPane = null;
     } else auxPane = realm;
-    if (inspectorOpen) {
-      const generation = navigationGeneration;
-      void tick().then(() => {
-        if (generation === navigationGeneration && inspectorOpen)
-          layout.compactSecondaryOpen = !layout.secondaryAvailable.current;
-      });
-    }
     if (
       preserveDraft &&
       session.editor.validationIssue?.section === sectionID
@@ -650,10 +626,7 @@
       configurationSections.includes(sectionID)
     ) {
       configuration.selectSection(sectionID);
-      if (inspectorOpen) {
-        layout.compactPrimaryOpen = false;
-        layout.compactSecondaryOpen = !layout.secondaryAvailable.current;
-      }
+      layout.compactPrimaryOpen = false;
       return;
     }
     leaveSettings(() => showSettings(sectionID, false, realmOverride));
@@ -681,10 +654,20 @@
     navigation.openConnection(request, inputMode);
     inspectorOpen = false;
     layout.compactPrimaryOpen = false;
-    layout.compactSecondaryOpen = false;
     auxPane = "connections";
   }
   function openConnection(request: ConnectionManagerRequest) {
+    // A local model is managed where it lives, not as a server.
+    const local = session.editor.applied?.savedConnections.entries?.find(
+      (entry) => entry.id === request.id && entry.builtIn,
+    );
+    if (local) {
+      layout.runtimeInstanceID = local.details.managedInstanceID ?? "";
+      if (configurationOpen && configuration)
+        configuration.selectSection("local-runtime");
+      else selectPane("runtimes");
+      return;
+    }
     navigationGeneration++;
     if (configurationOpen && configuration) {
       configuration.openConnection(request);
@@ -692,17 +675,15 @@
     }
     showConnection(request);
   }
-  function closeInspector(hideHistory = false) {
+  function closeInspector() {
     navigationGeneration++;
     const finish = () => {
       inspectorOpen = false;
-      layout.compactSecondaryOpen = false;
-      if (hideHistory && auxPane === "history") layout.secondaryOpen = false;
       navigation.done();
       void tick().then(() =>
         document
           .querySelector<HTMLButtonElement>(
-            'button[aria-label="Toggle secondary sidebar"]',
+            'nav[aria-label="Workspace"] button[aria-current="page"]',
           )
           ?.focus(),
       );
@@ -710,52 +691,7 @@
     if (inspectorOpen && configuration) configuration.requestClose(finish);
     else finish();
   }
-  function toggleSecondary() {
-    if (!secondaryAvailable) return;
-    if (inspectorOpen) {
-      if (inspectorVisible) closeInspector(true);
-      else {
-        layout.compactPrimaryOpen = false;
-        layout.compactSecondaryOpen = true;
-      }
-    } else if (auxPane === "history") layout.toggleSecondary();
-    else
-      openSettings(
-        WORKFLOW_SECTIONS[isWorkflowPane(inputMode) ? inputMode : "voice"][0],
-      );
-  }
-  function dismissSecondary() {
-    if (inspectorOpen) closeInspector(true);
-    else {
-      if (layout.secondaryAvailable.current) layout.secondaryOpen = false;
-      layout.compactSecondaryOpen = false;
-      void tick().then(() =>
-        document
-          .querySelector<HTMLButtonElement>(
-            'button[aria-label="Toggle secondary sidebar"]',
-          )
-          ?.focus(),
-      );
-    }
-  }
-  function showHistoryDetails() {
-    navigationGeneration++;
-    const generation = navigationGeneration;
-    const finish = () => {
-      inspectorOpen = false;
-      navigation.done();
-      layout.compactPrimaryOpen = false;
-      layout.secondaryOpen = true;
-      layout.compactSecondaryOpen = !layout.secondaryAvailable.current;
-      void tick().then(() => {
-        if (generation === navigationGeneration && auxPane === "history")
-          document.getElementById("workbench-secondary-sidebar")?.focus();
-      });
-    };
-    if (inspectorOpen && configuration) configuration.requestClose(finish);
-    else finish();
-  }
-  /** Explicit Done returns to the caller; inspectors close beside their workflow. */
+  /** Explicit Done returns to the caller; task configuration returns to its workflow. */
   function closeSettings() {
     navigationGeneration++;
     if (inspectorOpen) {
@@ -773,7 +709,6 @@
     navigationGeneration++;
     commandsOpen = false;
     layout.compactPrimaryOpen = false;
-    layout.compactSecondaryOpen = false;
     if (configurationOpen) {
       const origin = navigation.origin;
       inspectorOpen = false;
@@ -822,7 +757,7 @@
 <ConfigurationRecoveryDialog {session} />
 
 <div
-  class="fixed inset-0 flex flex-col overflow-hidden bg-transparent text-foreground"
+  class="app-shell fixed inset-0 flex flex-col overflow-hidden text-foreground"
 >
   <TitleBar
     platform={session.editor.applied?.platform}
@@ -831,8 +766,6 @@
     onOpenCommands={() => (commandsOpen = true)}
     primaryVisible={layout.primaryVisible && primaryAvailable}
     bottomVisible={bottomAvailable && layout.bottomVisible}
-    secondaryVisible={secondaryShown}
-    {secondaryAvailable}
     {bottomAvailable}
     bottomUnavailableReason={auxPane === "settings"
       ? "The bottom panel is hidden in Settings"
@@ -845,7 +778,6 @@
       ? () => layout.togglePrimary()
       : undefined}
     onToggleBottom={() => layout.toggleBottom()}
-    onToggleSecondary={toggleSecondary}
   >
     {#snippet menu()}<TitleBarMenu menus={titleMenus} />{/snippet}
   </TitleBar>
@@ -865,61 +797,7 @@
       {layout}
       area={auxPane ?? "workflow"}
       {panelAvailable}
-      {secondaryShown}
-      retainSecondary={inspectorOpen}
-      onDismissSecondary={dismissSecondary}
     >
-      {#snippet secondaryContent()}
-        {#if auxPane === "history"}
-          <div
-            class="workbench-header gap-0 pl-0 pr-2"
-            role="group"
-            aria-label="History sidebar view"
-          >
-            <button
-              type="button"
-              class="workbench-tab"
-              aria-pressed={!inspectorOpen}
-              onclick={showHistoryDetails}>Details</button
-            >
-            <button
-              type="button"
-              class="workbench-tab"
-              aria-pressed={inspectorOpen}
-              onclick={() => openSettings("history")}>History settings</button
-            >
-            <span class="flex-1"></span>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              class="shrink-0"
-              aria-label="Close secondary sidebar"
-              title="Close sidebar"
-              disabled={inspectorOpen && session.editor.saving}
-              onclick={dismissSecondary}
-              ><XIcon class="size-4" aria-hidden="true" /></Button
-            >
-          </div>
-        {/if}
-        {#if inspectorOpen}
-          <SettingsPane
-            bind:this={configuration}
-            {session}
-            {navigation}
-            inspector
-            onCloseSidebar={auxPane === "history"
-              ? undefined
-              : dismissSecondary}
-            visible={inspectorVisible}
-            sections={configurationSections}
-            onReturn={() => closeInspector()}
-            onOpenRuntimes={() => selectPane("runtimes")}
-            onNavigateExternal={showSettings}
-            onConnectionNavigate={showConnection}
-            onRevealSection={revealConfigurationSection}
-          />
-        {:else if auxPane === "history" && layout.details}{@render layout.details()}{/if}
-      {/snippet}
       {#snippet panel()}
         <WorkbenchPanel
           {session}
@@ -931,7 +809,7 @@
       {#snippet children()}
         <div
           class="flex min-w-0 flex-1 flex-col"
-          style:display={auxPane === null ? "flex" : "none"}
+          style:display={auxPane === null && !inspectorOpen ? "flex" : "none"}
         >
           <HomeScreen
             {session}
@@ -947,34 +825,50 @@
             onOpenGeneralSettings={() => openSettings("general")}
             onOpenDeliverySettings={() => openWorkflowSettings("general")}
             onOpenSettingsSection={openWorkflowSettings}
+            openSection={inspectorOpen && auxPane === null
+              ? navigation.active
+              : null}
+            onCloseSection={() => closeInspector()}
             onOpenConnection={openConnection}
             quickSettingsDisabled={configurationEditing}
           />
         </div>
 
+        {#if inspectorOpen}
+          <SettingsPane
+            bind:this={configuration}
+            {session}
+            {navigation}
+            inspector
+            sections={configurationSections}
+            onReturn={() => closeInspector()}
+            onOpenRuntimes={() => selectPane("runtimes")}
+            onNavigateExternal={showSettings}
+            onConnectionNavigate={showConnection}
+            onRevealSection={revealConfigurationSection}
+          />
+        {/if}
         {#if auxPane === "runtimes"}
           <RuntimesPane
             {session}
             workBusy={runtimeWorkBusy}
             onOpenConnections={() => openSettings("connections")}
             workflow={runtimeWorkflow}
-            onUseRuntime={(instanceID) =>
-              useRuntimeConnection(
-                session,
-                instanceID,
-                runtimeWorkflow,
-                runtimeWorkBusy,
-              )}
-            onReturnToWorkflow={() => selectPane(runtimeWorkflow)}
-            onReturnToSetup={(section) => openSettings(section)}
+            onOpenTask={(task) =>
+              task === "cleanup"
+                ? openSettings("processing")
+                : selectPane(task === "speech" ? "tts" : task)}
           />
         {:else if auxPane === "history"}
-          <HistoryPane
-            {session}
-            onOpenHistorySettings={() => openSettings("history")}
-            onOpenDetails={showHistoryDetails}
-            detailsVisible={!inspectorOpen && secondaryShown}
-          />
+          <div
+            class="min-h-0 min-w-0 flex-1 flex-col"
+            style:display={inspectorOpen ? "none" : "flex"}
+          >
+            <HistoryPane
+              {session}
+              onOpenHistorySettings={() => openSettings("history")}
+            />
+          </div>
         {:else if auxPane !== null}
           <SettingsPane
             bind:this={configuration}
@@ -1017,6 +911,8 @@
     {now}
     toggleShortcut={(session.editor.applied ?? session.editor.draft)
       ?.toggleShortcut ?? ""}
+    setupCompleted={session.editor.applied?.setupCompleted ?? true}
+    unavailable={voiceUnavailable}
     connectionState={footerStatus}
     connectionDetails={footerConnection}
     disabled={session.editor.saving ||
@@ -1039,18 +935,6 @@
             ? "server"
             : "voice-transcription",
       )}
-    cleanup={session.editor.applied?.postProcessing.enabled
-      ? (session.editor.applied.postProcessing.model ?? "on")
-      : ""}
-    delivery={inputMode === "tts"
-      ? "Play or save"
-      : inputMode === "file"
-        ? "Copy or save"
-        : session.editor.applied?.autoInsert
-          ? "Insert → focused app"
-          : "Copy only"}
-    commandHint={macOS ? "⌘K" : "Ctrl+K"}
-    {version}
     {aboutOpen}
     onAbout={openAbout}
   />

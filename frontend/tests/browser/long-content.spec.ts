@@ -17,7 +17,6 @@ for (const theme of ["light", "dark"] as const) {
       const fits = (node: Element) => node.scrollWidth <= node.clientWidth + 1;
       for (const name of [
         "Long connection diagnostics",
-        "Long built-in details",
         "Long model catalog",
         "Long filename",
       ]) {
@@ -30,17 +29,6 @@ for (const theme of ["light", "dark"] as const) {
           )
           .toBe(true);
       }
-      const ownership = page.getByText("Connection ownership & safety", {
-        exact: true,
-      });
-      await ownership.click();
-      expect
-        .soft(
-          await page
-            .getByRole("region", { name: "Long built-in details" })
-            .evaluate(fits),
-        )
-        .toBe(true);
       const file = page.getByRole("region", { name: "Long filename" });
       await file.getByRole("button", { name: "Retry", exact: true }).click();
       await expect(

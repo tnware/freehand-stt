@@ -23,8 +23,11 @@
 </script>
 
 <svelte:window onfocus={() => permissions.refresh()} />
-<SettingsCard>
-  <SettingRow title="macOS permissions">
+<SettingsCard title="macOS permissions">
+  <SettingRow
+    title="Permission status"
+    description="Audio files and text to speech do not need these permissions."
+  >
     {#snippet control()}
       <Button
         variant="outline"
@@ -33,49 +36,37 @@
         onclick={() => permissions.refresh()}>Refresh permissions</Button
       >
     {/snippet}
-    <p class="text-xs text-muted-foreground">
-      Audio files and text-to-speech do not require these permissions.
-    </p>
-    {#if permissions.error}<p
-        role="alert"
-        class="mt-3 text-sm text-destructive"
-      >
-        {permissions.error}
-      </p>{/if}
-    {#if permissions.busy}<p
-        role="status"
-        class="mt-3 text-xs text-muted-foreground"
-      >
-        Checking permissions…
-      </p>{/if}
-    {#each rows as row (row.kind)}
-      <SettingRow title={row.label} description={row.description} compact>
-        {#snippet control()}
-          <span class="text-xs text-muted-foreground">{row.state}</span>
-          {#if row.action}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={permissions.busy}
-              onclick={() =>
-                row.action === "request"
-                  ? permissions.request(row.kind)
-                  : permissions.openSettings(row.kind)}
-              >{row.action === "request"
-                ? `Allow ${row.label}`
-                : `Open ${row.label} settings`}</Button
-            >
-          {/if}
-        {/snippet}
-      </SettingRow>
-    {/each}
-    <p class="mt-2 text-xs text-muted-foreground">
-      Toggle and Show Freehand shortcuts do not require Accessibility or Input
-      Monitoring.
-    </p>
-    <p class="mt-2 text-xs text-muted-foreground">
-      After changing access, return here to refresh. macOS may require you to
-      quit and reopen Freehand.
-    </p>
   </SettingRow>
+  {#if permissions.error}<p role="alert" class="form-note text-destructive">
+      {permissions.error}
+    </p>{/if}
+  {#if permissions.busy}<p role="status" class="form-note">
+      Checking permissions…
+    </p>{/if}
+  {#each rows as row (row.kind)}
+    <SettingRow title={row.label} description={row.description}>
+      {#snippet control()}
+        <span class="text-xs text-muted-foreground">{row.state}</span>
+        {#if row.action}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={permissions.busy}
+            onclick={() =>
+              row.action === "request"
+                ? permissions.request(row.kind)
+                : permissions.openSettings(row.kind)}
+            >{row.action === "request"
+              ? `Allow ${row.label}`
+              : `Open ${row.label} settings`}</Button
+          >
+        {/if}
+      {/snippet}
+    </SettingRow>
+  {/each}
+  <p class="form-note">
+    Toggle and Show Freehand shortcuts do not need Accessibility or Input
+    Monitoring. After changing access, return here to refresh. macOS may ask you
+    to quit and reopen Freehand.
+  </p>
 </SettingsCard>

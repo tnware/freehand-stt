@@ -7,7 +7,7 @@ import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 Freehand supports **vLLM-Omni v0.18.0** for buffered WAV speech generation.
 Choose this backend separately from the **vLLM** transcription or cleanup
-backend. For text to speech, select **vLLM-Omni** in Connections.
+backend. For text to speech, select **vLLM-Omni** in Servers.
 
 ## Run the server
 
@@ -19,12 +19,12 @@ expose its HTTP API. Configure model loading and the GPU on that server.
 
 <Steps>
 
-1. Open **Connections → Add connection**.
+1. Open **Servers → Add server**.
 2. Choose **vLLM-Omni**, select **Text to speech** under **Used for**, and enter the HTTP API root,
    such as `http://127.0.0.1:8091/v1` for a local service on port 8091.
-3. Configure authentication. If using HTTP on a trusted network, enable
-   **Allow HTTP for this connection**, then save.
-4. Open **Text to speech → Model → Model options**, then select the connection and model.
+3. Configure authentication. For `http://` to another computer on a trusted
+   network, turn on **Allow an unencrypted connection**. Then save.
+4. Open **Text to speech → Voice and speed**, then select the connection and model.
 5. Choose the [Qwen3-TTS model profile](../../models/qwen3-tts/) to use its preset
    speakers, ten languages, and voice-style instructions.
 6. Turn on **Enable text to speech**, choose a preset voice, and use **Preview**

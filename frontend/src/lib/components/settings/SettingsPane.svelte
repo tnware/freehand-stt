@@ -24,7 +24,6 @@
     session,
     navigation,
     onReturn,
-    onCloseSidebar,
     onOpenRuntimes = onReturn,
     inspector = false,
     visible = true,
@@ -37,7 +36,6 @@
     session: Session;
     navigation: ShellNavigation;
     onReturn: () => void;
-    onCloseSidebar?: () => void;
     onOpenRuntimes?: () => void;
     inspector?: boolean;
     visible?: boolean;
@@ -223,7 +221,6 @@
         {session}
         {workbenchPage}
         onCancelClose={() => (afterConnection = null)}
-        onManageRuntime={() => selectSection("local-runtime")}
         initialRequest={navigation.connection ?? {
           id: "",
           purpose: Purpose.$zero,
@@ -244,7 +241,6 @@
       bind:session
       bind:active={navigation.active}
       {inspector}
-      {onCloseSidebar}
       {visible}
       {sections}
       {onRevealSection}
@@ -253,8 +249,13 @@
       decisionOpen={pending !== null}
       onNavigate={selectSection}
       onOpenConnection={openConnection}
-      onSaved={() => {
-        if (alive && !inspector && navigation.saveReturnsToTask) onReturn();
+      onSaved={(finished) => {
+        if (!alive) return;
+        // Choosing the first model completes setup, so go straight to using it.
+        const ready =
+          finished &&
+          ["voice-transcription", "server"].includes(navigation.active);
+        if (inspector ? ready : navigation.saveReturnsToTask) onReturn();
       }}
       saveReturnsToTask={navigation.saveReturnsToTask}
       {overlayPreviewing}

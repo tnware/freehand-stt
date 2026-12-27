@@ -1,0 +1,319 @@
+import {
+  ProviderID,
+  type BinaryOptions,
+  type InstanceStatus,
+  type Model,
+  type ProviderDescriptor,
+} from "$bindings/managedruntime";
+import { Role } from "$bindings/compatibility";
+import { Purpose } from "$bindings/savedconnection";
+import {
+  isSpeechRuntimeModel,
+  modelSize,
+  runtimeModelSelection,
+} from "./managedRuntime";
+
+/** What someone sets up a local model for. */
+export type LocalSetupTask = "voice" | "file" | "cleanup" | "speech";
+
+export const taskPurposes: Record<LocalSetupTask, Purpose> = {
+  voice: Purpose.Voice,
+  file: Purpose.Transcription,
+  cleanup: Purpose.Cleanup,
+  speech: Purpose.Speech,
+};
+
+export const taskRoles: Record<LocalSetupTask, Role> = {
+  voice: Role.Transcription,
+  file: Role.Transcription,
+  cleanup: Role.PostProcessing,
+  speech: Role.Speech,
+};
+
+export type LocalSetupOption = {
+  id: string;
+  provider: ProviderDescriptor;
+  model: Model;
+  /** What choosing it gets you, without engine or file-format terms. */
+  summary: string;
+  recommended: boolean;
+};
+
+// Starting points for speech to text, best first. Everything else stays in the
+// full catalog; ten Whisper variants are not a first-run question.
+const starters: {
+  provider: ProviderID;
+  model: string;
+  summary: string;
+  voice?: string;
+}[] = [
+  {
+    provider: ProviderID.NeMoSpeechCPP,
+    model: "nemotron-3.5",
+    summary: "Many languages.",
+    voice: "Words appear while you speak. Many languages.",
+  },
+  {
+    provider: ProviderID.WhisperCPP,
+    model: "base",
+    summary: "Small model. Many languages.",
+    voice: "Small model. Text appears when you stop speaking.",
+  },
+  {
+    provider: ProviderID.WhisperCPP,
+    model: "large-v3-turbo",
+    summary: "Larger and more accurate than Whisper Base.",
+    voice:
+      "Larger and more accurate than Whisper Base. Text appears when you stop speaking.",
+  },
+  {
+    provider: ProviderID.NeMoSpeechCPP,
+    model: "parakeet-tdt",
+    summary: "25 languages.",
+    voice: "25 languages. Text appears when you stop speaking.",
+  },
+];
+const summaries: Record<string, string> = {
+  "s1-mini": "Fixes punctuation and removes filler words. English only.",
+  "magpie-tts": "Five voices in several languages.",
+};
+const maximumChoices = 3;
+
+export const localOptionID = (provider: string, model: string) =>
+  `${provider}/${model}`;
+
+const serves = (model: Model, role: Role) =>
+  !!model.contracts?.some((contract) => contract.role === role);
+
+export function localSetupOption(
+  provider: ProviderDescriptor,
+  model: Model,
+  task: LocalSetupTask,
+  recommended = false,
+): LocalSetupOption {
+  const known = starters.find(
+    (entry) => entry.provider === provider.id && entry.model === model.id,
+  );
+  return {
+    id: localOptionID(provider.id, model.id),
+    provider,
+    model,
+    summary:
+      (task === "voice" ? known?.voice : undefined) ??
+      known?.summary ??
+      summaries[model.id] ??
+      model.description,
+    recommended,
+  };
+}
+
+/** A short list to choose from. Reads metadata only and selects nothing. */
+export function localSetupOptions(
+  providers: readonly ProviderDescriptor[],
+  task: LocalSetupTask,
+): LocalSetupOption[] {
+  const role = taskRoles[task];
+  const available = providers.filter((provider) => provider.supported);
+  const starting =
+    role === Role.Transcription
+      ? starters.flatMap((entry) => {
+          const provider = available.find((item) => item.id === entry.provider);
+          const model = provider?.models?.find(
+            (item) => item.id === entry.model && serves(item, role),
+          );
+          return provider && model ? [{ provider, model }] : [];
+        })
+      : [];
+  // Outside the known starting points, offer each engine's own recommendation.
+  const choices = starting.length
+    ? starting
+    : available.flatMap((provider) => {
+        const models = provider.models?.filter((model) => serves(model, role));
+        const model = models?.find((item) => item.recommended) ?? models?.[0];
+        return model ? [{ provider, model }] : [];
+      });
+  return choices
+    .slice(0, maximumChoices)
+    .map(({ provider, model }, index) =>
+      localSetupOption(provider, model, task, index === 0),
+    );
+}
+
+export type LocalSetupPlan = {
+  task: LocalSetupTask | null;
+  provider: ProviderDescriptor;
+  instance: InstanceStatus | undefined;
+  /** The durable selection this setup ends with. */
+  model: string;
+  speechModel: string;
+  autoStart: boolean;
+  /** Empty lets the engine choose, for engines without an explicit choice. */
+  backend: string;
+  installEngine: boolean;
+  downloads: Model[];
+  /** The engine must stop before its files or models can change. */
+  stopFirst: boolean;
+  start: boolean;
+  engineBytes: number;
+  totalBytes: number;
+};
+
+const catalog = (provider: ProviderDescriptor, row?: InstanceStatus) =>
+  provider.models?.map(
+    (model) =>
+      row?.status.models?.find((entry) => entry.id === model.id) ?? model,
+  ) ?? [];
+
+/** Only what is still missing, so an interrupted setup carries on from there. */
+export function localSetupPlan(
+  option: Pick<LocalSetupOption, "provider" | "model">,
+  instances: readonly InstanceStatus[],
+  options: BinaryOptions | null,
+  {
+    task = null,
+    backend,
+    autoStart = true,
+  }: {
+    task?: LocalSetupTask | null;
+    backend?: string;
+    autoStart?: boolean;
+  } = {},
+): LocalSetupPlan {
+  const { provider } = option;
+  const instance = instances
+    .filter((row) => row.instance.provider === provider.id)
+    .toSorted((a, b) => a.instance.id.localeCompare(b.instance.id))[0];
+  const models = catalog(provider, instance);
+  const primary = provider.models?.filter(
+    (model) => !isSpeechRuntimeModel(model),
+  );
+  const selection = runtimeModelSelection(
+    instance?.instance ?? {
+      id: provider.id,
+      name: provider.name,
+      provider: provider.id,
+      model:
+        (primary?.find((model) => model.recommended) ?? primary?.[0])?.id ??
+        option.model.id,
+      autoStart,
+    },
+    option.model,
+  );
+  const speechModel = selection.speechModel ?? "";
+  const wanted = [selection.model, speechModel].filter(Boolean);
+  const downloads = wanted.flatMap((id) => {
+    const model = models.find((entry) => entry.id === id);
+    return model && !model.installed ? [model] : [];
+  });
+  const status = instance?.status;
+  const installEngine = !status?.backend;
+  const running = status?.state === "running";
+  const changed =
+    !instance ||
+    instance.instance.model !== selection.model ||
+    (instance.instance.speechModel ?? "") !== speechModel;
+  const stopFirst =
+    running && (changed || downloads.length > 0 || installEngine);
+  const chosen =
+    backend ||
+    (options?.provider === provider.id ? options.recommendedBackend : "");
+  const engineBytes = installEngine
+    ? engineDownloadBytes(provider, options, chosen)
+    : 0;
+  return {
+    task,
+    provider,
+    instance,
+    model: selection.model,
+    speechModel,
+    autoStart,
+    backend: hasEngineChoice(provider) ? chosen : "",
+    installEngine,
+    downloads,
+    stopFirst,
+    start: !running || stopFirst,
+    engineBytes,
+    totalBytes:
+      engineBytes + downloads.reduce((sum, model) => sum + model.sizeBytes, 0),
+  };
+}
+
+export const hasEngineChoice = (provider: ProviderDescriptor) =>
+  provider.id === ProviderID.WhisperCPP || provider.id === ProviderID.LlamaCPP;
+
+/** Exact for a known build; otherwise the largest one it could be. */
+export function engineDownloadBytes(
+  provider: ProviderDescriptor,
+  options: BinaryOptions | null,
+  backend: string,
+): number {
+  const builds = new Map<string, number>();
+  for (const artifact of provider.source?.artifacts ?? []) {
+    if (
+      options &&
+      (artifact.os !== options.os ||
+        artifact.architecture !== options.architecture)
+    )
+      continue;
+    if (!provider.backends?.includes(artifact.backend)) continue;
+    const key = `${artifact.os}/${artifact.architecture}/${artifact.backend}`;
+    builds.set(key, (builds.get(key) ?? 0) + artifact.sizeBytes);
+  }
+  if (options && hasEngineChoice(provider) && backend)
+    return builds.get(`${options.os}/${options.architecture}/${backend}`) ?? 0;
+  return Math.max(0, ...builds.values());
+}
+
+export function planSize(plan: LocalSetupPlan): string {
+  if (!plan.totalBytes) return "";
+  const size = modelSize(plan.totalBytes);
+  // An engine that picks its own build can turn out smaller than this.
+  return plan.installEngine && !plan.backend ? `Up to ${size}` : size;
+}
+
+/** The one button, named for what is left to do. */
+export function planAction(plan: LocalSetupPlan): string {
+  if (plan.installEngine) return "Download and set up";
+  if (plan.downloads.length) return "Download and use";
+  return plan.start ? "Start and use" : "Use this model";
+}
+
+/** The task at hand when this model can do it, otherwise its own. */
+export function modelTask(
+  model: Model,
+  preferred: LocalSetupTask,
+): LocalSetupTask {
+  if (serves(model, taskRoles[preferred])) return preferred;
+  return (
+    (["voice", "cleanup", "speech"] as const).find((task) =>
+      serves(model, taskRoles[task]),
+    ) ?? preferred
+  );
+}
+
+/** The task at hand when this engine can do it, otherwise what it is for. */
+export function providerTask(
+  provider: ProviderDescriptor,
+  preferred: LocalSetupTask,
+): LocalSetupTask {
+  const can = (task: LocalSetupTask) =>
+    !!provider.models?.some((model) => serves(model, taskRoles[task]));
+  return can(preferred)
+    ? preferred
+    : ((["voice", "cleanup", "speech"] as const).find(can) ?? preferred);
+}
+
+/** What the loaded models can do, in the order the workflows appear. */
+export function runningTasks(
+  provider: ProviderDescriptor,
+  row: InstanceStatus,
+): { task: LocalSetupTask; model: Model }[] {
+  if (row.status.state !== "running") return [];
+  const loaded = [row.instance.model, row.instance.speechModel].flatMap(
+    (id) => provider.models?.find((model) => model.id === id) ?? [],
+  );
+  return (["voice", "file", "cleanup", "speech"] as const).flatMap((task) => {
+    const model = loaded.find((entry) => serves(entry, taskRoles[task]));
+    return model ? [{ task, model }] : [];
+  });
+}

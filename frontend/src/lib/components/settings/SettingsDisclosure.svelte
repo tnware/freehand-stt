@@ -4,14 +4,22 @@
   let {
     title,
     description,
+    open = false,
     children,
-  }: { title: string; description: string; children: Snippet } = $props();
+  }: {
+    title: string;
+    description: string;
+    open?: boolean;
+    children: Snippet;
+  } = $props();
 </script>
 
 <Disclosure
   {title}
   {description}
-  bodyClass="settings-group [&>*+*]:border-t [&>*+*]:border-hairline"
+  {open}
+  class="settings-disclosure"
+  bodyClass="settings-group"
 >
   {@render children()}
 </Disclosure>

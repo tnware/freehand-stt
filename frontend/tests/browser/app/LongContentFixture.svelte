@@ -1,16 +1,11 @@
 <script lang="ts">
   import ConnectionDiagnostics from "$lib/components/settings/ConnectionDiagnostics.svelte";
-  import BuiltInConnectionDetails from "$lib/components/settings/BuiltInConnectionDetails.svelte";
   import FeedbackDetails from "$lib/components/common/FeedbackDetails.svelte";
   import RuntimeModelCatalog from "$lib/components/runtimes/RuntimeModelCatalog.svelte";
   import FileBar from "$lib/components/home/FileBar.svelte";
   import { CheckKind, CheckStatus } from "$bindings/connection";
-  import { Purpose, type Connection } from "$bindings/savedconnection";
   import { FileTranscriptionPhase } from "$lib/state";
-  import {
-    connectionResult,
-    settings,
-  } from "$lib/stores/session-fixtures-data";
+  import { connectionResult } from "$lib/stores/session-fixtures-data";
   import { runtimePresentation } from "$lib/utils/managedRuntime";
   import { createRuntimeFixture } from "./runtime-fixture";
 
@@ -26,22 +21,6 @@
     description: token,
   }));
   const row = fixture.control.snapshot()[0];
-  const connection: Connection = {
-    id: "long-content",
-    name: token,
-    builtIn: true,
-    hasCredential: false,
-    uses: [Purpose.Voice, Purpose.Transcription],
-    details: {
-      managedInstanceID: row.instance.id,
-      compatibilityProfile: settings.compatibilityProfile,
-      baseURL: "http://127.0.0.1:8080/v1",
-      allowInsecureHTTP: false,
-      authenticationMode: settings.authenticationMode,
-      healthPath: "",
-      headers: {},
-    },
-  };
   let action = $state("");
   const noop = () => {};
 </script>
@@ -67,16 +46,6 @@
       onCheck={() => (action = "Checked")}
     />
   </section>
-  <section aria-label="Long built-in details">
-    <BuiltInConnectionDetails
-      {connection}
-      instance={row.instance}
-      status={row}
-      providers={[{ ...provider, models }]}
-      onManageRuntime={() => (action = "Runtime opened")}
-      onWorkflow={noop}
-    />
-  </section>
   <section aria-label="Long model catalog">
     <RuntimeModelCatalog
       {models}
@@ -88,8 +57,7 @@
       cancelling={false}
       view={runtimePresentation(row.status)}
       onRefresh={noop}
-      onGet={() => (action = "Download requested")}
-      onSelect={() => (action = "Model selected")}
+      onUse={() => (action = "Model selected")}
       onRemove={noop}
       onCancel={noop}
       onDisableSpeech={noop}

@@ -327,10 +327,10 @@ func dictationActivity(previous, current dictation.Status, started, completed ti
 	switch current.Message {
 	case "No speech detected":
 		return withElapsed("Last dictation · no speech", started, completed)
-	case "Post-processing removed filler or noise":
+	case dictation.CleanupEmptyMessage:
 		return withElapsed("Last dictation · no text produced", started, completed)
-	case "Post-processing failed; raw transcript used":
-		return withElapsed("Last dictation completed · raw fallback", started, completed)
+	case dictation.CleanupUnavailableMessage:
+		return withElapsed("Last dictation completed · without cleanup", started, completed)
 	default:
 		return withElapsed("Last dictation completed", started, completed)
 	}

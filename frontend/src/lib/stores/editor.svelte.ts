@@ -25,6 +25,13 @@ import {
   modelOptions,
   savedModelOptions,
 } from "$lib/utils/modelSettings";
+import {
+  defaultConnectionUses,
+  manualConnectionNames,
+  plainHTTPReach,
+  reusableConnection,
+  suggestedConnectionName,
+} from "$lib/utils/connectionSetup";
 import { AuthenticationMode } from "$lib/state";
 import { ID } from "$bindings/compatibility";
 import type {
@@ -249,10 +256,7 @@ export class SettingsEditor {
   #quickSettingsSavedTimer: ReturnType<typeof setTimeout> | undefined;
   #quickSettingsQueue: Promise<void> = Promise.resolve();
 
-  #announceSettingsSaved(
-    settings: Settings,
-    message = "Settings saved and active.",
-  ) {
+  #announceSettingsSaved(settings: Settings, message = "Settings saved.") {
     this.#messages.announce(
       appearanceRestartRequired(settings)
         ? `${message} Restart the app to apply the appearance change.`
@@ -339,7 +343,9 @@ export class SettingsEditor {
       this.#settingsRevision++;
       this.#invalidateConfirmedMetadata();
       this.#pendingExternalSettings = copySettings(settings);
-      if (!this.saving)
+      // An open form without edits has nothing to lose: it takes the pending
+      // settings when it closes, so only a real edit is worth interrupting for.
+      if (!this.saving && this.dirty)
         this.#messages.reportInfo(
           "Saved settings changed. Your edits are preserved; discard them to load the latest settings.",
         );
@@ -612,7 +618,9 @@ export class SettingsEditor {
     this.connectionDraft = {
       id: connection?.id ?? "",
       name: connection?.name ?? "",
-      uses: connection ? [...(connection.uses ?? [])] : [purpose],
+      uses: connection
+        ? [...(connection.uses ?? [])]
+        : defaultConnectionUses(purpose),
       hasCredential: connection?.hasCredential ?? false,
       creating: !connection,
       details: connection
@@ -656,18 +664,101 @@ export class SettingsEditor {
   async saveConnection(activateFor?: Purpose): Promise<boolean> {
     const form = this.connectionDraft;
     if (!form) return false;
+    const reach = plainHTTPReach(form.details.baseURL);
     return this.changeConnection(
       {
         action: form.creating ? Action.Create : Action.Update,
         ...(activateFor ? { activateFor } : {}),
         uses: [...form.uses],
         id: form.id,
-        name: form.name.trim(),
-        details: form.details,
+        name:
+          form.name.trim() ||
+          suggestedConnectionName(
+            form.details.baseURL,
+            manualConnectionNames(this.applied?.savedConnections),
+          ),
+        // Plain HTTP that never leaves this computer needs no extra permission.
+        details:
+          reach === "computer"
+            ? { ...form.details, allowInsecureHTTP: true }
+            : form.details,
       },
       form.credentialDraft,
       form.clearCredential,
     );
+  }
+  /**
+   * Uses the server another transcription workflow already has, with its model.
+   * Each step is an ordinary confirmed save, so stopping part-way leaves a
+   * connection the user can finish by hand.
+   */
+  async reuseConnection(purpose: Purpose): Promise<boolean> {
+    const offer = this.applied && reusableConnection(this.applied, purpose);
+    if (!offer) return false;
+    const { connection, model, from } = offer;
+    if (
+      !connection.uses?.includes(purpose) &&
+      !(await this.changeConnection({
+        action: Action.Update,
+        id: connection.id,
+        name: connection.name,
+        uses: [...(connection.uses ?? []), purpose],
+        details: connection.details,
+      }))
+    )
+      return false;
+    if (
+      !(await this.changeConnection({
+        action: Action.Select,
+        purpose,
+        id: connection.id,
+        name: "",
+      }))
+    )
+      return false;
+    if (!model || !this.applied || !this.draft) return true;
+    if (modelFor(this.applied, purpose)) return true;
+    const options = modelOptions(this.applied, from);
+    applyModelOptions(this.draft, purpose, model, options);
+    if (await this.save()) return true;
+    this.discardSettingsDraft();
+    return false;
+  }
+  /**
+   * Reads one unsaved server's metadata with the credential typed for it. An
+   * address nobody has saved must never receive a stored credential, so a check
+   * without a key is always sent as one that needs none.
+   */
+  async probeServer(
+    purpose: Purpose,
+    details: Connection["details"],
+    credentialDraft: string,
+  ): Promise<ConnectionResult> {
+    const request = {
+      baseURL: details.baseURL,
+      compatibilityProfile: details.compatibilityProfile,
+      allowInsecureHTTP: details.allowInsecureHTTP,
+      authenticationMode: credentialDraft
+        ? AuthenticationMode.AuthenticationModeAPIKey
+        : AuthenticationMode.AuthenticationModeNone,
+      model: "",
+      credentialDraft,
+    };
+    const result =
+      purpose === Purpose.Speech
+        ? await this.#service.connection.TestTextToSpeechConnection(request)
+        : purpose === Purpose.Cleanup
+          ? credentialDraft
+            ? await this.#service.connection.TestPostProcessingConnection(
+                request,
+              )
+            : // The cleanup check falls back to a stored key; this one cannot.
+              await this.#service.connection.TestConnection({
+                ...request,
+                compatibilityProfile: ID.Generic,
+              })
+          : await this.#service.connection.TestConnection(request);
+    return connectionModelsForPurpose(result, purpose, "");
   }
   async testSavedConnection(id: string): Promise<void> {
     if (
@@ -772,16 +863,11 @@ export class SettingsEditor {
       this.#invalidateSTTConnection();
       this.#invalidateProcessingConnection();
       this.#invalidateTTSConnection();
-      this.#announceSettingsSaved(
-        saved,
-        change.action === Action.Select
-          ? "Connection selected."
-          : change.action === Action.Delete
-            ? "Connection deleted."
-            : change.activateFor
-              ? "Connection saved. Choose a model to finish setup."
-              : "Connection saved.",
-      );
+      // Choosing a connection shows its own result on the page.
+      if (change.action === Action.Delete)
+        this.#announceSettingsSaved(saved, "Connection deleted.");
+      else if (change.action !== Action.Select && !change.activateFor)
+        this.#announceSettingsSaved(saved, "Connection saved.");
       return true;
     } catch (cause) {
       if (!this.#disposed) this.#messages.fail(cause);
@@ -951,7 +1037,8 @@ export class SettingsEditor {
         this.#invalidateTTSConnection();
       }
       this.clearCredentialDraft();
-      this.#announceSettingsSaved(saved);
+      // The page already reports a plain save; only a pending restart is news.
+      if (appearanceRestartRequired(saved)) this.#announceSettingsSaved(saved);
       await this.#refreshHistory();
       return true;
     } catch (cause) {
@@ -984,7 +1071,6 @@ export class SettingsEditor {
         clearTextToSpeechCredential: false,
       });
       if (!this.#adopt(saved)) return false;
-      this.#messages.announce("Freehand is ready to use.");
       return true;
     } catch (cause) {
       if (!this.#disposed) this.#messages.fail(cause);

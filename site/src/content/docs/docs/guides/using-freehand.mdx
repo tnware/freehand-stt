@@ -6,7 +6,7 @@ description: Dictate into another application, choose a workflow, and find the c
 import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 Choose a task from the activity rail on the left. Each task has its own
-connection and model settings; only Voice needs a microphone. If you have not
+model settings; only Voice needs a microphone. If you have not
 configured a service yet, start with [Get started](../../getting-started/).
 
 | I want to… | Open | Result |
@@ -16,8 +16,8 @@ configured a service yet, start with [Get started](../../getting-started/).
 | Hear text read aloud | **Text to speech** | Audio you can play and explicitly save |
 
 Press <kbd>Ctrl</kbd> + <kbd>K</kbd> on Windows or <kbd>⌘</kbd> + <kbd>K</kbd> on
-macOS to find a task or settings page. The rail also opens **Connections**,
-**Local runtime**, **History**, and **Settings**.
+macOS to find a task or settings page. The rail also opens **Servers**,
+**Local models**, **History**, and **Settings**.
 
 ## Voice dictation
 
@@ -120,9 +120,8 @@ recovers a result after failed insertion; **Clear** removes it; **Listen** plays
 it when speech is enabled. Starting another recording replaces the Voice result.
 Clear or replace a selected file to remove its file result.
 
-Use **Model** in the task sidebar to choose a connection and model. Those
-choices save immediately. Use **Preferences** or a workflow summary row to open
-detailed options beside the result, then choose **Save**. Changing settings does not alter work already running.
+The left sidebar lists the workflow's pages. Open **Transcription** to choose a
+connection and model, or another page for its options, then choose **Save**. Changing settings does not alter work already running.
 
 <span id="workspace-layout"></span>
 <span id="window-controls"></span>
@@ -137,13 +136,13 @@ detailed options beside the result, then choose **Save**. Changing settings does
 ## Finding and adjusting settings
 
 Use **Settings** for **General**, **Shortcuts**, **Overlay**, and **Vocabulary**.
-Use each task's **Preferences** for transcription, audio, cleanup, speech, or
-delivery options. **Find settings** searches by page name or terms such as
+Use the pages in each workflow's left sidebar for transcription, microphone,
+cleanup, speech, or delivery options. **Find settings** searches by page name or terms such as
 “glow” and “hotkey”; Enter opens the first match and Escape clears the filter.
 
 Leaving unsaved options offers **Save**, **Discard**, or **Keep editing**. A
 failed save keeps the draft and previous applied settings. The
-[workspace guide](../workspace/#save-settings) explains quick controls, detailed
+[workspace guide](../workspace/#save-settings) explains saving, detailed
 options, and model pickers.
 
 ## Action feedback
@@ -174,7 +173,7 @@ you want to choose exactly where recording will deliver.
 
 :::note[Closing the window keeps Freehand running]
 Resolve any unsaved settings, then close to hide the workspace. Right-click the
-tray or menu-bar icon and choose **Quit** to exit and cancel active work. Let an
+tray or menu-bar icon and choose **Quit**, or use **File → Quit Freehand**, to exit and cancel active work. Let an
 audio export finish first: interrupting it can leave a partial WAV file.
 :::
 

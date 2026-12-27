@@ -8,7 +8,9 @@ export function transcriptionProfile(settings: Settings) {
 }
 
 export function usesServerLoadedModel(settings: Settings): boolean {
-  return Boolean(settings.compatibilityProfiles.transcription?.find(
-    (profile) => profile.id === (settings.compatibilityProfile || ID.Generic),
-  )?.capabilities.serverLoadedModel);
+  return Boolean(
+    settings.compatibilityProfiles.transcription?.find(
+      (profile) => profile.id === (settings.compatibilityProfile || ID.Generic),
+    )?.capabilities.serverLoadedModel,
+  );
 }

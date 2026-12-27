@@ -31,21 +31,65 @@ export function isWorkflowPane(value: string): value is WorkflowPane {
 
 export type Pane = {
   id: PaneID;
-  /** The rail is icon-only, so this is the accessible name and the tooltip. */
+  /** The accessible name and the tooltip. */
   label: string;
+  /** Visible under the rail icon. */
+  short: string;
   icon: Component;
   /** Workflow panes sit at the top of the rail; configuration sits at the foot. */
   place: "top" | "foot";
 };
 
 export const PANES: Pane[] = [
-  { id: "voice", label: "Voice transcription", icon: MicIcon, place: "top" },
-  { id: "file", label: "Audio file", icon: FileAudioIcon, place: "top" },
-  { id: "tts", label: "Text to speech", icon: Volume2Icon, place: "top" },
-  { id: "connections", label: "Connections", icon: ServerIcon, place: "top" },
-  { id: "runtimes", label: "Local runtime", icon: CpuIcon, place: "top" },
-  { id: "history", label: "History", icon: HistoryIcon, place: "top" },
-  { id: "settings", label: "Settings", icon: SlidersIcon, place: "foot" },
+  {
+    id: "voice",
+    label: "Voice transcription",
+    short: "Voice",
+    icon: MicIcon,
+    place: "top",
+  },
+  {
+    id: "file",
+    label: "Audio file",
+    short: "File",
+    icon: FileAudioIcon,
+    place: "top",
+  },
+  {
+    id: "tts",
+    label: "Text to speech",
+    short: "Speech",
+    icon: Volume2Icon,
+    place: "top",
+  },
+  {
+    id: "connections",
+    label: "Servers",
+    short: "Servers",
+    icon: ServerIcon,
+    place: "top",
+  },
+  {
+    id: "runtimes",
+    label: "Local models",
+    short: "Models",
+    icon: CpuIcon,
+    place: "top",
+  },
+  {
+    id: "history",
+    label: "History",
+    short: "History",
+    icon: HistoryIcon,
+    place: "top",
+  },
+  {
+    id: "settings",
+    label: "Settings",
+    short: "Settings",
+    icon: SlidersIcon,
+    place: "foot",
+  },
 ];
 
 export function paneByID(id: PaneID): Pane {

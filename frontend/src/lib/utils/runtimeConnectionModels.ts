@@ -29,7 +29,7 @@ export function runtimeConnectionModels(
         : downloading
           ? "Downloading"
           : !model
-            ? "Not in runtime catalog"
+            ? "No longer offered"
             : model.installed
               ? "Downloaded"
               : "Not downloaded",

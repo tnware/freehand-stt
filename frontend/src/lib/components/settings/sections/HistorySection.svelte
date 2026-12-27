@@ -29,7 +29,7 @@
   } = $props();
 </script>
 
-<div class="flex flex-col gap-3">
+<div class="settings-stack">
   <SettingsCard>
     <SettingRow
       controlID="history-enabled"

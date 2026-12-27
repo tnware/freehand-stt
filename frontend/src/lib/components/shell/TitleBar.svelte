@@ -4,7 +4,6 @@
   import SearchIcon from "@lucide/svelte/icons/search";
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
   import PanelBottomIcon from "@lucide/svelte/icons/panel-bottom";
-  import PanelRightIcon from "@lucide/svelte/icons/panel-right";
   import BrandMark from "$lib/components/shell/BrandMark.svelte";
   import WindowControls from "$lib/components/shell/WindowControls.svelte";
   import * as Kbd from "$lib/components/ui/kbd";
@@ -14,13 +13,10 @@
     commandHint = "Ctrl",
     primaryVisible = true,
     bottomVisible = true,
-    secondaryVisible = false,
-    secondaryAvailable = false,
     bottomAvailable = true,
     bottomUnavailableReason = "Increase window height to show the bottom panel",
     onTogglePrimary,
     onToggleBottom,
-    onToggleSecondary,
     platform,
     onWindowError,
     menu,
@@ -30,13 +26,10 @@
     commandHint?: string;
     primaryVisible?: boolean;
     bottomVisible?: boolean;
-    secondaryVisible?: boolean;
-    secondaryAvailable?: boolean;
     bottomAvailable?: boolean;
     bottomUnavailableReason?: string;
     onTogglePrimary?: () => void;
     onToggleBottom?: () => void;
-    onToggleSecondary?: () => void;
     platform?: string;
     onWindowError?: (cause: unknown) => void;
     menu?: Snippet;
@@ -136,19 +129,6 @@
         disabled={!bottomAvailable || !onToggleBottom}
         onclick={onToggleBottom}
         ><PanelBottomIcon class="size-3.5" aria-hidden="true" /></button
-      >
-      <button
-        type="button"
-        class="layout-toggle"
-        aria-label="Toggle secondary sidebar"
-        aria-controls="workbench-secondary-sidebar"
-        aria-pressed={secondaryVisible}
-        title={secondaryVisible
-          ? "Hide secondary sidebar"
-          : "Show secondary sidebar"}
-        disabled={!secondaryAvailable || !onToggleSecondary}
-        onclick={onToggleSecondary}
-        ><PanelRightIcon class="size-3.5" aria-hidden="true" /></button
       >
     </div>
   </div>

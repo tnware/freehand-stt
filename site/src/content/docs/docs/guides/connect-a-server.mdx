@@ -7,16 +7,16 @@ import { Steps, Tabs, TabItem, CardGrid, LinkCard } from '@astrojs/starlight/com
 
 Connect a service you already run or a hosted provider using its base URL, model
 ID, and authentication details. For Freehand to install and manage a service on
-this computer, follow [Local runtimes](../local-runtime/) instead.
+this computer, follow [Local models](../local-runtime/) instead.
 
 ## Information Freehand needs
 
-Have these details ready before opening the connection editor:
+Have these details ready:
 
 | Detail | What to enter |
 | --- | --- |
-| Base URL | The API prefix, usually `https://speech.example.com/v1`; **not** the full operation URL |
-| Backend profile | The server software, such as Speaches or vLLM |
+| Server address | The API prefix, usually `https://speech.example.com/v1`; **not** the full operation URL |
+| Server type | The server software, such as Speaches or vLLM |
 | Model ID | The exact ID expected by the server; whisper.cpp uses its already-loaded model |
 | Authentication | **None** or **API key**, according to the server |
 | Gateway requirements | Any additional non-secret transcription headers or custom health path |
@@ -31,13 +31,15 @@ API prefix and append `/audio/transcriptions`.
 
 <Steps>
 
-1. **Open the task's Model menu.** For cleanup, use
-   **Preferences → Transcript cleanup** instead.
-2. **Choose Add connection…** in its connection picker. Enter a name, backend
-   profile, base URL, and any required authentication.
-3. **Choose Save and return.** The saved connection is selected for this task.
-4. **Choose the model and model profile**, review task options, and choose
-   **Save** in the options sidebar.
+1. **Open the task.** With nothing set up yet, Voice and Audio file offer **Connect
+   to a server**. For speech open **Voice and speed**; for cleanup open **Cleanup**.
+2. **Enter the address**, a key if the server needs one, and the server type.
+3. **Choose Connect.** Freehand reads the server's model list. Nothing is saved
+   until the server answers.
+4. **Pick a model and choose Use this server.** The server is saved and selected,
+   and cleanup or speech is turned on. A new Voice server is also used for Audio
+   file, and the reverse, if the other has nothing selected.
+5. **Review the task's options**, including the model profile.
 
 </Steps>
 
@@ -48,13 +50,15 @@ API prefix and append `/audio/transcriptions`.
 | Text to speech | Speech connection, model, voice, and **Enable text to speech** | Microphone and transcription |
 | Cleanup | Optional chat connection, model, and cleanup controls | The transcription server |
 
+If you already have a server saved, choose **Add server…** under **Runs on** instead.
+
 Leave **Cleanup** off to keep the speech model's original text. You can also add
-a server directly in **Connections**; see [Saved connections](../saved-connections/)
+a server directly in **Servers**; see [Saved servers](../saved-connections/)
 for reuse, switching, and editing shared server details.
 
 ## Choose a compatibility profile
 
-**Backend** describes the server's API. **Model profile**, chosen separately in
+**Server type** describes the server's API. **Model profile**, chosen separately in
 task settings, describes model behavior and exposes supported controls. Neither
 choice is inferred from a model name or URL.
 
@@ -128,9 +132,10 @@ or copying.
 
 ## Local and LAN servers
 
-For `http://127.0.0.1:8000/v1` or a private address such as
-`http://192.168.1.50:8000/v1`, explicitly enable **Allow HTTP for this connection**.
-Freehand otherwise rejects plaintext requests.
+A server on this computer, such as `http://127.0.0.1:8000/v1`, works without
+extra steps. For an `http://` address on another computer, such as
+`http://192.168.1.50:8000/v1`, turn on **Allow an unencrypted connection**. Freehand
+otherwise refuses to connect.
 
 :::caution[HTTP is unencrypted]
 Only allow HTTP on a network you trust. Audio, transcript text, and credentials
@@ -165,13 +170,13 @@ model-list metadata for other backends.
 
 </details>
 
-Initial **Voice** setup requires **Check connection** before **Finish setup**.
+Initial **Voice** setup finishes by itself after a successful **Check connection**.
 Afterward, the saved Voice connection is checked on launch and when relevant
 connection settings change. Correct a failed check and retry.
 
 ## Choose a language
 
-Open the task's **Model → Model options → Spoken language** and search by
+Open the task's **Transcription → Spoken language** and search by
 language or code. **Server default**, **Automatic detection**, named languages, and custom
 values depend on the selected model. This requests transcription in the source
 language, not translation.
@@ -209,5 +214,5 @@ For other deployments, follow the runtime's own guide.
 
 <CardGrid>
   <LinkCard title="Choose a backend" href="../../backends/" description="Compare supported operations and find server launch recipes." />
-  <LinkCard title="Manage saved connections" href="../saved-connections/" description="Reuse a server, manage credentials, or change a task's selection." />
+  <LinkCard title="Manage saved servers" href="../saved-connections/" description="Reuse a server, manage credentials, or change a task's selection." />
 </CardGrid>

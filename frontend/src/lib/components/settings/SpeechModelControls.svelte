@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldControl } from "$lib/utils/controlStyles";
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
   import ManagedRuntimeControls from "$lib/components/home/ManagedRuntimeControls.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
@@ -96,7 +97,6 @@
 {#if speech.managedInstanceID}
   {#if runtime}
     <ManagedRuntimeControls
-      sidebar={compact && !showAdvanced}
       workBusy={runtimeWorkBusy}
       {runtime}
       role={Role.Speech}
@@ -153,24 +153,20 @@
     if (!busy && !voicesBusy) onDiscoverVoices();
   }}
 />
-{#if magpie}<p class="text-xs leading-relaxed text-muted-foreground">
-    Default uses the server's default voice. The listed voices share the same
-    supported languages.
-  </p>{/if}
-<SpeechSpeedControl
+<!-- Without support there is nothing to set, except undoing an earlier speed. -->
+{#if profile?.capabilities.speechSpeed || (speech.speed && speech.speed !== 1)}<SpeechSpeedControl
   id={controlID("speed")}
   value={speech.speed}
   supported={!!profile?.capabilities.speechSpeed}
   disabled={busy}
   {compact}
   onChange={(speed) => (busy ? false : onSpeed(speed))}
-/>
+/>{/if}
 
 {#if showAdvanced && (profile?.capabilities.speechLanguage || profile?.capabilities.speechInstructions)}
-  <div class={compact ? "space-y-4" : "space-y-4 p-5"}>
     {#if profile.capabilities.speechLanguage}
-      <div class="space-y-1.5">
-        <label for={controlID("language")} class="content-value"
+      <div class="form-row" data-shape="field">
+        <label for={controlID("language")} class="form-label"
           >Speech language</label
         >
         <LanguagePicker
@@ -194,15 +190,15 @@
       </div>
     {/if}
     {#if profile.capabilities.speechInstructions}
-      <div class="space-y-1.5">
-        <label for={controlID("instructions")} class="content-value"
+      <div class="form-row" data-shape="stacked">
+        <label for={controlID("instructions")} class="form-label"
           >Voice style</label
         >
         <textarea
           id={controlID("instructions")}
           rows="3"
           maxlength="500"
-          class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          class={`${fieldControl} w-full px-2.5 py-2`}
           placeholder="Speak warmly and clearly, with a relaxed pace."
           disabled={busy}
           value={speech.options.instructions}
@@ -221,11 +217,10 @@
               });
           }}
         ></textarea>
-        <p class="text-xs leading-relaxed text-muted-foreground">
+        <p class="form-help mt-0">
           Describe tone, emotion, or delivery. Leave empty for the selected
           voice’s usual style.
         </p>
       </div>
     {/if}
-  </div>
 {/if}

@@ -1,12 +1,12 @@
 <script lang="ts">
   import { liveInsertionUnavailableReason } from "$lib/utils/liveInsertion";
   import PowerIcon from "@lucide/svelte/icons/power";
+  import TextCursorInputIcon from "@lucide/svelte/icons/text-cursor-input";
   import PaletteIcon from "@lucide/svelte/icons/palette";
   import NativePermissionsCard from "$lib/components/settings/NativePermissionsCard.svelte";
   import { platformPresentation } from "$lib/platform";
   import { Badge } from "$lib/components/ui/badge";
-  import { Label } from "$lib/components/ui/label";
-  import * as RadioGroup from "$lib/components/ui/radio-group";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { Switch } from "$lib/components/ui/switch";
   import SettingRow from "$lib/components/settings/SettingRow.svelte";
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
@@ -124,35 +124,25 @@
         {/if}
       {/snippet}
 
-      <div class="@container/appearance" class:opacity-60={mica}>
-        <RadioGroup.Root
-          class="grid-cols-1 gap-1 @min-[360px]/appearance:grid-cols-3"
-          value={settings.appearanceMode}
-          onValueChange={chooseAppearanceMode}
-          disabled={mica}
-          aria-label="Color mode"
-        >
-          {#each appearanceModes as mode (mode.value)}
-            <Label
-              for={`appearance-${mode.value}`}
-              class={mica
-                ? "flex cursor-not-allowed items-center gap-2.5 bg-transparent px-2 py-2 has-data-checked:bg-accent-wash"
-                : "flex cursor-pointer items-center gap-2.5 bg-transparent px-2 py-2 transition-colors has-data-checked:bg-accent-wash hover:bg-accent/55"}
-            >
-              <RadioGroup.Item
-                id={`appearance-${mode.value}`}
-                value={mode.value}
-              />
-              <span class="min-w-0">
-                <span class="content-value block">{mode.label}</span>
-                <span class="block text-xs leading-5 text-muted-foreground">
-                  {mode.description}
-                </span>
-              </span>
-            </Label>
-          {/each}
-        </RadioGroup.Root>
-      </div>
+      <ToggleGroup.Root
+        layout="segments"
+        class="grid-cols-3"
+        type="single"
+        spacing={1}
+        size="sm"
+        value={settings.appearanceMode}
+        onValueChange={(value) => value && chooseAppearanceMode(value)}
+        disabled={mica}
+        aria-label="Color mode"
+      >
+        {#each appearanceModes as mode (mode.value)}
+          <ToggleGroup.Item
+            id={`appearance-${mode.value}`}
+            value={mode.value}
+            title={mode.description}>{mode.label}</ToggleGroup.Item
+          >
+        {/each}
+      </ToggleGroup.Root>
     </SettingRow>
 
     {#if native.supportsMica}
@@ -178,61 +168,39 @@
   </SettingsCard>
 {/if}
 
-<SettingsCard>
+<SettingsCard title={deliveryOnly ? "" : "Text delivery"}>
+  {#snippet icon()}<TextCursorInputIcon />{/snippet}
   <SettingRow
-    title="Transcript delivery"
-    description="Choose what Freehand does with a completed microphone transcript. Focus safety always applies."
+    title="Finished dictation"
+    description={settings.autoInsert
+      ? "Types into the app you were using when recording started, and only if it is still focused. The clipboard is not touched."
+      : "Stays in Freehand until you choose Copy. Nothing is inserted or copied for you."}
   >
-    <RadioGroup.Root
-      class="grid-cols-1 gap-1"
-      orientation="vertical"
+    <ToggleGroup.Root
+      layout="segments"
+      class="grid-cols-2"
+      type="single"
+      spacing={1}
+      size="sm"
       value={deliveryMode}
-      onValueChange={chooseDeliveryMode}
+      onValueChange={(value) => value && chooseDeliveryMode(value)}
       aria-label="Transcript delivery mode"
     >
-      <Label
-        for="delivery-direct-input"
-        class="flex cursor-pointer items-start gap-3 bg-transparent px-2 py-2 transition-colors has-data-checked:bg-accent-wash hover:bg-accent/55"
+      <ToggleGroup.Item
+        id="delivery-direct-input"
+        value={InsertionMode.DirectInput}>Direct input</ToggleGroup.Item
       >
-        <RadioGroup.Item
-          id="delivery-direct-input"
-          value={InsertionMode.DirectInput}
-          class="mt-0.5"
-        />
-        <span class="min-w-0">
-          <span class="content-value block">Direct input</span>
-          <span class="mt-0.5 block text-xs leading-5 text-muted-foreground">
-            Type Unicode directly into the application that was focused when
-            recording started. This is the default and does not touch the
-            clipboard.
-          </span>
-        </span>
-      </Label>
-
-      <Label
-        for="delivery-manual-copy"
-        class="flex cursor-pointer items-start gap-3 bg-transparent px-2 py-2 transition-colors has-data-checked:bg-accent-wash hover:bg-accent/55"
+      <ToggleGroup.Item
+        id="delivery-manual-copy"
+        value={InsertionMode.ManualCopy}>Manual copy</ToggleGroup.Item
       >
-        <RadioGroup.Item
-          id="delivery-manual-copy"
-          value={InsertionMode.ManualCopy}
-          class="mt-0.5"
-        />
-        <span class="min-w-0">
-          <span class="content-value block">Manual copy</span>
-          <span class="mt-0.5 block text-xs leading-5 text-muted-foreground">
-            Keep every completed transcript in Freehand until you explicitly
-            choose Copy transcript. Nothing is inserted or copied automatically.
-          </span>
-        </span>
-      </Label>
-    </RadioGroup.Root>
+    </ToggleGroup.Root>
   </SettingRow>
   <SettingRow
     controlID="live-insert"
     title="Type completed phrases while recording"
     description={liveInsertionReason ||
-      "Type finalized NeMo phrases into the original app without waiting for Stop. Previews are never typed. Focus safety applies to every phrase."}
+      "Types each finalized NeMo phrase without waiting for Stop. Previews are never typed, and Cancel cannot undo typed text."}
   >
     {#snippet control()}
       <Switch
@@ -242,9 +210,5 @@
         aria-label="Type completed phrases while recording"
       />
     {/snippet}
-    <p class="text-xs leading-5 text-muted-foreground">
-      Off by default. Your choice stays saved when unavailable. Already typed
-      text cannot be undone by Cancel.
-    </p>
   </SettingRow>
 </SettingsCard>

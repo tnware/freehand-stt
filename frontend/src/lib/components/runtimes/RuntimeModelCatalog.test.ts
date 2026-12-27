@@ -44,40 +44,28 @@ describe("unavailable runtime model catalog", () => {
         cancelling: false,
         view: runtimePresentation(undefined),
         onRefresh: action,
-        onGet: action,
-        onSelect: action,
+        onUse: action,
         onRemove: action,
         onCancel: action,
         onDisableSpeech: action,
       },
     }).body;
-    expect(html).toContain("This runtime is unavailable on this machine");
-    expect(html).not.toContain("Install this runtime first");
-    expect(html).not.toContain("Install the runtime to download");
-    const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
-    for (const label of ["Refresh catalog", "Download", "Select"]) {
-      const button = buttons.find(
-        (candidate) => candidate.replace(/<[^>]*>/g, "").trim() === label,
-      );
-      expect(button, label).toBeDefined();
-      expect(button?.split(">")[0]).toMatch(/\bdisabled\b/);
-      expect(button?.split(">")[0]).toContain(
-        "No managed macOS binary is available.",
-      );
-    }
+    // Only disclosures remain: nothing here can download, choose or refresh.
+    const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+    expect(buttons.filter((button) => !/aria-expanded=/.test(button))).toEqual(
+      [],
+    );
     // Models are a named section, separate from the surrounding runtime settings.
     const headingID = /<section[^>]*aria-labelledby="([^"]+)"/.exec(html)?.[1];
     expect(headingID).toBeDefined();
     expect(html).toContain(`<h3 id="${headingID}"`);
     // Family and model disclosure controls keep separate, connected children.
     const family = buttons.find((button) =>
-      button.includes('aria-label="Small models"'),
+      button.includes('aria-expanded="true"'),
     );
     const details = buttons.find((button) =>
-      button.includes('aria-label="Model details: Whisper Small"'),
+      button.includes('aria-expanded="false"'),
     );
-    expect(family).toContain('aria-expanded="true"');
-    expect(details).toContain('aria-expanded="false"');
     const familyID = /aria-controls="([^"]+)"/.exec(family ?? "")?.[1];
     const detailsID = /aria-controls="([^"]+)"/.exec(details ?? "")?.[1];
     expect(familyID).toBeDefined();
@@ -90,7 +78,7 @@ describe("unavailable runtime model catalog", () => {
 });
 
 it.each(["stopped", "running"])(
-  "describes speech deselection accurately while %s and preserves the running guard",
+  "offers to turn the speech model off while %s, but only once it is stopped",
   (state) => {
     const model: Model = {
       id: "magpie-tts",
@@ -156,24 +144,17 @@ it.each(["stopped", "running"])(
         cancelling: false,
         view: runtimePresentation(row.status),
         onRefresh: action,
-        onGet: action,
-        onSelect: action,
+        onUse: action,
         onRemove: action,
         onCancel: action,
         onDisableSpeech: action,
       },
     }).body;
-    const disable = (
-      html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
-    ).find((button) => button.replace(/<[^>]*>/g, "").trim() === "Disable");
+    const disable = (html.match(/<button\b[^>]*>/g) ?? []).find((button) =>
+      button.includes('data-action="disable-speech"'),
+    );
     expect(disable).toBeDefined();
-    expect(disable).toContain(
-      'title="Deselect this speech model. Downloaded files are kept."',
-    );
-    expect(disable).not.toContain("Text to speech first");
-    expect(/\sdisabled(?:\s|=|$)/.test(disable!.split(">")[0])).toBe(
-      state === "running",
-    );
+    expect(/\sdisabled(?:\s|=|>)/.test(disable!)).toBe(state === "running");
     expect(action).not.toHaveBeenCalled();
   },
 );

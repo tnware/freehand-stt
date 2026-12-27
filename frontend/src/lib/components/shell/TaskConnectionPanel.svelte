@@ -41,7 +41,7 @@
 <div class="space-y-4">
   <div class="space-y-1">
     <h2 class="content-title">{details.task}</h2>
-    <p class="content-meta">Active connection</p>
+    <p class="content-meta">What this uses</p>
   </div>
   {#if details.selected}
     <div class="content-summary flex items-start gap-3">
@@ -58,16 +58,16 @@
     </div>
   {/if}
   <div class="space-y-2 text-[13px]" role="status" aria-live="polite">
-    {#if details.loading}<p>Loading connection settings…</p>
+    {#if details.loading}<p>Loading settings…</p>
     {:else if !details.enabled}<StatusBadge>Text to speech is off.</StatusBadge>
       <p class="text-xs text-muted-foreground">
         Enable it in Speech settings when you want to generate audio.
       </p>
     {:else if !details.selected}<StatusBadge tone="warning"
-        >No connection selected.</StatusBadge
+        >Not set up.</StatusBadge
       >
       <p class="text-xs text-muted-foreground">
-        Choose a saved connection for this task.
+        Choose a server or a local model for it.
       </p>
     {:else if details.runtime && !details.runtime.ready}
       <RuntimeStatus
@@ -79,13 +79,13 @@
     {:else if details.busy}<p
         class="flex items-center gap-1.5 text-accent-text"
       >
-        <StatusIndicator tone="accent" busy />Checking connection…
+        <StatusIndicator tone="accent" busy />Checking…
       </p>
     {:else if details.stale}<StatusBadge tone="warning"
         >Settings changed since the last check.</StatusBadge
       >
       <p class="text-xs text-muted-foreground">
-        Check again to see results for the active connection.
+        Check again to see current results.
       </p>
     {:else if current}
       <StatusBadge
@@ -140,7 +140,7 @@
           ? "Checking…"
           : details.result || details.stale
             ? "Check again"
-            : "Check connection"}
+            : "Check now"}
       </Button>
     {/if}
     <Button
@@ -148,7 +148,11 @@
       size="sm"
       disabled={disabled || details.loading || details.busy}
       onclick={onEdit}
-      >{details.selected ? "Edit connection" : "Choose connection"}</Button
+      >{details.selected?.builtIn
+        ? "Open Local models"
+        : details.selected
+          ? "Edit server"
+          : "Set up"}</Button
     >
   </div>
   {#if current && details.selected && details.enabled}

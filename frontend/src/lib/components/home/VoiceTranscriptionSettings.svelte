@@ -170,13 +170,13 @@
 
 <div
   class={draft
-    ? "flex flex-col gap-3"
+    ? "settings-stack"
     : sidebar
       ? "flex min-w-0 flex-col gap-3"
       : "space-y-4"}
   class:voice-sidebar={sidebar}
 >
-  {#if !setup && !(managed && runtime)}<ModelSelectionSummary
+  {#if !draft && !setup && !(managed && runtime)}<ModelSelectionSummary
       {settings}
       purpose={Purpose.Voice}
       {runtime}
@@ -188,7 +188,7 @@
       </h3>{/if}
     <div class="space-y-1.5">
       <label for={controlID("voice-connection")} class="content-value"
-        >Connection</label
+        >Runs on</label
       >
       <div class="flex gap-2">
         <ConnectionSelect
@@ -208,7 +208,6 @@
     </div>
     {#if managed && runtime}
       <ManagedRuntimeControls
-        {sidebar}
         workBusy={runtimeWorkBusy}
         {instanceID}
         {runtime}
@@ -222,7 +221,6 @@
   {#if draft}
     <SettingsCard>
       {#if managed && runtime}<ManagedRuntimeControls
-          sidebar
           workBusy={runtimeWorkBusy}
           {runtime}
           {instanceID}
@@ -239,7 +237,7 @@
       title="Transcription options"
       description="Language, realtime, and recognition hints"
     >
-      <div class="space-y-4 py-3">{@render optionalControls()}</div>
+      {@render optionalControls()}
     </SettingsDisclosure>
   {:else if sidebar}
     {@render recognitionControls()}
@@ -300,71 +298,71 @@
 
 {#snippet recognitionControls()}
   {#if profileNotice}<p
-      class={draft
-        ? "py-3 text-xs text-muted-foreground"
-        : "text-xs text-muted-foreground"}
+      class="form-note"
       role="status"
     >
       {profileNotice}
     </p>{/if}
   {#if sidebar ? realtimeAvailable || cfg.realtime : profile?.capabilities.realtime}
-    <div
-      class={draft
-        ? "flex items-center justify-between gap-4 py-3"
-        : sidebar
-          ? "flex min-h-7 items-center justify-between gap-3"
-          : "flex items-center justify-between gap-3 border-t border-hairline pt-3"}
-    >
-      <div>
-        <label for={controlID("voice-realtime")} class="content-value"
+    <div class="form-row" data-shape="inline">
+      <div class="form-caption min-w-0">
+        <label for={controlID("voice-realtime")} class="form-label"
           >{sidebar ? "Live dictation" : "Realtime transcription"}</label
         >
-        {#if !sidebar}<p class="mt-1 text-xs text-muted-foreground">
-            Show words as you speak, using this connection and model.
-          </p>{/if}
+        {#if !sidebar}<p class="form-help">Show words as you speak.</p>{/if}
       </div>
-      <Switch
-        id={controlID("voice-realtime")}
-        bind:checked={() => cfg.realtime, setRealtime}
-        disabled={busy ||
-          (sidebar && !cfg.realtime && !realtimeAvailable) ||
-          (!managed && !cfg.realtime && (!connectionID || !cfg.model))}
-      />
+      <div class="form-control">
+        <Switch
+          id={controlID("voice-realtime")}
+          bind:checked={() => cfg.realtime, setRealtime}
+          disabled={busy ||
+            (sidebar && !cfg.realtime && !realtimeAvailable) ||
+            (!managed && !cfg.realtime && (!connectionID || !cfg.model))}
+        />
+      </div>
     </div>
   {/if}
   {#if cfg.realtime && cfg.modelProfile === ID.Qwen3ASR}
-    <p
-      class={draft
-        ? "py-3 text-xs leading-relaxed text-muted-foreground"
-        : "text-xs leading-relaxed text-muted-foreground"}
-    >
+    <p class="form-note">
       {#if sidebar}Language is detected automatically in live dictation.
       {:else}Qwen realtime uses automatic language detection. Language, context,
         vocabulary, and temperature hints apply only with realtime off.{/if}
     </p>
   {/if}
   {#if (profile?.capabilities.languageHint || profile?.languages?.length) && (!cfg.realtime || profile?.realtimeLanguageHint)}
-    <div class={draft ? "space-y-2 py-3" : "space-y-1.5"}>
-      <label for={controlID("voice-language")} class="content-value"
-        >Spoken language</label
-      >
-      <LanguagePicker
-        id={controlID("voice-language")}
-        immediate={!draft}
-        restricted={!!profile.languages?.length}
-        languages={profile.languages?.length
-          ? profile.languages
-          : (settings.transcriptionLanguages ?? [])}
-        disabled={busy}
-        bind:value={() => cfg.language, (language) => update({ language })}
-      />
+    <div class="form-row" data-shape="field">
+      <div class="form-caption min-w-0">
+        <label for={controlID("voice-language")} class="form-label"
+          >Spoken language</label
+        >
+      </div>
+      <div class="form-control">
+        <div class="min-w-0 flex-1">
+          <LanguagePicker
+            id={controlID("voice-language")}
+            immediate={!draft}
+            restricted={!!profile.languages?.length}
+            languages={profile.languages?.length
+              ? profile.languages
+              : (settings.transcriptionLanguages ?? [])}
+            disabled={busy}
+            bind:value={() => cfg.language, (language) => update({ language })}
+          />
+        </div>
+      </div>
     </div>
   {/if}
   {#if !sidebar && !cfg.realtime && profile?.capabilities.transcriptionPrompt}
-    <div class={draft ? "space-y-2 py-3" : "space-y-1.5"}>
-      <label for={controlID("voice-prompt")} class="text-[13px] font-semibold"
-        >Context hint</label
-      ><Textarea
+    <div class="form-row" data-shape="stacked">
+      <div class="form-caption min-w-0">
+        <label for={controlID("voice-prompt")} class="form-label"
+          >Context hint</label
+        >
+        <p class="form-help">
+          Subject matter or wording to expect. Leave blank to omit.
+        </p>
+      </div>
+      <Textarea
         id={controlID("voice-prompt")}
         rows={2}
         maxlength={8192}
@@ -399,26 +397,28 @@
       title="Request settings"
       description="Timeout and supported temperature controls"
     >
-      <div class="space-y-4 py-3">{@render requestControls()}</div>
+      {@render requestControls()}
     </SettingsDisclosure>
   {:else}
     {@render requestControls()}
   {/if}
   {#if cfg.realtime}
-    <div class="flex items-center justify-between gap-3">
-      <label for={controlID("voice-captions")} class="text-[13px] font-semibold"
-        >Live overlay captions</label
-      >
-      <Switch
-        id={controlID("voice-captions")}
-        checked={cfg.captions}
-        disabled={busy}
-        onCheckedChange={(captions) => update({ captions })}
-      />
+    <div class="form-row" data-shape="inline">
+      <div class="form-caption min-w-0">
+        <label for={controlID("voice-captions")} class="form-label"
+          >Live overlay captions</label
+        >
+      </div>
+      <div class="form-control">
+        <Switch
+          id={controlID("voice-captions")}
+          checked={cfg.captions}
+          disabled={busy}
+          onCheckedChange={(captions) => update({ captions })}
+        />
+      </div>
     </div>
-    <p
-      class="border-t border-hairline pt-3 text-xs leading-relaxed text-muted-foreground"
-    >
+    <p class="form-note">
       Microphone audio streams while recording. {realtimeDeliverySummary(
         settings,
       )}
@@ -436,58 +436,69 @@
 
 {#snippet requestControls()}
   {#if !cfg.realtime && profile?.capabilities.transcriptionTemperature}
-    <div class="flex items-center justify-between gap-3">
-      <label
-        for={controlID("voice-temperature-override")}
-        class="text-[13px] font-semibold">Override temperature</label
-      ><Switch
-        id={controlID("voice-temperature-override")}
-        checked={cfg.transcriptionOptions.temperatureOverride}
-        disabled={busy}
-        onCheckedChange={(temperatureOverride) =>
-          update({
-            transcriptionOptions: {
-              ...cfg.transcriptionOptions,
-              temperatureOverride,
-            },
-          })}
-      />
+    <div class="form-row" data-shape="inline">
+      <div class="form-caption min-w-0">
+        <label for={controlID("voice-temperature-override")} class="form-label"
+          >Override temperature</label
+        >
+        <p class="form-help">Off uses the server default.</p>
+      </div>
+      <div class="form-control">
+        {#if cfg.transcriptionOptions.temperatureOverride}<Input
+            aria-label="Temperature"
+            type="number"
+            min="0"
+            max="1"
+            step="0.1"
+            disabled={busy}
+            value={cfg.transcriptionOptions.temperature}
+            onchange={(event) =>
+              update({
+                transcriptionOptions: {
+                  ...cfg.transcriptionOptions,
+                  temperature: event.currentTarget.valueAsNumber,
+                },
+              })}
+          />{/if}
+        <Switch
+          id={controlID("voice-temperature-override")}
+          checked={cfg.transcriptionOptions.temperatureOverride}
+          disabled={busy}
+          onCheckedChange={(temperatureOverride) =>
+            update({
+              transcriptionOptions: {
+                ...cfg.transcriptionOptions,
+                temperatureOverride,
+              },
+            })}
+        />
+      </div>
     </div>
-    {#if cfg.transcriptionOptions.temperatureOverride}<Input
-        aria-label="Temperature"
-        type="number"
-        min="0"
-        max="1"
-        step="0.1"
-        disabled={busy}
-        value={cfg.transcriptionOptions.temperature}
-        onchange={(event) =>
-          update({
-            transcriptionOptions: {
-              ...cfg.transcriptionOptions,
-              temperature: event.currentTarget.valueAsNumber,
-            },
-          })}
-      />{/if}
   {/if}
   {#if draft && !cfg.realtime}
-    <div class="space-y-1.5">
-      <label for={controlID("voice-timeout")} class="text-[13px] font-semibold"
-        >Recording request timeout (seconds)</label
-      ><Input
-        id={controlID("voice-timeout")}
-        type="number"
-        min="10"
-        max="3600"
-        step="10"
-        disabled={busy}
-        value={cfg.timeoutSeconds}
-        onchange={(event) =>
-          update({ timeoutSeconds: event.currentTarget.valueAsNumber })}
-      />
-      <p class="text-xs text-muted-foreground">
-        Each completed recording or checkpoint gets this request budget.
-      </p>
+    <div class="form-row" data-shape="inline">
+      <div class="form-caption min-w-0">
+        <label for={controlID("voice-timeout")} class="form-label"
+          >Request timeout</label
+        >
+        <p class="form-help">
+          Longest wait for each completed recording or checkpoint.
+        </p>
+      </div>
+      <div class="form-control">
+        <Input
+          id={controlID("voice-timeout")}
+          type="number"
+          min="10"
+          max="3600"
+          step="10"
+          disabled={busy}
+          value={cfg.timeoutSeconds}
+          onchange={(event) =>
+            update({ timeoutSeconds: event.currentTarget.valueAsNumber })}
+        />
+        <span class="form-value">seconds</span>
+      </div>
     </div>
   {/if}
 {/snippet}

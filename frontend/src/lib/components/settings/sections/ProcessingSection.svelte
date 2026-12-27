@@ -69,17 +69,16 @@
   }
 </script>
 
-<div class="flex flex-col gap-3">
+<div class="settings-stack">
   <SettingsCard>
     <SettingRow
-      title="Post-process completed transcripts"
+      title="Clean up transcripts"
       controlID="cleanup-enabled"
-      compact
-      description="Clean raw transcripts with the selected connection and model. Failures preserve the raw transcript."
+      description="Fix punctuation, filler words and formatting with a language model. If cleanup fails, you still get the original."
       >{#snippet control()}<Switch
           id="cleanup-enabled"
           bind:checked={settings.postProcessing.enabled}
-          aria-label="Post-process completed transcripts"
+          aria-label="Clean up transcripts"
         />{/snippet}</SettingRow
     >
     {#if processor.managedInstanceID}
@@ -161,7 +160,7 @@
           bind:value={settings.postProcessing.timeoutSeconds}
         />{/snippet}</ValueRow
     >
-    <p class="px-5 py-4 text-xs leading-relaxed text-muted-foreground">
+    <p class="form-note">
       Raw transcription completes before cleanup starts. With history enabled,
       raw and cleaned text are saved together. Connection checks stop after 15
       seconds. Cleanup requests are capped at 2 MiB and responses at 1 MiB.

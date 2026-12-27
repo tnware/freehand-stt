@@ -16,8 +16,7 @@ detects the spoken language automatically and produces punctuated text across
   <TabItem label="Managed local runtime">
 
 For local use on Windows or macOS, follow [managed NeMo setup](../../guides/local-runtime/#set-up-local-transcription),
-but choose **Parakeet TDT v3** from the catalog instead of Nemotron. Download and
-start it, then select the built-in NeMo Connection for Voice, Audio file, or both.
+but choose **Parakeet TDT v3** from the NeMo catalog instead of Nemotron.
 Freehand supplies the model profile; Parakeet uses completed transcription only.
 
   </TabItem>
@@ -34,7 +33,7 @@ Connect that manual service in Freehand:
 <Steps>
 
 1. Add a **NeMo-Speech.cpp** [connection](../../backends/nemo-speech/).
-2. Open **Model → Model options** in Voice transcription or Audio file and select
+2. Open **Transcription** in Voice transcription or Audio file and select
    that connection. Configure each workflow independently if you use both.
 3. Refresh models and select the loaded Parakeet model.
 4. Choose **Parakeet TDT v3** as the model profile, then save.

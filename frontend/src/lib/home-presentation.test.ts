@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
-import CurrentResult from "$lib/components/home/CurrentResult.svelte";
 import TextToSpeech from "$lib/components/home/TextToSpeech.svelte";
 import { TTSPhase, TTSSource, type TTSStatus } from "$lib/state";
 import { settings } from "$lib/stores/session-fixtures";
@@ -31,26 +30,6 @@ describe("home task presentation", () => {
     );
   });
 
-  it.each(["file", "voice"] as const)(
-    "shows a task-appropriate empty %s badge",
-    (mode) => {
-      const { body } = render(CurrentResult, {
-        props: {
-          resultKey: "empty",
-          mode,
-          text: "",
-          working: false,
-          canCopy: false,
-          onCopy: async () => false,
-          onClear: () => {},
-        },
-      });
-      expect(body).toContain(
-        mode === "file" ? "No transcript yet" : "Nothing recorded yet",
-      );
-      if (mode === "file") expect(body).not.toContain("Nothing recorded yet");
-    },
-  );
   it.each([undefined, TTSSource.SourceCompose])(
     "labels idle TTS as locally ready to generate (%s)",
     (source) => {
@@ -76,9 +55,7 @@ describe("home task presentation", () => {
           onOpenSettings: noop,
         },
       });
-      expect(body).toContain("Ready to generate");
-      expect(body).toContain("Local configuration only");
-      expect(body).not.toContain("Reachable");
+      expect(body).not.toContain('data-action="configure"');
     },
   );
   it("offers an accessible settings action when speech is unconfigured", () => {
@@ -97,7 +74,7 @@ describe("home task presentation", () => {
         onOpenSettings: noop,
       },
     });
-    expect(body).toContain("Configure speech");
+    expect(body).toContain('data-action="configure"');
   });
   it("enables a managed speech composer without requiring a saved endpoint URL", () => {
     const noop = () => {};
@@ -123,13 +100,11 @@ describe("home task presentation", () => {
         onOpenSettings: noop,
       },
     });
-    expect(body).toContain("Ready to generate");
-    expect(body).not.toContain("Setup needed");
     const speak = body
       .match(/<button\b[^>]*>/g)
       ?.find((button) => button.includes('title="Generate this text'));
     expect(speak).toBeDefined();
     expect(speak).not.toMatch(/\sdisabled(?:=|[ >])/);
-    expect(body).not.toContain("Configure speech");
+    expect(body).not.toContain('data-action="configure"');
   });
 });

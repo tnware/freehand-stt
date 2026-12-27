@@ -1,6 +1,4 @@
 <script lang="ts">
-  import Disclosure from "$lib/components/common/Disclosure.svelte";
-  import KeyboardIcon from "@lucide/svelte/icons/keyboard";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import XIcon from "@lucide/svelte/icons/x";
@@ -57,40 +55,25 @@
 </script>
 
 <div
-  class={capturing
-    ? "@container/shortcut bg-accent-wash px-4 py-2.5 transition-colors"
-    : "@container/shortcut px-4 py-2.5 transition-colors"}
+  class="shortcut-row"
+  class:capturing
   aria-busy={capturing}
   role="group"
   aria-labelledby={`${id}-title`}
   aria-describedby={`${id}-description`}
 >
-  <div
-    class="flex flex-col gap-2 @min-[560px]/shortcut:flex-row @min-[560px]/shortcut:items-center @min-[560px]/shortcut:justify-between"
-  >
-    <div class="min-w-0 flex-1">
-      <div class="flex items-center gap-2">
-        <p id={`${id}-title`} class="content-value">{title}</p>
-        <span
-          class="rounded-sm bg-muted px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground"
-        >
-          {clearable ? "Optional" : "Required"}
-        </span>
-      </div>
-      <p
-        id={`${id}-description`}
-        class="mt-0.5 max-w-md text-[11.5px] leading-[1.45] text-muted-foreground"
-      >
-        {description}
-      </p>
+  <div class="form-row" data-shape="field">
+    <div class="form-caption min-w-0">
+      <p id={`${id}-title`} class="form-label">{title}</p>
+      <p id={`${id}-description`} class="form-help">{description}</p>
     </div>
-    <div class="flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2">
-      <div {id} class="mr-1" aria-live="polite">
+    <div class="form-control">
+      <div {id} class="mr-auto min-w-0" aria-live="polite">
         <ShortcutKeys
           {platform}
           value={displayedValue}
           label={`${title} shortcut`}
-          emptyLabel={capturing ? "Waiting for keys" : "Not configured"}
+          emptyLabel={capturing ? "Press keys…" : "Not set"}
         />
       </div>
       {#if restorable && !capturing}
@@ -118,39 +101,37 @@
         </Button>
       {/if}
       <Button
-        variant={capturing ? "default" : "soft"}
+        variant="outline"
         size="sm"
         onclick={capturing ? onCancel : onRecord}
         disabled={disabled || (!capturing && captureUnavailable)}
+        aria-label={capturing ? "Cancel capture" : `Record ${title} shortcut`}
         aria-describedby={`${id}-requirement`}
       >
         {#if capturing}
-          <LoaderCircleIcon class="animate-spin" />
-          Cancel capture
+          <LoaderCircleIcon class="animate-spin motion-reduce:animate-none" />
+          Cancel
         {:else}
-          <KeyboardIcon />
-          Record
+          {value ? "Change" : "Set"}
         {/if}
       </Button>
     </div>
   </div>
-  <Disclosure title="Allowed keys" compact class="mt-1.5 border-b-0">
-    <p
-      id={`${id}-requirement`}
-      class="mt-1.5 max-w-xl text-[11.5px] leading-[1.45] text-muted-foreground"
-    >
-      {requirement}
-    </p>
-  </Disclosure>
+  <!-- The rules matter while choosing keys; they are not a fact to read daily. -->
+  <p
+    id={`${id}-requirement`}
+    class={capturing ? "form-note pt-0" : "sr-only"}
+  >
+    {requirement}
+  </p>
   <div class="text-xs font-medium" aria-live="polite" aria-atomic="true">
     {#if capturing}
-      <p class="mt-2 text-accent-text" role="status">
-        Listening for this chord. Press Escape to cancel; captured keys will not
-        trigger an action.
+      <p class="pb-3 text-accent-text" role="status">
+        Listening. Press Escape to cancel; these keys will not trigger anything.
       </p>
     {:else if feedback}
       <p
-        class={`mt-2 ${feedbackTone}`}
+        class={`pb-3 ${feedbackTone}`}
         role={feedback.state === "error" ? "alert" : "status"}
       >
         {feedback.message}

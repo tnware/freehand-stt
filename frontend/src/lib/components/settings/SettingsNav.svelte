@@ -21,7 +21,6 @@
     searchAllSettings = false,
     counts = {},
     onSelect,
-    onOpenChain,
     invalidSection,
     navigationRef = $bindable(null),
   }: {
@@ -32,8 +31,6 @@
     /** Per-section tallies, shown as the design draws them. */
     counts?: Partial<Record<SettingsSectionID, number>>;
     onSelect: (id: SettingsSectionID) => void;
-    /** Returns to the workflow chain, where the same controls save at once. */
-    onOpenChain?: () => void;
     invalidSection?: SettingsSectionID;
     navigationRef?: HTMLElement | null;
   } = $props();
@@ -230,25 +227,5 @@
         </div>
       {/if}
     {/each}
-
-    {#if onOpenChain}
-      <div
-        class="mt-auto px-1.5 pt-4 {workbench
-          ? 'block'
-          : 'hidden min-[760px]:block'}"
-      >
-        <div class="border-t border-hairline px-2 py-3 text-xs leading-relaxed">
-          <p class="text-secondary-foreground">
-            Open task configuration from each workflow’s sidebar. Save applies
-            your changes; Done returns to your work.
-          </p>
-          <button
-            type="button"
-            class="mt-1.5 text-accent-text underline-offset-2 hover:underline"
-            onclick={onOpenChain}>Return to workflow →</button
-          >
-        </div>
-      </div>
-    {/if}
   </nav>
 </SidebarContribution>
