@@ -4,6 +4,7 @@ import OverlayExplorer from "../components/OverlayExplorer.astro";
 import FeatureIcon from "../components/FeatureIcon.astro";
 import ProviderIcon from "../components/ProviderIcon.astro";
 import { managedRuntimes } from "../data/managed-runtimes";
+import conversation from "../assets/app-transcription-review.png";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const href = (path: string) => `${base}${path}`;
 const recording = [
@@ -40,6 +41,20 @@ const results = [
     </div>
     <OverlayExplorer />
   </section>
+  <section class="speaker-feature" aria-labelledby="speakers-title">
+    <div class="overlay-copy">
+      <h2 id="speakers-title">See who said what</h2>
+      <p>Turn on speaker labels for an interview or meeting recording. Freehand separates the voices, shows when each person spoke, and gives you a transcript you can correct before copying.</p>
+      <dl>
+        <div><dt>Name each person</dt><dd>Rename a speaker once and every turn follows. If a turn has the wrong speaker, change just that one.</dd></div>
+        <div><dt>Copy what you need</dt><dd>Take the plain words, the speaker times, or the labelled conversation with or without timestamps.</dd></div>
+        <div><dt>Kept to one recording</dt><dd>Names belong to that result only. Freehand never learns or stores a voice.</dd></div>
+      </dl>
+      <p class="speaker-note">For audio files with NeMo-Speech.cpp, up to eight speakers.</p>
+      <a class="text-link" href={href("/docs/guides/audio-files/#label-speakers-in-a-recording")}>Speaker labels guide →</a>
+    </div>
+    <img src={conversation.src} width={conversation.width} height={conversation.height} loading="lazy" alt="Audio file page with a lane for each of three named speakers above their labelled conversation. Sample data." />
+  </section>
   <section class="feature-section" aria-labelledby="local-runtimes">
     <div class="section-heading">
       <div><h2 id="local-runtimes">Run locally</h2><p>Pick a model and Freehand installs what it needs, downloads it, starts it, and selects it for your task.</p></div>
@@ -52,9 +67,9 @@ const results = [
     </article>)}</div>
     <div class="runtime-details">
       <p>Use CPU or supported GPU acceleration: NVIDIA CUDA or Vulkan on Windows and Metal on Apple Silicon. Vulkan has been tested on NVIDIA only; AMD and Intel graphics should work. Intel Macs use CPU. Freehand checks your computer and recommends a choice.</p>
-      <p>Start and stop runtimes and follow explicit downloads in a catalog grouped by Transcription, Text to speech, and Cleanup. NeMo loads one transcription model and optional MagpieTTS together. Quitting Freehand stops the runtimes it owns.</p>
+      <p>Start and stop runtimes and follow explicit downloads in a catalog grouped by Transcription, Speaker labels, Text to speech, and Cleanup. NeMo loads one transcription model with an optional speaker model and MagpieTTS. Quitting Freehand stops the runtimes it owns.</p>
     </div>
-    <p class="runtime-note">Models are separate downloads. Managed NeMo covers recognition and MagpieTTS speech, and llama.cpp covers recognition and cleanup. Each task uses its own selection; choosing remote cleanup sends the transcript to that server.</p>
+    <p class="runtime-note">Models are separate downloads. Managed NeMo covers recognition, speaker labels, and MagpieTTS speech, and llama.cpp covers recognition and cleanup. Each task uses its own selection; choosing remote cleanup sends the transcript to that server.</p>
   </section>
   <section class="feature-section" aria-labelledby="workspace-title">
     <h2 id="workspace-title">Your desktop workspace</h2>
@@ -72,6 +87,10 @@ const results = [
 </ProductLayout>
 <style>
   .overlay-feature { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: clamp(32px, 5vw, 72px); align-items: center; padding: 12px 0 44px; }
+  .speaker-feature { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr); gap: clamp(32px, 5vw, 72px); align-items: center; padding: 44px 0; border-top: 1px solid var(--line); }
+  .speaker-feature img { grid-column: 1; grid-row: 1; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .speaker-feature .speaker-note { margin: 0 0 14px; font-size: 13px; }
+  .speaker-feature dl > div { padding-left: 0; }
   .overlay-copy > p { color: var(--muted); font-size: 15px; line-height: 1.7; margin: 16px 0 22px; }
   dl { margin: 0 0 20px; }
   dl > div { position: relative; padding: 16px 0 16px 52px; border-top: 1px solid var(--line); }
@@ -100,7 +119,8 @@ const results = [
   @media (max-width: 800px) {
     .runtime-list article, .runtime-details { grid-template-columns: 1fr; gap: 12px; }
     .feature-section .section-heading { flex-direction: column; gap: 12px; }
-    .overlay-feature { grid-template-columns: 1fr; gap: 28px; }
+    .overlay-feature, .speaker-feature { grid-template-columns: 1fr; gap: 28px; }
+    .speaker-feature img { grid-row: auto; }
     .feature-list { grid-template-columns: 1fr; gap: 26px; }
     .feature-reference { flex-direction: column; gap: 8px; }
   }

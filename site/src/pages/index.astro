@@ -6,7 +6,7 @@ import { availableBackends } from "../data/backends";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const href = (path: string) => `${base}${path}`;
 const capabilities = [
-  { title: "Transcription", feature: "microphone", description: "Dictate into an app with a shortcut, or select an audio file and copy the result. Use completed transcription or live dictation with a qualified model.", detail: "Microphone & audio files · Optional live captions", guide: "/docs/guides/using-freehand/", link: "Transcription guide" },
+  { title: "Transcription", feature: "microphone", description: "Dictate into an app with a shortcut, or transcribe an audio file and see who said what. Live dictation and speaker labels need a compatible model.", detail: "Microphone & audio files · Speaker labels", guide: "/docs/guides/using-freehand/", link: "Transcription guide" },
   { title: "Transcript cleanup", feature: "cleanup", description: "Process completed transcripts with a separate chat model. Use custom instructions or S1-mini’s English controls; raw text remains the fallback if cleanup fails.", detail: "Optional stage · Separate connection & model", guide: "/docs/guides/post-processing/", link: "Cleanup guide" },
   { title: "Text to speech", feature: "playback", description: "Enter text, generate audio, then listen or save it. Choose a voice and adjust the speaking options supported by the server and model.", detail: "Playback & export · Independent of dictation", guide: "/docs/getting-started/#generate-speech", link: "Speech setup" },
 ] as const;
@@ -28,7 +28,7 @@ const capabilities = [
   <section class="product-section setup-options" aria-label="Choose your setup">
     <article>
       <h2>Run locally, set up in Freehand</h2>
-      <p>Install NeMo for Nemotron or Parakeet transcription, with optional MagpieTTS speech in the same runtime. Use llama.cpp for Qwen3-ASR, Voxtral live dictation, or S1-mini English cleanup. Windows also supports whisper.cpp.</p>
+      <p>Install NeMo for Nemotron or Parakeet transcription, with optional speaker labels and MagpieTTS speech in the same runtime. Use llama.cpp for Qwen3-ASR, Voxtral live dictation, or S1-mini English cleanup. Windows also supports whisper.cpp.</p>
       <a class="text-link" href={href("/docs/guides/local-runtime/")}>Set up a local runtime →</a>
     </article>
     <article>

@@ -43,7 +43,7 @@ export const modelProfiles = [
     ],
     inApp:
       "The Transcription panel shows Nemotron's languages and vocabulary controls. In Voice, the Realtime transcription toggle switches the same connection and model into live mode.",
-    note: "Language and vocabulary work in completed and live modes. Audio files keep their own settings.",
+    note: "Language and vocabulary work in completed and live modes. Audio files keep their own settings and can label speakers when a speaker model is added.",
   },
   {
     id: "qwen3-asr",
@@ -93,7 +93,7 @@ export const modelProfiles = [
       },
       {
         name: "Audio files",
-        detail: "Completed results",
+        detail: "Completed results, optional speaker labels",
       },
     ],
     inApp:

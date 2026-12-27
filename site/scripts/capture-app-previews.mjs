@@ -145,9 +145,9 @@ try {
         .waitFor();
       await page.keyboard.press("Escape");
     } else {
-      await page.getByText("Coastal walk.m4a", { exact: true }).waitFor();
+      await page.getByText("Trip planning.m4a", { exact: true }).waitFor();
       await page
-        .getByText(/I took the coastal path just after sunrise/)
+        .getByText(/Are we still leaving on Friday morning/)
         .waitFor();
     }
     await page.evaluate(() => document.fonts.ready);
