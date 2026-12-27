@@ -29,7 +29,7 @@
       "id": "nemo-speech-v1",
       "label": "NeMo-Speech.cpp",
       "available": true,
-      "description": "Live PCM16 transcription using the v0.1.0 WebSocket contract. Uses the server's loaded model.",
+      "description": "Live PCM16 transcription using the v0.4.0 WebSocket contract. Uses the server's loaded model.",
       "capabilities": {
         "nemoTranscriptionControls": false,
         "realtime": true,
@@ -156,7 +156,7 @@
       "id": "nemo-speech-v1",
       "label": "NeMo-Speech.cpp",
       "available": true,
-      "description": "Completed transcription and qualified realtime dictation with the server-loaded speech model; v0.1.0.",
+      "description": "Completed transcription and qualified realtime dictation with the server-loaded speech model; v0.4.0.",
       "capabilities": {
         "nemoTranscriptionControls": false,
         "realtime": true,
@@ -460,7 +460,7 @@
       "id": "nemo-speech-v1",
       "label": "NeMo-Speech.cpp",
       "available": true,
-      "description": "Buffered PCM16 WAV speech with the server-loaded MagpieTTS model, language selection, and model-scoped voices; v0.1.0. Speed remains 1.0.",
+      "description": "Buffered PCM16 WAV speech with the server-loaded MagpieTTS model, language selection, and model-scoped voices; v0.4.0. Speed remains 1.0.",
       "capabilities": {
         "nemoTranscriptionControls": false,
         "realtime": false,

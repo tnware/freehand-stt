@@ -27,6 +27,7 @@ const provider: ProviderDescriptor = {
       sizeBytes: 0,
       installed: false,
       recommended: true,
+      updateAvailable: false,
       realtime: false,
       profile: ID.Generic,
       contracts: [
@@ -58,6 +59,7 @@ const instance: InstanceStatus = {
     backend: "cpu",
     version: "0.1.0",
     progress: -1,
+    updateAvailable: false,
     phase: "",
     error: "",
     operation: { id: 0, kind: "", model: "", outcome: "", error: "" },

@@ -15,7 +15,11 @@ import {
   type ManagedRuntimeService,
 } from "./managed-runtime.svelte";
 import { LocalSetup } from "./local-setup.svelte";
-import { localSetupOptions, localSetupPlan } from "$lib/utils/localSetupPlan";
+import {
+  localSetupOptions,
+  localSetupPlan,
+  localUpdatePlan,
+} from "$lib/utils/localSetupPlan";
 
 const model = (id: string, extra: Partial<Model> = {}): Model => ({
   id,
@@ -24,6 +28,7 @@ const model = (id: string, extra: Partial<Model> = {}): Model => ({
   sizeBytes: 100_000_000,
   installed: false,
   recommended: id === "base",
+  updateAvailable: false,
   realtime: false,
   profile: ID.Generic,
   contracts: [
@@ -101,6 +106,7 @@ function computer(failing = "") {
           backend: "",
           version: "1",
           progress: -1,
+          updateAvailable: false,
           phase: "",
           error: "",
           models: structuredClone(provider.models),
@@ -113,12 +119,14 @@ function computer(failing = "") {
       work("install", () => {
         row!.status.backend = backend;
         row!.status.state = "installed";
+        row!.status.updateAvailable = false;
       }),
     Install: async () => {},
     DownloadModel: async ({ model }) =>
       work("download", () => {
-        row!.status.models!.find((entry) => entry.id === model)!.installed =
-          true;
+        const entry = row!.status.models!.find((entry) => entry.id === model)!;
+        entry.installed = true;
+        entry.updateAvailable = false;
       }),
     Start: async () => work("start", () => (row!.status.state = "running")),
     Stop: async () => work("stop", () => (row!.status.state = "stopped")),
@@ -138,6 +146,13 @@ function computer(failing = "") {
     state,
     calls,
     fail: (kind: string) => (failing = kind),
+    /** Freehand now ships a newer engine, and newer files for these models. */
+    release: (...models: string[]) => {
+      row!.status.updateAvailable = true;
+      for (const model of row!.status.models!)
+        model.updateAvailable = models.includes(model.id);
+      publish();
+    },
     /** Leaves this step running until it is cancelled. */
     hold: (kind: string) => (held = kind),
   };
@@ -175,7 +190,7 @@ async function prepare(
   selected: Record<string, string> = {},
   failing = "",
 ) {
-  const { state, calls, fail, hold } = computer(failing);
+  const { state, calls, fail, hold, release } = computer(failing);
   await state.load();
   const editor = workflows(selected);
   const setup = new LocalSetup(state, editor);
@@ -187,7 +202,7 @@ async function prepare(
       setup.optionsFor(provider),
       { task: "voice" },
     );
-  return { state, calls, editor, setup, plan, fail, hold };
+  return { state, calls, editor, setup, plan, fail, hold, release };
 }
 
 describe("one-click local setup", () => {
@@ -302,6 +317,72 @@ describe("one-click local setup", () => {
     expect(calls).not.toContain("download");
     expect(editor.changeConnection).not.toHaveBeenCalled();
     expect(setup.phase).toBe("idle");
+  });
+});
+
+describe("updating a local engine", () => {
+  const updatePlan = (state: ManagedRuntimeState) =>
+    localUpdatePlan(provider, state.instances[0], null);
+  async function installed() {
+    const app = await prepare();
+    await app.setup.run(app.plan());
+    app.calls.length = 0;
+    return app;
+  }
+
+  it("has nothing to offer before installing or when everything is current", async () => {
+    const { state } = await installed();
+    expect(localUpdatePlan(provider, undefined, null)).toBeNull();
+    expect(updatePlan(state)).toBeNull();
+  });
+
+  it("replaces the engine and older models, then runs what ran before", async () => {
+    const { state, calls, editor, setup, release } = await installed();
+    release("base");
+    editor.changeConnection.mockClear();
+    expect(await setup.run(updatePlan(state)!)).toBe(true);
+    expect(calls).toEqual(["stop", "install", "download", "start"]);
+    expect(editor.changeConnection).not.toHaveBeenCalled();
+    expect(updatePlan(state)).toBeNull();
+  });
+
+  it("leaves a stopped engine stopped", async () => {
+    const { state, calls, setup, release } = await installed();
+    await state.run(provider.id, "Stop");
+    await state.settled(provider.id);
+    calls.length = 0;
+    release();
+    await setup.run(updatePlan(state)!);
+    expect(calls).toEqual(["install"]);
+  });
+
+  it("starts the earlier engine again when the update fails", async () => {
+    const { state, calls, setup, fail, release } = await installed();
+    release();
+    fail("install");
+    expect(await setup.run(updatePlan(state)!)).toBe(false);
+    expect(calls).toEqual(["stop", "install", "start"]);
+    expect(updatePlan(state)).not.toBeNull();
+  });
+
+  it("is only required for a model that is not downloaded yet", async () => {
+    const { state, calls, setup, plan, release } = await installed();
+    release();
+    expect(plan()).toMatchObject({ installEngine: false, stopFirst: false });
+    await setup.run(
+      localSetupPlan(
+        { provider, model: provider.models![1] },
+        state.instances,
+        null,
+      ),
+    );
+    expect(calls).toEqual([
+      "stop",
+      "save large-v3-turbo",
+      "install",
+      "download",
+      "start",
+    ]);
   });
 });
 

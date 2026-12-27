@@ -150,6 +150,10 @@ export type LocalSetupPlan = {
   /** Empty lets the engine choose, for engines without an explicit choice. */
   backend: string;
   installEngine: boolean;
+  /** An older engine is replaced rather than installed for the first time. */
+  updateEngine: boolean;
+  /** Asked for as an update, not to use a particular model. */
+  update: boolean;
   downloads: Model[];
   /** The engine must stop before its files or models can change. */
   stopFirst: boolean;
@@ -173,10 +177,16 @@ export function localSetupPlan(
     task = null,
     backend,
     autoStart = true,
+    update = false,
+    start,
   }: {
     task?: LocalSetupTask | null;
     backend?: string;
     autoStart?: boolean;
+    /** Replace older engine files and models even if they still work. */
+    update?: boolean;
+    /** Leave out to end with the model running. */
+    start?: boolean;
   } = {},
 ): LocalSetupPlan {
   const { provider } = option;
@@ -201,12 +211,24 @@ export function localSetupPlan(
   );
   const speechModel = selection.speechModel ?? "";
   const wanted = [selection.model, speechModel].filter(Boolean);
-  const downloads = wanted.flatMap((id) => {
+  const missing = wanted.flatMap((id) => {
     const model = models.find((entry) => entry.id === id);
     return model && !model.installed ? [model] : [];
   });
   const status = instance?.status;
-  const installEngine = !status?.backend;
+  // An older engine keeps working, but it cannot take a current model.
+  const updateEngine =
+    !!status?.backend &&
+    status.updateAvailable &&
+    (update || missing.length > 0);
+  const installEngine = !status?.backend || updateEngine;
+  // Older models may stop working with the new engine, so they move with it.
+  const downloads = [
+    ...missing,
+    ...(update || updateEngine
+      ? models.filter((model) => model.installed && model.updateAvailable)
+      : []),
+  ];
   const running = status?.state === "running";
   const changed =
     !instance ||
@@ -216,6 +238,7 @@ export function localSetupPlan(
     running && (changed || downloads.length > 0 || installEngine);
   const chosen =
     backend ||
+    (updateEngine ? status.backend : "") ||
     (options?.provider === provider.id ? options.recommendedBackend : "");
   const engineBytes = installEngine
     ? engineDownloadBytes(provider, options, chosen)
@@ -229,13 +252,39 @@ export function localSetupPlan(
     autoStart,
     backend: hasEngineChoice(provider) ? chosen : "",
     installEngine,
+    updateEngine,
+    update,
     downloads,
     stopFirst,
-    start: !running || stopFirst,
+    start: start ?? (!running || stopFirst),
     engineBytes,
     totalBytes:
       engineBytes + downloads.reduce((sum, model) => sum + model.sizeBytes, 0),
   };
+}
+
+/** Everything older on this computer, or nothing to do. */
+export function localUpdatePlan(
+  provider: ProviderDescriptor,
+  row: InstanceStatus | undefined,
+  options: BinaryOptions | null,
+): LocalSetupPlan | null {
+  if (!row?.status.backend) return null;
+  const models = catalog(provider, row);
+  if (
+    !row.status.updateAvailable &&
+    !models.some((model) => model.installed && model.updateAvailable)
+  )
+    return null;
+  const model =
+    models.find((entry) => entry.id === row.instance.speechModel) ??
+    models.find((entry) => entry.id === row.instance.model);
+  if (!model) return null;
+  return localSetupPlan({ provider, model }, [row], options, {
+    autoStart: row.instance.autoStart,
+    update: true,
+    start: row.status.state === "running",
+  });
 }
 
 export const hasEngineChoice = (provider: ProviderDescriptor) =>
@@ -259,7 +308,7 @@ export function engineDownloadBytes(
     const key = `${artifact.os}/${artifact.architecture}/${artifact.backend}`;
     builds.set(key, (builds.get(key) ?? 0) + artifact.sizeBytes);
   }
-  if (options && hasEngineChoice(provider) && backend)
+  if (options && backend)
     return builds.get(`${options.os}/${options.architecture}/${backend}`) ?? 0;
   return Math.max(0, ...builds.values());
 }
@@ -268,12 +317,14 @@ export function planSize(plan: LocalSetupPlan): string {
   if (!plan.totalBytes) return "";
   const size = modelSize(plan.totalBytes);
   // An engine that picks its own build can turn out smaller than this.
-  return plan.installEngine && !plan.backend ? `Up to ${size}` : size;
+  return plan.installEngine && !plan.updateEngine && !plan.backend
+    ? `Up to ${size}`
+    : size;
 }
 
 /** The one button, named for what is left to do. */
 export function planAction(plan: LocalSetupPlan): string {
-  if (plan.installEngine) return "Download and set up";
+  if (plan.installEngine && !plan.updateEngine) return "Download and set up";
   if (plan.downloads.length) return "Download and use";
   return plan.start ? "Start and use" : "Use this model";
 }

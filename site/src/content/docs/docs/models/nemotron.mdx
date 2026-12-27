@@ -55,7 +55,7 @@ for Voice, audio files, or both. The recognition list has these limits:
 | Phrases | 32 |
 | Each phrase | 128 UTF-8 bytes |
 | Entire list | 2,048 UTF-8 bytes |
-| Vocabulary strength | 0–5 |
+| Vocabulary strength | 0–5; start at 2 |
 
 Reuse the list with other supported models; see [Vocabulary](../../guides/vocabulary/).
 
@@ -79,7 +79,7 @@ Live results are provisional. The final transcript replaces the preview when
 you stop recording, then follows your normal cleanup and delivery settings.
 [Type words as you speak](../../guides/live-transcription/#type-words-as-you-speak)
 types them as they arrive instead.
-NeMo-Speech.cpp v0.1.0 can revise hypotheses without marking replacements, so
+NeMo-Speech.cpp can revise hypotheses without marking replacements, so
 provisional words may repeat before finalization. The overlay stays one row
 tall and follows the newest text. See [live transcription](../../guides/live-transcription/)
 for recording, cancellation, and delivery behavior.

@@ -143,6 +143,7 @@
           task: failed.task,
           backend: failed.backend,
           autoStart: failed.autoStart,
+          ...(failed.update ? { update: true, start: failed.start } : {}),
         },
       ),
     );
@@ -154,8 +155,12 @@
   <section class="setup-card" aria-label="Local setup progress">
     <h3 class="content-section-title">
       {setup.running
-        ? `Setting up ${target.provider.models?.find((model) => model.id === (target.speechModel || target.model))?.name ?? target.provider.name}`
-        : "Setup stopped"}
+        ? target.update
+          ? `Updating ${target.provider.name}`
+          : `Setting up ${target.provider.models?.find((model) => model.id === (target.speechModel || target.model))?.name ?? target.provider.name}`
+        : target.update
+          ? "Update stopped"
+          : "Setup stopped"}
     </h3>
     <p class="content-meta mt-1">
       {setup.stopping
@@ -221,7 +226,7 @@
         >
       {:else}
         <Button class="ml-auto" variant="outline" onclick={() => setup.clear()}
-          >Choose another model</Button
+          >{target.update ? "Close" : "Choose another model"}</Button
         >
         <Button disabled={locked} onclick={() => retry(target)}>Try again</Button>
       {/if}

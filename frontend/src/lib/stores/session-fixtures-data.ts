@@ -36,7 +36,7 @@ import { Session, type SessionServices } from "$lib/stores/session.svelte";
 
 const settings: Settings = {
   managedRuntimes: [],
-  vocabulary: { terms: "", voice: false, files: false, boost: 3 },
+  vocabulary: { terms: "", voice: false, files: false, boost: 2 },
   modelProfile: ModelProfileID.Generic,
   rememberedModels: { entries: [], defaults: {} },
   modelProfiles: {

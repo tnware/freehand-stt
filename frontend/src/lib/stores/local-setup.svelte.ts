@@ -309,9 +309,7 @@ export function setupSteps(plan: LocalSetupPlan): LocalSetupStep[] {
   return [
     {
       id: "engine",
-      label: plan.installEngine
-        ? `Install ${plan.provider.name}`
-        : `Prepare ${plan.provider.name}`,
+      label: `${plan.updateEngine ? "Update" : plan.installEngine ? "Install" : "Prepare"} ${plan.provider.name}`,
     },
     ...plan.downloads.map((model) => ({
       id: "model" as const,

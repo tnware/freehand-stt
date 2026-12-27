@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Catalog } from "$bindings/savedconnection";
   import { runtimeDeletionReferences } from "$lib/utils/runtimeDeletion";
-  import { onDestroy, type Snippet } from "svelte";
+  import { onDestroy, untrack, type Snippet } from "svelte";
   import {
     ProviderID,
     type BinaryOptions,
@@ -13,6 +13,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import { runtimeBinaryContext } from "$lib/utils/runtimeBinaryContext";
   import CpuIcon from "@lucide/svelte/icons/cpu";
+  import DownloadIcon from "@lucide/svelte/icons/download";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import PlayIcon from "@lucide/svelte/icons/play";
   import PackageIcon from "@lucide/svelte/icons/package";
@@ -40,6 +41,7 @@
   import {
     localOptionID,
     localSetupPlan,
+    localUpdatePlan,
     planSize,
     taskPurposes,
     type LocalSetupTask,
@@ -256,6 +258,16 @@
         )
       : null,
   );
+  const updatePlan = $derived(
+    installed && !busy
+      ? localUpdatePlan(entry, row, setup.optionsFor(entry))
+      : null,
+  );
+  // Only to say how large the update is. Reads hardware metadata.
+  const updatable = $derived(!!updatePlan);
+  $effect(() => {
+    if (updatable) untrack(() => void setup.checkComputer());
+  });
   let top: HTMLDivElement | undefined = $state();
   function act(action: () => Promise<unknown>) {
     if (!actionLocked) void action();
@@ -480,6 +492,34 @@
         disabled={actionLocked}
         {onOpenTask}
       />
+    {/if}
+    <!-- Whatever is missing comes first; one next step at a time. -->
+    {#if updatePlan && !firstSetup && !startPlan?.downloads.length}
+      <section class="runtime-card" aria-label="Update">
+        <div class="min-w-0 flex-1">
+          <p class="content-section-title">
+            {updatePlan.updateEngine
+              ? `${entry.name} ${entry.version} is available`
+              : `Newer ${updatePlan.downloads.map((model) => model.name).join(" and ")} available`}
+          </p>
+          <p class="content-meta mt-0.5">
+            {planSize(updatePlan)} to download{updatePlan.updateEngine &&
+            updatePlan.downloads.length
+              ? `, including ${updatePlan.downloads.map((model) => model.name).join(" and ")}`
+              : ""}.
+            {running
+              ? "It stops while updating, then starts again."
+              : "What you have keeps working until then."}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          disabled={actionLocked}
+          onclick={() => {
+            if (updatePlan) void setup.run(updatePlan);
+          }}><DownloadIcon />Update</Button
+        >
+      </section>
     {/if}
     {#if firstSetup}
       <!-- The card above already offers the models most people want. -->

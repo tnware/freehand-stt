@@ -35,7 +35,7 @@ automatically. See [Model profiles](../../models/) for model-specific restrictio
 | `llama-cpp`   | Post-processing           | Shared non-streaming text chat adapter; prompt preset remains independent                              |
 | `whisper-cpp` | STT                       | Native `/inference`, server-loaded model, `/health`, completed JSON                                    |
 | `vllm`        | STT, realtime, post-processing | Completed JSON, dedicated file-stream decoder, qualified Qwen3-ASR/Voxtral realtime, text cleanup |
-| `nemo-speech-v1` | STT, realtime, TTS | Completed multipart, the NeMo-Speech.cpp v0.1.0 WebSocket contract, and buffered MagpieTTS WAV; explicit model qualification |
+| `nemo-speech-v1` | STT, realtime, TTS | Completed multipart, the NeMo-Speech.cpp v0.4.0 WebSocket contract, and buffered MagpieTTS WAV; explicit model qualification |
 | `kokoro-fastapi` | TTS                     | Buffered PCM16 WAV with `stream: false` and voice metadata discovery |
 | `vllm-omni`   | TTS                       | Buffered WAV, voice discovery, and qualified Qwen3-TTS language/style fields |
 
@@ -312,7 +312,7 @@ realtime. Generic does not enable it.
 
 | Qualified server | Model | Wire contract |
 | --- | --- | --- |
-| NeMo-Speech.cpp **v0.1.0** | Nemotron 3.5 | Binary 16 kHz mono PCM16 after configuration acknowledgement |
+| NeMo-Speech.cpp **v0.4.0** | Nemotron 3.5 | Binary 16 kHz mono PCM16 after configuration acknowledgement |
 | vLLM **v0.28.0** | Qwen3-ASR or Voxtral Mini Realtime | JSON/base64 PCM16 with its own session/commit protocol |
 
 These adapters are not interchangeable OpenAI Realtime dialects. Partial text is

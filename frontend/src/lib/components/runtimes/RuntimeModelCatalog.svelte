@@ -379,6 +379,9 @@
                                   : model.installed
                                     ? "Downloaded"
                                     : "",
+                              model.installed && model.updateAvailable && !downloading
+                                ? "Update available"
+                                : "",
                             ]
                               .filter(Boolean)
                               .join(" · ")}</span

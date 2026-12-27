@@ -17,7 +17,7 @@ An engine is the program that runs a model. Freehand installs the right one.
 
 | Engine | Use it for | Supported computers |
 | --- | --- | --- |
-| **NeMo-Speech.cpp** | Nemotron live/completed transcription, Parakeet completed transcription, optional MagpieTTS speech | Windows 11 x64; macOS 13+ on Apple Silicon or Intel |
+| **NeMo-Speech.cpp** | Nemotron live/completed transcription, Parakeet completed transcription, optional MagpieTTS speech | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
 | **whisper.cpp** | Whisper completed transcription | Windows 11 x64 |
 | **llama.cpp** | S1-mini English transcript cleanup | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
 
@@ -39,7 +39,7 @@ failure never silently sends work to a remote server.
   models need memory. Catalog sizes are shown when available; larger models can
   take longer to load and process.
 - **Allow internet access** for the explicit binary and model downloads.
-- **Use the platform's `curl` for NeMo downloads.** Freehand uses the copy supplied
+- **Use the platform's `curl` for MagpieTTS downloads.** Freehand uses the copy supplied
   with Windows or macOS; it does not install Python, Docker, WSL, or a toolchain.
 
 Files stay in Freehand's per-user application-data directory, without a global
@@ -51,13 +51,12 @@ because upstream publishes no macOS server executable; use NeMo or a
 
 | Runtime | Binary source | Model source |
 | --- | --- | --- |
-| NeMo-Speech.cpp | `NVIDIA/NeMo-Speech.cpp` official GitHub releases | NeMo's model manager and installed model index |
+| NeMo-Speech.cpp | `NVIDIA/NeMo-Speech.cpp` official GitHub releases | `nvidia` model repositories on Hugging Face |
 | llama.cpp | `ggml-org/llama.cpp` official GitHub releases | `superwhisper/s1-mini-GGUF` on Hugging Face |
 | whisper.cpp | `ggml-org/whisper.cpp` official GitHub releases | `ggerganov/whisper.cpp` on Hugging Face |
 
 Freehand uses pinned versions. Review **Binary download details** or **Model
-download details** for filenames, source links, and available checksums. NeMo
-model details come from its index and its model manager handles acquisition.
+download details** for filenames, source links, and available checksums.
 Viewing these details downloads nothing.
 
 ## Set up local transcription
@@ -207,9 +206,8 @@ CUDA labels identify the binary, not measured GPU offload.
 
 ### NeMo models
 
-NeMo's catalog includes models from its installed index that match Freehand's
-supported profiles. Live mode requires a qualified streaming selection. Its
-optional speech model is selected separately from transcription.
+Live mode requires a qualified streaming selection. The optional speech model
+is selected separately from transcription.
 
 Downloads show bytes/percent when the total is known, then verification. A full
 transfer is not finished until verification succeeds. The setup area and model
@@ -217,10 +215,28 @@ row show progress, cancellation, and completion/failure. Cancelled downloads can
 be retried. Stop active work and the runtime before changing or removing models;
 removing one frees its managed cache and using it again requires another download.
 
+## Update an engine
+
+A new Freehand version can bring a newer engine or newer model files. **Local
+models** then shows **Update available**. Nothing changes until you choose
+**Update**, which shows the download size first. What you have keeps working until
+then, but models you have not downloaded yet need the current engine.
+
+Freehand stops the engine, replaces it, downloads newer files for the models you
+have, and starts it again if it was running. Your choices and settings stay. If the
+engine download fails or you cancel it, the earlier engine is kept.
+
+:::note[Updating NeMo from 0.1.0]
+NeMo 0.4.0 for NVIDIA GPUs is a 544 MB download. The current Nemotron file makes
+[vocabulary](../vocabulary/) work, and the current MagpieTTS file adds languages.
+:::
+
 ## Startup and process output
 
-Start verifies installed files, loads selected models, and waits for readiness.
+Start checks installed files, loads selected models, and waits for readiness.
 Status shows the current phase and elapsed time; GPU startup includes warm-up.
+Files that have not changed since the last check are not read again, so a first
+start takes longer than later ones; **Refresh** in the model list checks everything.
 Wait for **Running**. Tasks show **Starting the local model** and refresh
 once ready, so there is no need to retry while loading.
 
@@ -301,7 +317,7 @@ independent connections. See [managed local recognition](../privacy-and-safety/#
 | Failure | Recovery |
 | --- | --- |
 | Installation/download | Read the reported stage, check disk/network, and retry; never bypass an integrity failure |
-| MagpieTTS fails while unpacking on Windows | NeMo cannot unpack files whose full path is longer than 259 characters. A long Windows account name can cause this; transcription models are unaffected. Use a [manual speech server](../connect-a-server/) instead |
+| MagpieTTS fails while unpacking on Windows | NeMo cannot open files whose full path is longer than 259 characters. Freehand avoids this with Windows short folder names, which some computers have turned off. Transcription models are unaffected. Use a [manual speech server](../connect-a-server/) instead |
 | Startup takes too long or fails | Cancel, check local resources, and retry; select a manual endpoint explicitly if needed |
 | Realtime disconnects | Start a new recording; captured audio is not replayed |
 

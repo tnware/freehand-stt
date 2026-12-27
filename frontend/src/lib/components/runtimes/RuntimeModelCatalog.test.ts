@@ -20,6 +20,7 @@ describe("unavailable runtime model catalog", () => {
       sizeBytes: 1,
       installed: false,
       recommended: true,
+      updateAvailable: false,
       realtime: false,
       profile: "generic",
       contracts: [],
@@ -87,6 +88,7 @@ it.each(["stopped", "running"])(
       sizeBytes: 1,
       installed: true,
       recommended: false,
+      updateAvailable: false,
       realtime: false,
       profile: ID.MagpieTTS,
       contracts: [
@@ -120,6 +122,7 @@ it.each(["stopped", "running"])(
         backend: "cpu",
         version: "fixture",
         progress: 0,
+        updateAvailable: false,
         phase: "",
         error: "",
         models: [model],
