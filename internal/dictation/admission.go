@@ -92,7 +92,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 		return context.Canceled
 	}
 	c.cancelWorkLocked()
-	c.pending = ""
+	c.keepFinishedLocked()
 	c.typing = nil
 	cfg := profile.Settings
 	if cfg.VoiceTranscription.Realtime {

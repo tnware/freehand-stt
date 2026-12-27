@@ -44,6 +44,7 @@ type recorder struct {
 	closed             atomic.Bool
 	targets            map[uint64]capturedTarget
 	pending            string
+	kept               keptResult // The finished result a new run would otherwise discard.
 	runProfiles        map[uint64]settings.RequestProfile
 	runDetails         map[uint64]history.HistoryRunDetails
 	segmented          *segmentedRun
@@ -57,6 +58,56 @@ type recorder struct {
 type capturedTarget struct {
 	target    insertion.Target
 	rejection error
+}
+
+// keptResult holds the last finished transcript while a new recording runs. A
+// run that ends without text gives it back, so cancelling or failing never
+// costs the user something they already dictated. It lives in memory only.
+type keptResult struct {
+	status  Status
+	pending string
+}
+
+// keepFinishedLocked sets the current transcript aside for the run starting now.
+func (c *recorder) keepFinishedLocked() {
+	c.kept = keptResult{}
+	if c.status.Transcript != "" {
+		c.kept = keptResult{status: c.status, pending: c.pending}
+	}
+	c.pending = ""
+}
+
+// restoreKeptLocked puts the last finished result back after a run the user
+// cancelled, including a delivery that is still waiting for Copy.
+func (c *recorder) restoreKeptLocked() {
+	kept, pending := c.kept.status, c.kept.pending
+	c.kept = keptResult{}
+	if kept.Transcript == "" || c.closed.Load() {
+		return
+	}
+	c.status.Transcript = kept.Transcript
+	if kept.CanCopy {
+		c.pending = pending
+		c.status.State = Failed
+		c.status.CanCopy = true
+		c.status.CopyExpected = kept.CopyExpected
+	}
+	// A failure or refused start belongs to its own run, not to this text.
+	if !kept.StartRejected && (kept.CanCopy || kept.State == Idle) {
+		c.status.Message = kept.Message
+		c.status.Attention = kept.Attention
+	}
+}
+
+// attachKeptLocked shows the last finished transcript beside the outcome of a
+// run that produced none of its own.
+func (c *recorder) attachKeptLocked() {
+	kept := c.kept
+	c.kept = keptResult{}
+	if c.status.Transcript == "" && kept.status.Transcript != "" && !c.closed.Load() {
+		c.status.Transcript = kept.status.Transcript
+		c.status.TranscriptKept = true
+	}
 }
 
 func newRecorder(cap audio.Capture, p insertion.Platform, client *inference.Client, processor *postprocess.Processor, source settings.Source, profiles settings.ProfileSource, store *history.Store, changed func(Status), logger *slog.Logger) *recorder {
@@ -174,6 +225,9 @@ func (c *recorder) cancelRecording() error {
 		c.status.Transcript = typed.final
 		c.status.CanCopy = typed.final != ""
 		c.status.Message = liveRecoveryMessage("Recording cancelled.")
+		c.attachKeptLocked()
+	} else {
+		c.restoreKeptLocked()
 	}
 	s = c.status
 	c.mu.Unlock()
@@ -216,6 +270,7 @@ func (c *recorder) fail(gen uint64, msg string) {
 			c.status.CanCopy = true
 			c.status.Message = liveRecoveryMessage(msg)
 		}
+		c.attachKeptLocked()
 		s := c.status
 		c.mu.Unlock()
 		c.publish(s)
@@ -228,6 +283,7 @@ func (c *recorder) close() error {
 	c.mu.Lock()
 	c.cancelWorkLocked()
 	c.pending = ""
+	c.kept = keptResult{}
 	clear(c.targets)
 	clear(c.runProfiles)
 	clear(c.runDetails)

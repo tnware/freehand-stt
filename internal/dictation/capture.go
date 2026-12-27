@@ -138,6 +138,7 @@ func (c *recorder) captureInterrupted(gen uint64, cause error) {
 		c.status.CanCopy = true
 		c.status.Message = liveRecoveryMessage(c.status.Message)
 	}
+	c.attachKeptLocked()
 	s := c.status
 	c.mu.Unlock()
 	c.transition.Unlock()

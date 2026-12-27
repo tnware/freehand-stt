@@ -128,7 +128,8 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 			}
 			delete(c.targets, gen)
 			c.cancelWorkLocked()
-			c.status = Status{State: Idle, Generation: gen, Message: "No speech detected"}
+			c.status = Status{State: Idle, Generation: gen, Message: "No speech detected", Attention: true}
+			c.attachKeptLocked()
 			s = c.status
 			c.mu.Unlock()
 			c.logger.Info("dictation completed without detected speech", "generation", gen)
@@ -197,7 +198,8 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 				if c.status.Generation == gen && c.status.State == PostProcessing {
 					delete(c.targets, gen)
 					c.cancelWorkLocked()
-					c.status = Status{State: Idle, Generation: gen, Message: CleanupEmptyMessage}
+					c.status = Status{State: Idle, Generation: gen, Message: CleanupEmptyMessage, Attention: true}
+					c.attachKeptLocked()
 					s = c.status
 					c.mu.Unlock()
 					c.publish(s)
@@ -266,15 +268,16 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 		} else if processingFallbackKind == "incomplete_response" {
 			message = "Cleanup reached its output limit. Original text used."
 		}
-		c.status = Status{State: Idle, Generation: gen, Message: message}
+		c.status = Status{State: Idle, Generation: gen, Message: message, Attention: true}
 	} else if automatic {
 		c.status = Status{State: Idle, Generation: gen, Message: "Silence detected; dictation completed"}
 	} else if limit {
-		c.status = Status{State: Idle, Generation: gen, Message: "Maximum duration reached; dictation completed"}
+		c.status = Status{State: Idle, Generation: gen, Message: "Maximum duration reached; dictation completed", Attention: true}
 	} else {
 		c.status = Status{State: Idle, Generation: gen}
 	}
 	c.status.Transcript = text
+	c.kept = keptResult{}
 	completedAt := time.Now().UTC()
 	details.Processing.DeliveredCharacters = utf8.RuneCountInString(text)
 	if historyID == 0 {

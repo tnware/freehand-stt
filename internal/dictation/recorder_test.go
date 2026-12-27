@@ -2,8 +2,10 @@ package dictation
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -125,6 +127,74 @@ func TestNewRecordingClearsPending(t *testing.T) {
 	defer c.mu.Unlock()
 	if c.pending != "" {
 		t.Fatal("pending transcript was not cleared")
+	}
+}
+
+// A run that ends without text of its own must give back the transcript that
+// was already on screen, including one still waiting for Copy.
+func TestRunWithoutTextKeepsLastTranscript(t *testing.T) {
+	finished := map[string]Status{
+		"delivered":        {State: Idle, Generation: 4, Transcript: "kept text"},
+		"waiting for copy": {State: Failed, Generation: 4, Transcript: "kept text", CanCopy: true, Message: "why it waits"},
+		"after a failure":  {State: Failed, Generation: 4, Transcript: "kept text", TranscriptKept: true, Message: "earlier failure"},
+	}
+	endings := map[string]struct {
+		body   string
+		status int
+		cancel bool
+		state  State
+	}{
+		"cancelled":    {cancel: true, state: Idle},
+		"server error": {status: http.StatusInternalServerError, state: Failed},
+		"no speech":    {status: http.StatusOK, body: `{"text":""}`, state: Idle},
+	}
+	for before, last := range finished {
+		for name, ending := range endings {
+			t.Run(before+"/"+name, func(t *testing.T) {
+				client := inference.NewWithHTTPClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					return &http.Response{StatusCode: ending.status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(ending.body)), Request: r}, nil
+				})})
+				cfg := config.Default()
+				cfg.BaseURL, cfg.Model = "https://stt.example/v1", "speech"
+				cfg.AuthenticationMode = config.AuthenticationModeNone
+				cfg.VADEnabled = false
+				platform := &platFake{}
+				c := New(capFake{}, platform, client, nil, staticSettings{value: cfg}, nil)
+				c.status, c.generation = last, last.Generation
+				if last.CanCopy {
+					c.pending = last.Transcript
+				}
+				if err := c.Start(); err != nil {
+					t.Fatal(err)
+				}
+				if ending.cancel {
+					_ = c.Cancel()
+				} else {
+					_ = c.Stop()
+				}
+				got := c.Status()
+				if got.Transcript != last.Transcript {
+					t.Fatalf("transcript lost: %+v", got)
+				}
+				if err := c.copyCurrent(got.Generation); err != nil {
+					t.Fatal(err)
+				}
+				if ending.cancel {
+					if got.CanCopy != last.CanCopy || got.TranscriptKept {
+						t.Fatalf("cancel changed the last result: %+v", got)
+					}
+					if last.CanCopy {
+						if err := c.CopyPending(); err != nil {
+							t.Fatal(err)
+						}
+					}
+					return
+				}
+				if got.State != ending.state || got.Attention != (ending.state == Idle) || !got.TranscriptKept || got.CanCopy || got.Message == last.Message {
+					t.Fatalf("outcome of the new run is not reported beside the kept text: %+v", got)
+				}
+			})
+		}
 	}
 }
 
