@@ -8,7 +8,7 @@ require (
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/wailsapp/wails/v3 v3.2.0
 	github.com/zalando/go-keyring v0.2.9
-	go.tnw.sh/freehand v0.2.1-0.20261227163913-913d55bd4432
+	go.tnw.sh/freehand v0.3.0
 	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.64.0
