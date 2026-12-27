@@ -50,6 +50,8 @@
   let layoutRestored = $state(false);
   onMount(() => {
     layout.restore();
+    // The expansion fixture exercises Recent. The app starts with it closed.
+    if (historyExpansion) layout.bottomOpen = true;
     layoutRestored = true;
   });
   $effect(() => {
