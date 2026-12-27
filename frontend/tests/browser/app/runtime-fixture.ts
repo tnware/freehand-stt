@@ -23,6 +23,7 @@ const nemotron: Profile = {
     { code: "fr-FR", label: "French (France)" },
   ],
   capabilities: {
+    fileDiarization: false,
     nemoTranscriptionControls: true,
     realtime: true,
     serverLoadedModel: true,
@@ -111,6 +112,64 @@ export function createRuntimeFixture(
       ],
     },
   ];
+  if (new URLSearchParams(location.search).has("runtime-diarization")) {
+    models = structuredClone(models);
+    for (const model of models) {
+      for (const contract of model.contracts ?? []) {
+        if (contract.role === Role.Transcription)
+          contract.behavior.capabilities.fileDiarization = true;
+      }
+    }
+    const base = models[1];
+    for (const speaker of [
+      {
+        id: "nemotron-3-diarization",
+        profile: ID.Nemotron3Diarization,
+        name: "Nemotron 3 Diarization",
+        description:
+          "Optional speaker labels for up to eight speakers on audio files.",
+        sizeBytes: 107_012_128,
+        maxSpeakers: 8,
+      },
+      {
+        id: "sortformer",
+        profile: ID.Sortformer,
+        name: "Streaming Sortformer v2",
+        description:
+          "Optional speaker labels for up to four speakers on audio files.",
+        sizeBytes: 147_075_776,
+        maxSpeakers: 4,
+      },
+    ]) {
+      const { id, profile, name, description, sizeBytes, maxSpeakers } =
+        speaker;
+      const behavior = {
+        ...parakeet,
+        id: profile,
+        name,
+        description,
+        maxSpeakers,
+      };
+      models.push({
+        ...base,
+        id,
+        name,
+        description,
+        sizeBytes,
+        recommended: maxSpeakers === 8,
+        profile,
+        behavior,
+        contracts: [
+          {
+            role: Role.Diarization,
+            compatibilityProfile: CompatibilityID.NeMoSpeechV1,
+            modelProfile: profile,
+            behavior,
+          },
+        ],
+      });
+    }
+  }
   if (combined) {
     const magpie: Profile = {
       ...parakeet,
@@ -278,7 +337,8 @@ export function createRuntimeFixture(
         version: "0.1.0",
         models: models.map((m) => ({
           ...m,
-          installed: !(combined && m.id === "magpie-tts"),
+          installed:
+            !(combined && m.id === "magpie-tts") && !m.behavior?.maxSpeakers,
         })),
       },
     };
@@ -449,10 +509,12 @@ export function createRuntimeFixture(
       const row = old ?? initial(instance);
       row.status.selectedModel = instance.model;
       row.status.selectedSpeechModel = instance.speechModel;
+      row.status.selectedDiarizationModel = instance.diarizationModel;
       if (
         old &&
         (old.instance.model !== instance.model ||
-          old.instance.speechModel !== instance.speechModel)
+          old.instance.speechModel !== instance.speechModel ||
+          old.instance.diarizationModel !== instance.diarizationModel)
       ) {
         row.status.state = "stopped";
         row.activeModel = "";

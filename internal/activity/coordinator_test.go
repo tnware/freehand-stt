@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 func result(t *testing.T, done <-chan error) error {
@@ -13,7 +15,7 @@ func result(t *testing.T, done <-chan error) error {
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("admission did not settle")
 		return nil
 	}
@@ -124,7 +126,7 @@ func TestCloseWakesWaitersWithoutWaitingForPreemption(t *testing.T) {
 	}()
 	select {
 	case <-entered:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		release()
 		t.Fatal("preemption not reached")
 	}

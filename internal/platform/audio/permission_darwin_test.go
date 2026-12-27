@@ -7,6 +7,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 func TestMicrophoneRequestCanceledBeforeNativeAccess(t *testing.T) {
@@ -25,7 +27,7 @@ func TestMicrophoneRequestTransitionsAndTerminates(t *testing.T) {
 				requests++
 				state = "authorized"
 				return true
-			}, time.Second)
+			}, testwait.Limit)
 			if (initial == "authorized" || initial == "not-determined") != (err == nil) {
 				t.Fatalf("request = %v", err)
 			}
@@ -57,14 +59,14 @@ func TestMicrophoneRequestCancellationDuringPrompt(t *testing.T) {
 	err := requestMicrophoneAuthorization(ctx, func() string { return "not-determined" }, func() bool {
 		cancel()
 		return true
-	}, time.Second)
+	}, testwait.Limit)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("request = %v, want cancellation", err)
 	}
 }
 
 func TestMicrophoneRequestFailsClosedWithoutUsageDescription(t *testing.T) {
-	err := requestMicrophoneAuthorization(context.Background(), func() string { return "not-determined" }, func() bool { return false }, time.Second)
+	err := requestMicrophoneAuthorization(context.Background(), func() string { return "not-determined" }, func() bool { return false }, testwait.Limit)
 	if err == nil {
 		t.Fatal("request accepted missing usage description")
 	}

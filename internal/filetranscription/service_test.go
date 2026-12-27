@@ -16,6 +16,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -180,7 +181,7 @@ func TestCancellationOwnsLatePostProcessingSuccess(t *testing.T) {
 	transcripts := history.NewStore(true, nil)
 	service := NewService(
 		settings.Source(func() config.Settings { return cfg }),
-		settings.ProfileSource(func() (settings.RequestProfile, error) {
+		settings.FileProfileSource(func(bool) (settings.RequestProfile, error) {
 			return settings.RequestProfile{Settings: cfg}, nil
 		}),
 		inference.NewWithHTTPClient(server.Client()),
@@ -201,7 +202,7 @@ func TestCancellationOwnsLatePostProcessingSuccess(t *testing.T) {
 	}
 	select {
 	case <-processor.started:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("post-processing did not start")
 	}
 	service.fileMu.Lock()
@@ -213,7 +214,7 @@ func TestCancellationOwnsLatePostProcessingSuccess(t *testing.T) {
 	close(processor.release)
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("cancelled transcription did not finish")
 	}
 

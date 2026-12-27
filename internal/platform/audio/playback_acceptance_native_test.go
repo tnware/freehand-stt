@@ -7,6 +7,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 // This opt-in check exercises the real output device with silence only.
@@ -48,7 +50,7 @@ func TestNativePlaybackSeek(t *testing.T) {
 	if err := player.Play(); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(testwait.Limit)
 	for {
 		if _, _, done := player.Position(); done {
 			break

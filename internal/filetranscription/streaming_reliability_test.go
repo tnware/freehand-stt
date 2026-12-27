@@ -13,6 +13,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -65,7 +66,7 @@ func TestFileStreamingFailureNeverAutomaticallyResubmits(t *testing.T) {
 			})})
 			transcripts := history.NewStore(true, nil)
 			input := &processingInput{}
-			service := NewService(settings.Source(func() config.Settings { return cfg }), settings.ProfileSource(func() (settings.RequestProfile, error) {
+			service := NewService(settings.Source(func() config.Settings { return cfg }), settings.FileProfileSource(func(bool) (settings.RequestProfile, error) {
 				return settings.RequestProfile{Settings: cfg}, nil
 			}), client, postprocess.New(client, nil), transcripts, input, nil, nil, nil, nil, nil)
 			t.Cleanup(func() { _ = service.ServiceShutdown() })
@@ -82,7 +83,7 @@ func TestFileStreamingFailureNeverAutomaticallyResubmits(t *testing.T) {
 				go func() { service.workers.Wait(); close(done) }()
 				select {
 				case <-done:
-				case <-time.After(3 * time.Second):
+				case <-time.After(testwait.Limit):
 					t.Fatal("transcription did not finish")
 				}
 			}

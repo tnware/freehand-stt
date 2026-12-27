@@ -55,7 +55,7 @@ func (s *Service) RetryConfiguration() (result SettingsDTO, err error) {
 		return SettingsDTO{}, err
 	}
 	reservation.Finish(true)
-	s.publishSettingsChange(old, next, result)
+	s.publishRecoveredSettings(old, next, result)
 	s.log().Info("settings recovery completed",
 		"duration_ms", time.Since(started).Milliseconds(),
 		"outcome", "reloaded",
@@ -95,7 +95,7 @@ func (s *Service) ResetConfiguration() (result SettingsDTO, err error) {
 		return SettingsDTO{}, err
 	}
 	reservation.Finish(true)
-	s.publishSettingsChange(old, next, result)
+	s.publishRecoveredSettings(old, next, result)
 	s.log().Info("settings recovery completed", "duration_ms", time.Since(started).Milliseconds(), "outcome", "reset")
 	return result, nil
 }

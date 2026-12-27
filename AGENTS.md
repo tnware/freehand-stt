@@ -38,7 +38,14 @@ This file holds rules only. Look up current behavior, versions, and supported mo
 
 - Svelte 5 runes only. Run the Svelte autofixer on each edited `.svelte` file.
 - One main window with a left sidebar: no right sidebar, no menu inside a menu, no separate settings window.
-- Tests check behavior, not wording.
+
+## Tests
+
+- **Test what the app does.** Never compare message or label wording, and never read our own source, workflow, or config files to check they contain certain text. The one exception is a safety or release rule nothing else can catch.
+- **Never make speed decide a pass.** No short limits and no "finished within N seconds". Wait for the result with `internal/testwait`; its limit only stops a hang. A test that needs a timeout to expire uses `testing/synctest`.
+- **Don't depend on the disk or the machine.** Database tests open the store with `storage.ForTests`. Don't start the Go compiler or another program when a function call would do.
+- **One test per behavior, run once.** Before adding a test, look for one to extend. Don't run system-independent tests again on Windows and Mac.
+- **A test that fails at random is a bug.** Fix or delete it before merging anything else; re-running until it passes is not a fix.
 
 ## Before a pull request
 

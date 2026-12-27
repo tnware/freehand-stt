@@ -8,6 +8,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/dictation"
 	nativeoverlay "github.com/tnware/freehand-stt/internal/platform/overlay"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -132,10 +133,7 @@ func TestServiceOwnsNativeLifecycleAndPreservesRunMetadata(t *testing.T) {
 
 	settings.OverlayEnabled = false
 	ApplySettings(service, settings)
-	deadline := time.Now().Add(time.Second)
-	for created[0].closes != 1 && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, "created[0].closes == 1", func() bool { return created[0].closes == 1 })
 	if created[0].closes != 1 {
 		t.Fatalf("disabled overlay close count = %d", created[0].closes)
 	}

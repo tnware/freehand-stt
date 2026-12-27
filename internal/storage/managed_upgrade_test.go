@@ -19,7 +19,7 @@ func TestManagedUpgradePreservesManualState(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		t.Run(fmt.Sprint(enabled), func(t *testing.T) {
 			s := testStore(t)
-			db, err := openDatabase(s.path, "rwc")
+			db, err := s.openDatabase(s.path, "rwc")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -62,6 +62,9 @@ func TestManagedUpgradePreservesManualState(t *testing.T) {
 			}
 			if got.LiveInsert {
 				t.Fatal("upgrade enabled live insertion for an existing user")
+			}
+			if got.ManagedRuntimes[0].DiarizationModel != "" {
+				t.Fatal("upgrade opted an existing installation into speaker identification")
 			}
 			if got.Language != "fr" || got.VoiceTranscription.Language != "de" {
 				t.Fatal("task languages lost")

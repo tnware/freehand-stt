@@ -13,6 +13,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/compatibility"
 	"go.tnw.sh/freehand/inference"
 )
@@ -55,7 +56,7 @@ func TestProviderFileWorkflowSelectionAndPartialRecovery(t *testing.T) {
 			})})
 			input := &processingInput{}
 			transcripts := history.NewStore(true, nil)
-			service := NewService(settings.Source(func() config.Settings { return cfg }), settings.ProfileSource(func() (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }), client, postprocess.New(client, nil), transcripts, input, nil, nil, nil, nil, nil)
+			service := NewService(settings.Source(func() config.Settings { return cfg }), settings.FileProfileSource(func(bool) (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }), client, postprocess.New(client, nil), transcripts, input, nil, nil, nil, nil, nil)
 			t.Cleanup(func() { service.ServiceShutdown() })
 			path := filepath.Join(t.TempDir(), "sample.wav")
 			if err := os.WriteFile(path, []byte("RIFF audio"), 0600); err != nil {
@@ -71,7 +72,7 @@ func TestProviderFileWorkflowSelectionAndPartialRecovery(t *testing.T) {
 			go func() { service.workers.Wait(); close(done) }()
 			select {
 			case <-done:
-			case <-time.After(3 * time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatal("file job did not finish")
 			}
 			status := service.CurrentFileTranscription()

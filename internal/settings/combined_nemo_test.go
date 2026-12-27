@@ -25,6 +25,9 @@ func TestCombinedNeMoCapturesRoleSpecificEndpoint(t *testing.T) {
 	WithManagedRuntimes(func(instance managedruntime.Instance, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
 		model := instance.ModelForRole(role)
 		contract, err := managedruntime.Qualify(instance.Provider, model, role)
+		if role == compatibility.Transcription {
+			contract.Behavior.Capabilities.FileDiarization = false
+		}
 		return managedruntime.ResolvedEndpoint{InstanceID: instance.ID, Provider: instance.Provider, CatalogModel: model, Generation: 3, BaseURL: "http://127.0.0.1:43210/v1", Model: "loaded-" + model, Contract: contract}, err
 	}, nil)(s)
 	speech, err := TextToSpeechProfiles(s).Capture()

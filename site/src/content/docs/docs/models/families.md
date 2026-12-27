@@ -20,6 +20,7 @@ The families below also include models that require a service you manage yoursel
 | Whisper, Distil-Whisper | Speaches, whisper.cpp, compatible transcription servers | Generic |
 | Nemotron 3.5 streaming | NeMo-Speech.cpp | [Nemotron](../nemotron/) |
 | Parakeet TDT v3 | NeMo-Speech.cpp | [Parakeet TDT v3](../parakeet/) |
+| Nemotron 3 Diarization, Streaming Sortformer v2 | NeMo-Speech.cpp | None to choose. They add [speaker labels](../../backends/nemo-speech/#speaker-labels) to Nemotron or Parakeet |
 | Qwen3-ASR | llama.cpp, vLLM | [Qwen3-ASR](../qwen3-asr/) |
 | Cohere Transcribe | vLLM | [Cohere Transcribe](../cohere-transcribe/) |
 | Voxtral Mini 4B Realtime | llama.cpp, vLLM | [Voxtral Mini Realtime](../voxtral-realtime/) |

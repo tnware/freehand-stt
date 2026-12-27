@@ -47,6 +47,7 @@ export function managedConnectionMetadata(
       row?.instance.model,
       row?.instance.speechModel,
       row?.instance.cleanupModel,
+      row?.instance.diarizationModel,
       row?.status.operation?.id,
       starting,
       stopping,

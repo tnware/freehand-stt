@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 type restartPlayer struct {
@@ -83,7 +85,7 @@ func prepareRestart(t *testing.T, phase Phase, player *restartPlayer) (*Service,
 
 func awaitRestartPhase(t *testing.T, statuses <-chan Status, phase Phase) Status {
 	t.Helper()
-	timer := time.NewTimer(time.Second)
+	timer := time.NewTimer(testwait.Limit)
 	defer timer.Stop()
 	for {
 		select {

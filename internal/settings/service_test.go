@@ -11,6 +11,7 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/compatibility"
 )
 
@@ -573,12 +574,12 @@ func TestSaveSettingsPublishesAfterReleasingTheTransaction(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("settings callback deadlocked on the transaction lock")
 	}
 	select {
 	case <-published:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("settings callback did not publish")
 	}
 }

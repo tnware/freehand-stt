@@ -40,7 +40,9 @@ func TestAbruptProcessRecovery(t *testing.T) {
 	}
 	for _, mode := range []string{"save", "upgrade", "initialize"} {
 		t.Run(mode, func(t *testing.T) {
-			s := testStore(t)
+			// The app's own settings, not ForTests: this is about surviving a crash.
+			s := newStore(filepath.Join(t.TempDir(), "freehand.db"), &memoryVault{values: map[string]string{}})
+			defer s.Close()
 			if mode != "initialize" {
 				v := loadStore(t, s)
 				v.Language = "ja"

@@ -3,8 +3,8 @@ package main
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -28,11 +28,8 @@ func TestReleaseCheckAcceptsCRLFWithoutHidingStaleMetadata(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	check := func() ([]byte, error) {
-		return exec.Command("go", "run", ".", "-root", root, "check").CombinedOutput()
-	}
-	if output, err := check(); err != nil {
-		t.Fatalf("CRLF checkout must pass release check: %v\n%s", err, output)
+	if err := run(root, "check"); err != nil {
+		t.Fatalf("CRLF checkout must pass release check: %v", err)
 	}
 	path := filepath.Join(root, "build", "darwin", "Info.plist")
 	data, err := os.ReadFile(path)
@@ -43,7 +40,7 @@ func TestReleaseCheckAcceptsCRLFWithoutHidingStaleMetadata(t *testing.T) {
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if output, err := check(); err == nil || !bytes.Contains(output, []byte("Info.plist")) {
-		t.Fatalf("stale identity must still fail: %v\n%s", err, output)
+	if err := run(root, "check"); err == nil || !strings.Contains(err.Error(), "Info.plist") {
+		t.Fatalf("stale identity must still fail: %v", err)
 	}
 }

@@ -6,7 +6,10 @@
   import { Switch } from "$lib/components/ui/switch";
   import RuntimeStatus from "$lib/components/common/RuntimeStatus.svelte";
   import { Role } from "$bindings/compatibility";
-  import { runtimeModelFor, runtimePresentation } from "$lib/utils/managedRuntime";
+  import {
+    runtimeModelFor,
+    runtimePresentation,
+  } from "$lib/utils/managedRuntime";
   import type { Session } from "$lib/stores/session.svelte";
   import { Purpose } from "$bindings/savedconnection";
   import { FileTranscriptionPhase } from "$lib/state";
@@ -138,11 +141,14 @@
       id: "processing" as const,
       label: "Cleanup",
       name: "Transcript cleanup settings",
-      value: !settings.postProcessing.enabled
-        ? "Off"
-        : settings.savedConnections.selected?.cleanup
-          ? "On"
-          : "Not set up",
+      value:
+        workflow === "file" && session.files.labelSpeakers
+          ? "Off for speakers"
+          : !settings.postProcessing.enabled
+            ? "Off"
+            : settings.savedConnections.selected?.cleanup
+              ? "On"
+              : "Not set up",
     };
     const vocabulary = {
       id: "vocabulary" as const,
@@ -151,11 +157,7 @@
       value: vocabularyValue,
     };
     if (workflow === "tts") return [];
-    if (workflow === "file")
-      return [
-        cleanup,
-        vocabulary,
-      ];
+    if (workflow === "file") return [cleanup, vocabulary];
     return [
       {
         id: "audio" as const,
@@ -294,6 +296,7 @@
               disabled={controlsDisabled ||
                 session.files.selectionBusy ||
                 fileWorking ||
+                session.files.labelSpeakers ||
                 session.files.status.streamingUnavailable}
               aria-label="Stream partial results"
             />

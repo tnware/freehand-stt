@@ -21,6 +21,7 @@ export function runtimeModelGroups(
       roles: [Role.Transcription, Role.Realtime],
     },
     { id: "speech", label: "Text to speech", roles: [Role.Speech] },
+    { id: "diarization", label: "Speaker labels", roles: [Role.Diarization] },
     { id: "cleanup", label: "Cleanup", roles: [Role.PostProcessing] },
   ];
   const buckets = new Map<string, Model[]>();

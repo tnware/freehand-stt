@@ -11,6 +11,7 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"go.tnw.sh/freehand/inference"
 )
@@ -33,7 +34,7 @@ func TestShutdownIncludesAdmittedFileWorkerBeforeStartPublication(t *testing.T) 
 	entered, gate := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	release := func() { once.Do(func() { close(gate) }) }
-	service := NewService(source, func() (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }, client, nil, nil, nil, nil, func(status FileTranscriptionStatus) {
+	service := NewService(source, func(bool) (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }, client, nil, nil, nil, nil, func(status FileTranscriptionStatus) {
 		if status.Phase == FileTranscriptionUploading {
 			close(entered)
 			<-gate
@@ -55,7 +56,7 @@ func TestShutdownIncludesAdmittedFileWorkerBeforeStartPublication(t *testing.T) 
 	go func() { start <- service.StartFileTranscription(false) }()
 	select {
 	case <-entered:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("start publication was not reached")
 	}
 	shutdown := make(chan error, 1)
@@ -66,7 +67,7 @@ func TestShutdownIncludesAdmittedFileWorkerBeforeStartPublication(t *testing.T) 
 	service.lifecycleMu.Unlock()
 	select {
 	case <-root.Done():
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("shutdown did not cancel root")
 	}
 	select {
@@ -81,7 +82,7 @@ func TestShutdownIncludesAdmittedFileWorkerBeforeStartPublication(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-		case <-time.After(time.Second):
+		case <-time.After(testwait.Limit):
 			t.Fatal("admitted worker did not drain")
 		}
 	}

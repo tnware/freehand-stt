@@ -171,6 +171,7 @@
   // A new leading result resets presentation in both history views. Updates to
   // the same result (including cleanup) preserve the reader's manual choices.
   const newestID = $derived(live ? undefined : entries[0]?.id);
+  let wordsOnlyID = $state<number>();
   let disclosure = $derived<{ open: number[]; comparing: number[] }>({
     open: newestID === undefined ? [] : [newestID],
     comparing: [],
@@ -363,11 +364,17 @@
       {#each entries as entry (entry.id)}
         {const isExpanded = $derived(reader || expanded(entry.id))}
         {const hasCleaned = $derived(hasProcessedTranscript(entry))}
-        {const isComparing =
-          $derived(isExpanded && hasCleaned && disclosure.comparing.includes(entry.id))}
-        {const finalVersion = $derived(hasCleaned
-          ? HistoryTextVersion.HistoryTextProcessed
-          : HistoryTextVersion.HistoryTextFinal)}
+        {const wordsOnly = $derived(entry.speakerLabels && wordsOnlyID === entry.id)}
+        {const isComparing = $derived(
+          isExpanded && hasCleaned && disclosure.comparing.includes(entry.id),
+        )}
+        {const finalVersion = $derived(
+          wordsOnly
+            ? HistoryTextVersion.HistoryTextRaw
+            : hasCleaned
+              ? HistoryTextVersion.HistoryTextProcessed
+              : HistoryTextVersion.HistoryTextFinal,
+        )}
         {#snippet entryHeading()}
           <span
             class={cn(
@@ -455,7 +462,16 @@
                 {@render entryHeading()}
               </button>
             {/if}
-            {#if hasCleaned}
+            {#if entry.speakerLabels && isExpanded}
+              <Button
+                variant="ghost"
+                size="xs"
+                class="mr-2"
+                onclick={() => (wordsOnlyID = wordsOnly ? undefined : entry.id)}
+              >
+                {wordsOnly ? "Show speakers" : "Words only"}
+              </Button>
+            {:else if hasCleaned}
               <Button
                 variant="ghost"
                 size="xs"
@@ -582,7 +598,10 @@
                 </div>
               {:else}
                 <TranscriptText
-                  content={{ key: String(entry.id), text: entry.text }}
+                  content={{
+                    key: wordsOnly ? `${entry.id}:raw` : String(entry.id),
+                    text: wordsOnly ? entry.rawText : entry.text,
+                  }}
                   label={`Transcript from ${completedDateTime(entry.completedAt)}`}
                   class="reading-text mt-2.5"
                 />
@@ -618,7 +637,11 @@
                 class="content-meta flex min-w-0 flex-1 items-center gap-1.5 tabular-nums"
               >
                 <span class="shrink-0"
-                  >{characterLabel(entry.characterCount)}</span
+                  >{characterLabel(
+                    wordsOnly
+                      ? Array.from(entry.rawText).length
+                      : entry.characterCount,
+                  )}</span
                 >
                 <span class="shrink-0" aria-hidden="true">·</span>
                 <span class="max-w-48 truncate" title={sourceMetadata(entry)}
@@ -635,8 +658,16 @@
                       disabled={!ttsAvailable}
                       label={preparing?.historyID === entry.id
                         ? "Preparing speech for this transcript"
-                        : "Listen to transcript"}
-                      onclick={() => onListen(entry.id, finalVersion)}
+                        : entry.speakerLabels
+                          ? "Listen to the original words"
+                          : "Listen to transcript"}
+                      onclick={() =>
+                        onListen(
+                          entry.id,
+                          entry.speakerLabels
+                            ? HistoryTextVersion.HistoryTextRaw
+                            : finalVersion,
+                        )}
                     >
                       {#if preparing?.historyID === entry.id}
                         <LoaderCircleIcon

@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 func TestRecorderLiveTypingLifecycle(t *testing.T) {
@@ -22,7 +23,7 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 					return
 				}
 				defer conn.CloseNow()
-				ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+				ctx, cancel := context.WithTimeout(r.Context(), testwait.Limit)
 				defer cancel()
 				send := func(s string) { _ = conn.Write(ctx, websocket.MessageText, []byte(s)) }
 				send(`{"type":"session.created","session":{"model":"fixture"}}`)
@@ -109,7 +110,7 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 			}
 			waitStatus := func(want func(Status) bool) Status {
 				t.Helper()
-				timer := time.NewTimer(2 * time.Second)
+				timer := time.NewTimer(testwait.Limit)
 				defer timer.Stop()
 				for {
 					select {
@@ -155,7 +156,7 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 			if queued {
 				select {
 				case <-p.foregroundEntered:
-				case <-time.After(time.Second):
+				case <-time.After(testwait.Limit):
 					t.Fatal("validation did not start")
 				}
 			}

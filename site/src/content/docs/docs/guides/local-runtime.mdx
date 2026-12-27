@@ -17,7 +17,7 @@ An engine is the program that runs a model. Freehand installs the right one.
 
 | Engine | Use it for | Supported computers |
 | --- | --- | --- |
-| **NeMo-Speech.cpp** | Nemotron live/completed transcription, Parakeet completed transcription, optional MagpieTTS speech | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
+| **NeMo-Speech.cpp** | Nemotron live/completed transcription, Parakeet completed transcription, optional speaker labels and MagpieTTS speech | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
 | **whisper.cpp** | Whisper completed transcription | Windows 11 x64 |
 | **llama.cpp** | Qwen3-ASR completed transcription, Voxtral live dictation, S1-mini English transcript cleanup | Windows 11 x64; macOS 13.3+ on Apple Silicon or Intel |
 
@@ -29,7 +29,7 @@ serving belong in a [manually managed service](../connect-a-server/).
 :::
 
 Different runtimes can run together, with one installation and one process per
-runtime. NeMo can load one transcription model and optional MagpieTTS together.
+runtime. NeMo can load one transcription model with one optional speaker model and MagpieTTS.
 llama.cpp can load one transcription model and S1-mini together.
 Each task makes its own choice; your servers stay saved, and a local
 failure never silently sends work to a remote server.
@@ -87,6 +87,30 @@ cancellation behavior.
 Audio file makes its own choice. Choose NeMo there to share its selected
 transcription model, or keep a server. Files use completed requests.
 Turning realtime off in Voice keeps the same model.
+
+## Add speaker labels
+
+1. Set up Nemotron or Parakeet in **Local models → NeMo-Speech.cpp**.
+   Update an older engine to v0.4.0 before adding the speaker model.
+2. Find a speaker model in the model list and choose **Download and use**,
+   or **Use** if already downloaded. **Nemotron 3 Diarization** is recommended.
+   The shared engine restarts to load it alongside transcription.
+3. In [Audio file](../audio-files/#label-speakers-in-a-recording), choose
+   the local transcription model and turn on **Label speakers** for a file.
+
+| Speaker model | Speakers per recording | Download |
+| --- | --- | --- |
+| [Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) | Up to eight | About 107 MB |
+| [Streaming Sortformer v2](https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2) | Up to four | About 147 MB |
+
+NeMo loads one speaker model at a time. Choosing the other one replaces it and
+keeps your transcription and speech models. If the download fails or you cancel,
+Freehand goes back to the earlier speaker model. A model you already chose stays
+selected until you change it.
+
+To stop labelling speakers, stop NeMo and choose **Turn off** on the speaker
+model's row. The downloaded files stay on disk until you delete the model.
+Restart NeMo to resume using the other models.
 
 ## Local speech with MagpieTTS
 

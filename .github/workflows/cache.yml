@@ -128,3 +128,17 @@ jobs:
           for arch in arm64 amd64; do
             GOARCH="$arch" go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -extldflags=-mmacosx-version-min=13.0" -o "$RUNNER_TEMP/freehand-$arch" .
           done
+
+  # The website is only built on main at a release, too rarely to keep its cache.
+  fill-site:
+    name: site (ubuntu-latest)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-go
+        with:
+          scope: site
+          save: 'true'
+      - run: go test -run '^$' ./build/scripts/compatibility

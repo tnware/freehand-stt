@@ -8,6 +8,8 @@
   import XIcon from "@lucide/svelte/icons/x";
   import TooltipButton from "$lib/components/ui/button/TooltipButton.svelte";
   import { Button } from "$lib/components/ui/button";
+  import { Switch } from "$lib/components/ui/switch";
+  import { Label } from "$lib/components/ui/label";
   import FeedbackDetails from "$lib/components/common/FeedbackDetails.svelte";
   import WorkflowSettingsButton from "./WorkflowSettingsButton.svelte";
   import {
@@ -23,6 +25,7 @@
     clearing = false,
     blocked = "",
     resettingStreaming = false,
+    labelSpeakers = $bindable(false),
     onStartRuntime,
     onChoose,
     onStart,
@@ -41,6 +44,7 @@
     clearing?: boolean;
     blocked?: string;
     resettingStreaming?: boolean;
+    labelSpeakers?: boolean;
     /** Present when the selected local model only needs starting. */
     onStartRuntime?: () => void;
     onChoose: () => void;
@@ -55,6 +59,7 @@
     stage?: boolean;
   } = $props();
 
+  const uid = $props.id();
   const hasFile = $derived(
     status.phase !== FileTranscriptionPhase.FileTranscriptionEmpty,
   );
@@ -83,6 +88,11 @@
   // Details keeps the exact error; this line is for deciding what to do next.
   const failure = $derived.by(() => {
     const code = /^http \((\d{3})\)/.exec(status.message ?? "")?.[1];
+    // Servers refuse an overlong or unreadable file with 400.
+    if (code === "400")
+      return status.diarizationRequested
+        ? "The server refused this file (400). It may be too long, or no speaker model is loaded."
+        : "The server refused this file (400). It may be too long or in a format the server can't read.";
     if (code) return `The server answered with an error (${code}).`;
     return status.message || "The endpoint did not return a transcript.";
   });
@@ -166,12 +176,23 @@
     </div>
 
     <div class="transport-actions">
+      {#if hasFile && status.diarizationAvailable && !working}
+        <div class="mr-2 flex items-center gap-2">
+          <Switch
+            id={`${uid}-speakers`}
+            bind:checked={labelSpeakers}
+            disabled={busy || !!blocked}
+            aria-describedby={labelSpeakers ? `${uid}-speaker-hint` : undefined}
+          />
+          <Label for={`${uid}-speakers`}>Label speakers</Label>
+        </div>
+      {/if}
       {#if showSettings}<WorkflowSettingsButton
           label="Audio file settings"
           disabled={optionsDisabled}
           onclick={onOpenSettings}
         />{/if}
-      {#if status.streamingUnavailable && !status.streamingProfileUnavailable && !working}
+      {#if status.streamingUnavailable && !status.streamingProfileUnavailable && !working && !labelSpeakers}
         <Button
           variant="ghost"
           size="sm"
@@ -227,6 +248,14 @@
     </div>
   </div>
 
+  {#if labelSpeakers && !working && status.diarizationAvailable}
+    <p class="content-meta" id={`${uid}-speaker-hint`}>
+      {completed && status.speakerRevision
+        ? "Transcribing again replaces this result and its speaker edits."
+        : "Get the complete transcript with editable speaker names. Streaming and cleanup are off for this request."}
+    </p>
+  {/if}
+
   {#if failed}
     <div
       class="flex items-start justify-between gap-2 text-xs text-destructive"
@@ -246,7 +275,10 @@
   {:else if status.message || (blocked && hasFile)}
     <!-- The transcript below says the same thing once it has arrived. -->
     <p
-      class={completed && status.transcript && !blocked
+      class={completed &&
+      status.transcript &&
+      !blocked &&
+      !(status.diarizationRequested && !status.speakerRevision)
         ? "sr-only"
         : "content-meta"}
       role="status"
@@ -271,7 +303,7 @@
     </div>
   {/if}
 
-  {#if status.streamingNotice && !status.streamingProfileUnavailable}
+  {#if status.streamingNotice && !status.streamingProfileUnavailable && !labelSpeakers}
     <p class="content-meta">
       {status.streamingNotice}
     </p>

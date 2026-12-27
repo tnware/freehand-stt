@@ -13,6 +13,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"go.tnw.sh/freehand/inference"
 )
@@ -109,7 +110,7 @@ func startCompletionService(t *testing.T, service *Service) context.CancelFunc {
 
 func waitForServiceState(t *testing.T, service *Service, want State) Status {
 	t.Helper()
-	deadline := time.NewTimer(time.Second)
+	deadline := time.NewTimer(testwait.Limit)
 	defer deadline.Stop()
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()
@@ -153,13 +154,13 @@ func TestStopRecordingReturnsAfterCaptureWhileCompletionContinues(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(250 * time.Millisecond):
+	case <-time.After(testwait.Limit):
 		releaseOnce.Do(func() { close(releaseRequest) })
 		t.Fatal("StopRecording remained blocked on remote transcription")
 	}
 	select {
 	case <-requestStarted:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("managed completion did not start transcription")
 	}
 	if status := service.CurrentStatus(); status.State != Transcribing || platform.insertion() != "" {
@@ -211,7 +212,7 @@ func TestCancelStopsManagedCompletion(t *testing.T) {
 	}
 	select {
 	case <-requestStarted:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("managed completion did not start transcription")
 	}
 	if err := service.Cancel(); err != nil {
@@ -219,7 +220,7 @@ func TestCancelStopsManagedCompletion(t *testing.T) {
 	}
 	select {
 	case <-requestCancelled:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("managed completion request was not cancelled")
 	}
 	if status := service.CurrentStatus(); status.State != Idle || platform.insertion() != "" {
@@ -254,7 +255,7 @@ func TestServiceShutdownWaitsForTheManagedCompletionWorker(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("shutdown did not finish after the managed worker")
 	}
 	if service.scheduleCompletion(func() {}) {

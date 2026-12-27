@@ -3,6 +3,7 @@
 package overlay
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -102,28 +103,19 @@ func TestEveryAnchorKeepsTheVisibleBodyInsideTheMonitorWorkArea(t *testing.T) {
 	}
 }
 
-func TestDetailedCopyUsesOnlyFixedOperationalLabels(t *testing.T) {
-	for kind, want := range map[OverlayKind]string{
-		OverlayRecordingSpeech:    "Listening",
-		OverlayRecordingSilence:   "Silence detected",
-		OverlayRecordingCountdown: "Silence countdown",
-		OverlayTranscribing:       "Transcribing",
-		OverlayPostProcessing:     "Cleaning up",
-		OverlayReady:              "Ready",
-		OverlayCopyRequired:       "Copy required",
-		OverlayFailed:             "Something went wrong",
-		OverlayCancelling:         "Cancelling",
-	} {
-		view := resolveOverlayView(OverlayStatus{Kind: kind})
-		phase, instruction := overlayPhaseText(view)
-		if phase != want || instruction == "" {
-			t.Errorf("kind %d copy = %q / %q, want phase %q", kind, phase, instruction, want)
+func TestDetailedOverlayDistinguishesEveryPhase(t *testing.T) {
+	seen := map[string]OverlayKind{}
+	for _, kind := range []OverlayKind{OverlayRecordingSpeech, OverlayRecordingSilence, OverlayRecordingCountdown, OverlayTranscribing, OverlayPostProcessing, OverlayReady, OverlayCopyRequired, OverlayFailed, OverlayCancelling} {
+		phase, instruction := overlayPhaseText(resolveOverlayView(OverlayStatus{Kind: kind}))
+		if other, exists := seen[phase]; exists || phase == "" || instruction == "" {
+			t.Errorf("kind %d shows %q / %q, also used by kind %d", kind, phase, instruction, other)
 		}
+		seen[phase] = kind
 	}
-	if got := recordingInstruction(OverlayRecordingHold); got != "Release the shortcut to finish" {
-		t.Fatalf("hold instruction = %q", got)
+	if recordingInstruction(OverlayRecordingHold) == recordingInstruction(OverlayRecordingToggle) {
+		t.Error("hold and toggle recordings give the same instruction")
 	}
-	if got := formatOverlayElapsed(overlayView{StartedAt: time.Unix(100, 0)}, time.Unix(165, 0)); got != "1:05 elapsed" {
-		t.Fatalf("elapsed label = %q", got)
+	if got := formatOverlayElapsed(overlayView{StartedAt: time.Unix(100, 0)}, time.Unix(165, 0)); !strings.HasPrefix(got, "1:05") {
+		t.Errorf("elapsed label = %q", got)
 	}
 }

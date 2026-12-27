@@ -69,6 +69,20 @@ const connection: Connection = {
 };
 
 describe("runtime connection model readiness", () => {
+  it("checks the speaker model only when selected", () => {
+    const live = status(true, true);
+    live.models!.push(model("speakers", false));
+    const selected = { ...instance, diarizationModel: "speakers" };
+    expect(runtimeConnectionModels(instance, live).downloaded).toBe(true);
+    expect(runtimeConnectionModels(selected, live)).toMatchObject({
+      downloaded: false,
+      summary: "Speaker model not downloaded",
+      diarization: { id: "speakers", missing: true },
+    });
+    live.models![2].installed = true;
+    expect(runtimeConnectionModels(selected, live).downloaded).toBe(true);
+  });
+
   it.each([
     [false, true],
     [true, false],

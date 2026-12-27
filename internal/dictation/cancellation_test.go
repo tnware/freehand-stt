@@ -9,6 +9,7 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/insertion"
+	"github.com/tnware/freehand-stt/internal/testwait"
 )
 
 // Authorization waits for the recording context, not a test-controlled release.
@@ -57,7 +58,7 @@ func TestCancelInterruptsCaptureAuthorization(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-			case <-time.After(time.Second):
+			case <-time.After(testwait.Limit):
 				t.Fatal("Cancel did not interrupt microphone authorization")
 			}
 			if err := <-startDone; !errors.Is(err, context.Canceled) {
@@ -138,7 +139,7 @@ func TestCancelFencesStartBeforeRunPublication(t *testing.T) {
 
 func waitForCancelEpoch(t *testing.T, c *testRecorder, want uint64) {
 	t.Helper()
-	deadline := time.NewTimer(time.Second)
+	deadline := time.NewTimer(testwait.Limit)
 	defer deadline.Stop()
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()

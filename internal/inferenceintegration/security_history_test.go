@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/history"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -38,7 +39,7 @@ func securityClient(t *testing.T, status int, headers http.Header, body string, 
 			}
 		}
 		return &http.Response{StatusCode: status, Header: headers.Clone(), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
-	}), Timeout: 2 * time.Second})
+	}), Timeout: testwait.Limit})
 	return client
 }
 

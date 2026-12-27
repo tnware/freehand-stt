@@ -20,6 +20,9 @@ const fileStreamingUnavailableNotice = "This server can't show text as it arrive
 
 func ApplySettings(service *Service, cfg config.Settings) {
 	if service != nil {
+		if cfg.ManagedInstanceID != "" {
+			cfg = service.current()
+		}
 		service.refreshFileStreamingCapability(cfg)
 	}
 }
@@ -47,6 +50,7 @@ func connectionServer(requestedURL string) string {
 }
 
 func (s *Service) applyFileStreamingCapabilityLocked(status *FileTranscriptionStatus, cfg config.Settings) {
+	status.DiarizationAvailable = fileDiarizationAvailable(cfg)
 	reason := ""
 	if s.fileStreamingUnsupported != nil {
 		reason = s.fileStreamingUnsupported[fileStreamingKey(cfg)]

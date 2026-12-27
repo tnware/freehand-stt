@@ -15,6 +15,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -54,7 +55,7 @@ func TestCancellationDuringFailedProcessingFinalization(t *testing.T) {
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"text":"raw transcript"}`)), Request: r}, nil
 	})})
-	service := NewService(settings.Source(func() config.Settings { return cfg }), settings.ProfileSource(func() (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }), client, failure, transcripts, nil, nil, nil, nil, nil, nil)
+	service := NewService(settings.Source(func() config.Settings { return cfg }), settings.FileProfileSource(func(bool) (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }), client, failure, transcripts, nil, nil, nil, nil, nil, nil)
 	t.Cleanup(func() { unblock(); _ = service.ServiceShutdown() })
 	path := filepath.Join(t.TempDir(), "recording.wav")
 	if err := os.WriteFile(path, []byte("RIFF audio"), 0o600); err != nil {
@@ -68,7 +69,7 @@ func TestCancellationDuringFailedProcessingFinalization(t *testing.T) {
 	}
 	select {
 	case <-failure.entered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("processing did not reach finalization")
 	}
 	if err := service.CancelFileTranscription(); err != nil {
@@ -79,7 +80,7 @@ func TestCancellationDuringFailedProcessingFinalization(t *testing.T) {
 	go func() { service.workers.Wait(); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("cancelled run did not finish")
 	}
 	status := service.CurrentFileTranscription()

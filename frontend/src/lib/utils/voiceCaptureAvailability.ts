@@ -71,6 +71,7 @@ function startable(status: Status): boolean {
       status.selectedModel,
       status.selectedSpeechModel,
       status.selectedCleanupModel,
+      status.selectedDiarizationModel,
     ]
       .filter(Boolean)
       .every((id) =>

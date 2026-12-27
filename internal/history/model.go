@@ -182,6 +182,7 @@ type HistoryEntry struct {
 	ID                uint64                  `json:"id"`
 	Text              string                  `json:"text"`
 	RawText           string                  `json:"rawText"`
+	SpeakerLabels     bool                    `json:"speakerLabels,omitzero"`
 	ProcessedText     string                  `json:"processedText,omitempty"`
 	CompletedAt       time.Time               `json:"completedAt"`
 	CharacterCount    int                     `json:"characterCount"`
@@ -244,6 +245,14 @@ func boundedHistoryEntry(entry HistoryEntry) (HistoryEntry, bool) {
 	if bytes := historyEntryBytes(entry); bytes > 0 && bytes <= MaxHistoryBytes {
 		return entry, true
 	}
+	if entry.SpeakerLabels {
+		// Labels and the source transcript have independent byte costs. Keep
+		// the source alone if a large label expansion no longer fits.
+		entry.SpeakerLabels = false
+		entry.Text = entry.RawText
+		entry.CharacterCount = utf8.RuneCountInString(entry.Text)
+		return entry, entry.RawText != "" && historyEntryBytes(entry) <= MaxHistoryBytes
+	}
 	if entry.ProcessedText == "" || entry.RawText == "" {
 		return HistoryEntry{}, false
 	}
@@ -288,7 +297,11 @@ func (b *historyBuffer) discardAt(index int) {
 
 func historyEntryBytes(entry HistoryEntry) int {
 	details, _ := json.Marshal(entry.Details)
-	return len(entry.RawText) + len(entry.ProcessedText) + len(entry.ProcessingMessage) + len(details)
+	size := len(entry.RawText) + len(entry.ProcessedText) + len(entry.ProcessingMessage) + len(details)
+	if entry.SpeakerLabels {
+		size += len(entry.Text)
+	}
+	return size
 }
 
 func (b *historyBuffer) newestFirst() []HistoryEntry {

@@ -76,6 +76,46 @@ func (s *Store) Begin(text string, outcome HistoryOutcome, processing bool, comp
 	return s.nextID
 }
 
+// RetainSpeakerFile publishes a completed file once. The file service owns
+// timing and corrections. History retains only the two copyable versions.
+func (s *Store) RetainSpeakerFile(raw, labelled string, details HistoryRunDetails) uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || !s.enabled || raw == "" {
+		return 0
+	}
+	completed := time.Now().UTC()
+	details.Processing.DeliveredCharacters = utf8.RuneCountInString(raw)
+	FinalizeDetails(&details, completed, false)
+	s.nextID++
+	entry := HistoryEntry{
+		ID: s.nextID, Text: raw, RawText: raw, CompletedAt: completed,
+		Outcome: HistoryTranscribed, ProcessingStatus: HistoryProcessingNotRequested, Details: details,
+	}
+	if labelled != "" {
+		entry.Text = labelled
+		entry.SpeakerLabels = true
+	}
+	if !s.buffer.add(entry) {
+		return 0
+	}
+	return entry.ID
+}
+
+// UpdateSpeakerFile never creates an entry. Disabling, clearing, deleting or
+// evicting history remains authoritative even if the active file is edited.
+func (s *Store) UpdateSpeakerFile(id uint64, labelled string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || !s.enabled || id == 0 || labelled == "" {
+		return
+	}
+	s.buffer.update(id, func(entry *HistoryEntry) {
+		entry.Text = labelled
+		entry.SpeakerLabels = true
+	})
+}
+
 // FinalizeProcessing projects the shared cleanup decision into history. Return
 // the updated run details even when retention is disabled, absent or the entry
 // was removed while processing; retention must never control delivery policy.
@@ -166,10 +206,13 @@ func (s *Store) Delete(id uint64) error {
 
 func (s *Store) CopyEntry(id uint64) error { return s.CopyEntryVersion(id, HistoryTextFinal) }
 
-// Text returns one backend-owned transcript version for another native
-// capability. It is not exposed through Wails, so renderer code cannot turn
-// speech playback into an arbitrary text-to-audio bridge.
-func (s *Store) Text(id uint64, version HistoryTextVersion) (string, error) {
+// PlaybackText keeps local speaker names out of speech requests, including
+// when a renderer asks for the final version instead of the original words.
+func (s *Store) PlaybackText(id uint64, version HistoryTextVersion) (string, error) {
+	return s.text(id, version, true)
+}
+
+func (s *Store) text(id uint64, version HistoryTextVersion, playback bool) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -183,6 +226,9 @@ func (s *Store) Text(id uint64, version HistoryTextVersion) (string, error) {
 		switch version {
 		case HistoryTextFinal:
 			text = entry.Text
+			if playback && entry.SpeakerLabels {
+				text = entry.RawText
+			}
 		case HistoryTextRaw:
 			text = entry.RawText
 		case HistoryTextProcessed:
@@ -201,7 +247,7 @@ func (s *Store) Text(id uint64, version HistoryTextVersion) (string, error) {
 }
 
 func (s *Store) CopyEntryVersion(id uint64, version HistoryTextVersion) error {
-	text, err := s.Text(id, version)
+	text, err := s.text(id, version, false)
 	if err != nil {
 		return err
 	}

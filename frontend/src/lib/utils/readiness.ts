@@ -186,6 +186,15 @@ export function appReadiness(
     const view = runtimePresentation(runtime);
     const modelName =
       view.selected?.name ?? runtime?.selectedModel ?? "Local model";
+    const missingCompanion = [
+      { id: runtime?.selectedSpeechModel, name: "speech" },
+      { id: runtime?.selectedCleanupModel, name: "cleanup" },
+      { id: runtime?.selectedDiarizationModel, name: "speaker" },
+    ].find(
+      ({ id }) =>
+        id &&
+        !runtime?.models?.some((model) => model.id === id && model.installed),
+    );
     const setupDetail = !runtime
       ? "This model could not be found. Choose another."
       : !runtime.supported
@@ -198,21 +207,9 @@ export function appReadiness(
               ? "Set it up to continue."
               : !view.selected?.installed
                 ? "Download the selected model to continue."
-                : runtime.selectedSpeechModel &&
-                    !runtime.models?.some(
-                      (model) =>
-                        model.id === runtime.selectedSpeechModel &&
-                        model.installed,
-                    )
-                  ? "Download the selected speech model before starting."
-                  : runtime.selectedCleanupModel &&
-                      !runtime.models?.some(
-                        (model) =>
-                          model.id === runtime.selectedCleanupModel &&
-                          model.installed,
-                      )
-                    ? "Download the selected cleanup model before starting."
-                    : "Start it to continue.";
+                : missingCompanion
+                  ? `Download the selected ${missingCompanion.name} model before starting.`
+                  : "Start it to continue.";
     allSteps[0] = {
       id: "server",
       label: "Local model",

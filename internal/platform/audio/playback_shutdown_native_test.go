@@ -13,6 +13,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"github.com/tnware/freehand-stt/internal/tts"
 	"go.tnw.sh/freehand/inference"
 )
@@ -77,7 +78,7 @@ func TestRestartCannotStartDeviceAfterShutdownWhileNativeStopWasBlocked(t *testi
 	}
 	select {
 	case <-playing:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("initial playback did not start")
 	}
 	if device.starts.Load() != 1 {
@@ -88,7 +89,7 @@ func TestRestartCannotStartDeviceAfterShutdownWhileNativeStopWasBlocked(t *testi
 	go func() { restarted <- service.Restart() }()
 	select {
 	case <-device.entered:
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("Restart did not enter native Stop")
 	}
 	shutdown := make(chan error, 1)
@@ -100,7 +101,7 @@ func TestRestartCannotStartDeviceAfterShutdownWhileNativeStopWasBlocked(t *testi
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("shutdown = %v", err)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("shutdown did not honor its deadline")
 	}
 	if device.closes.Load() != 0 {
@@ -112,7 +113,7 @@ func TestRestartCannotStartDeviceAfterShutdownWhileNativeStopWasBlocked(t *testi
 		if !errors.Is(err, context.Canceled) {
 			t.Errorf("Restart = %v, want cancellation", err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("Restart did not finish after native Stop")
 	}
 	if err := service.ServiceShutdown(); err != nil {

@@ -12,19 +12,12 @@ import (
 )
 
 type job struct {
-	RunsOn   string            `yaml:"runs-on"`
-	Env      map[string]string `yaml:"env"`
-	Name     string            `yaml:"name"`
-	If       string            `yaml:"if"`
-	Needs    yaml.Node         `yaml:"needs"`
-	Uses     string            `yaml:"uses"`
-	With     map[string]any    `yaml:"with"`
-	Strategy struct {
-		FailFast bool `yaml:"fail-fast"`
-		Matrix   struct {
-			Arch yaml.Node `yaml:"arch"`
-		} `yaml:"matrix"`
-	} `yaml:"strategy"`
+	Env   map[string]string `yaml:"env"`
+	Name  string            `yaml:"name"`
+	If    string            `yaml:"if"`
+	Needs yaml.Node         `yaml:"needs"`
+	Uses  string            `yaml:"uses"`
+	With  map[string]any    `yaml:"with"`
 	Steps []struct {
 		Run  string            `yaml:"run"`
 		Uses string            `yaml:"uses"`
@@ -155,77 +148,6 @@ func TestReleasePublishesOnlyArtifactsFromItsOwnValidatedTag(t *testing.T) {
 	}
 }
 
-func TestMacOSNativeValidationAndBothPackages(t *testing.T) {
-	mac := load(t, "ci").Jobs["macos"]
-	if mac.RunsOn != "macos-15" || mac.If != "needs.changes.outputs.macos == 'true'" {
-		t.Fatal("macOS must run as a selected native workload")
-	}
-	for key, value := range map[string]string{"CGO_ENABLED": "1", "MACOSX_DEPLOYMENT_TARGET": "13.0", "CGO_CFLAGS": "-mmacosx-version-min=13.0", "CGO_LDFLAGS": "-mmacosx-version-min=13.0", "GOFLAGS": "-ldflags=-extldflags=-mmacosx-version-min=13.0"} {
-		if mac.Env[key] != value {
-			t.Errorf("missing macOS toolchain setting %s", key)
-		}
-	}
-	var commands string
-	var cache, upload bool
-	for _, step := range mac.Steps {
-		commands += step.Run + "\n"
-		if step.Uses == "./.github/actions/setup-go" {
-			cache = step.With["scope"] == "macos"
-		}
-		if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["ref"] != "${{ needs.changes.outputs.ref }}" {
-			t.Fatal("macOS source is not pinned")
-		}
-		if strings.HasPrefix(step.Uses, "actions/upload-artifact@") {
-			upload = step.With["name"] == "freehand-darwin" && step.With["if-no-files-found"] == "error"
-			for _, arch := range []string{"arm64", "amd64"} {
-				if !strings.Contains(step.With["path"].(string), "bin/freehand-darwin-"+arch+".zip") {
-					t.Errorf("missing %s archive", arch)
-				}
-			}
-		}
-	}
-	if !cache || !upload {
-		t.Fatal("missing scoped cache or required artifact upload")
-	}
-	for _, command := range []string{"go test -race ./...", "go vet ./...", "go list -m", "wails3 task package ARCH=arm64 CI=true", "wails3 task package ARCH=amd64 CI=true", "go run ./build/scripts/releaseinfo -root . check"} {
-		if !strings.Contains(commands, command) {
-			t.Errorf("missing %s", command)
-		}
-	}
-}
-
-func TestWindowsNativeValidationAndBothArchitectures(t *testing.T) {
-	windows := load(t, "ci").Jobs["windows"]
-	if windows.RunsOn != "${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}" || windows.Strategy.FailFast {
-		t.Fatal("Windows validation must run every architecture on its selected native runner")
-	}
-	// validation.test.mjs covers which changes select ARM64; releases always do.
-	if windows.Strategy.Matrix.Arch.Value != "${{ fromJSON(needs.changes.outputs.windows) }}" {
-		t.Fatal("Windows architectures must come from workload selection")
-	}
-	var commands string
-	var upload bool
-	for _, step := range windows.Steps {
-		commands += step.Run + "\n"
-		if strings.HasPrefix(step.Uses, "actions/upload-artifact@") {
-			upload = step.With["name"] == "freehand-windows-${{ matrix.arch }}" && step.With["if-no-files-found"] == "error"
-			for _, path := range []string{"bin/freehand-${{ matrix.arch }}.exe", "bin/freehand-${{ matrix.arch }}-installer.exe"} {
-				if !slices.Contains(strings.Split(strings.TrimSpace(step.With["path"].(string)), "\n"), path) {
-					t.Errorf("missing architecture-specific artifact: %s", path)
-				}
-			}
-		}
-	}
-	if !upload {
-		t.Fatal("missing architecture-specific artifact upload")
-	}
-	for _, command := range []string{"go env GOARCH", "go test ./...", "go vet ./...", "install-arm64-toolchain.ps1", "ARCH=${{ matrix.arch }}", "verify-pe.mjs bin/freehand.exe ${{ matrix.arch }}"} {
-		if !strings.Contains(commands, command) {
-			t.Errorf("missing Windows validation: %s", command)
-		}
-	}
-}
-
 func TestReleaseAssemblesAndAttestsCompleteAssetsBeforePublication(t *testing.T) {
 	publication := load(t, "release").Jobs["publish"]
 	downloads := map[string]bool{}
@@ -274,28 +196,5 @@ func TestReleaseAssemblesAndAttestsCompleteAssetsBeforePublication(t *testing.T)
 		if !strings.Contains(commands, command) {
 			t.Errorf("missing publication guard: %s", command)
 		}
-	}
-}
-
-func TestPagesPRValidationCannotCancelDeployment(t *testing.T) {
-	pages := load(t, "pages")
-	if _, ok := pages.On["pull_request"]; ok {
-		t.Fatal("PR validation belongs to CI, not the deployment workflow")
-	}
-	if pages.Jobs["build"].Uses != "./.github/workflows/site.yml" {
-		t.Fatal("deployment must reuse site validation")
-	}
-	if load(t, "ci").Jobs["site"].Uses != "./.github/workflows/site.yml" {
-		t.Fatal("site validation is missing from CI")
-	}
-}
-
-func TestPackagingUsesFrozenDependenciesInCI(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "build", "Taskfile.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), `npm {{if eq .CI "true"}}ci{{else}}install{{end}}`) {
-		t.Fatal("packaging does not use npm ci in CI")
 	}
 }

@@ -43,12 +43,15 @@
   import { type PaneID } from "$lib/panes";
   import { controlledSaves } from "./save-control";
   import { createRuntimeFixture } from "./runtime-fixture";
+  import { speakerFixture } from "./speaker-fixture";
 
   const layout = new WorkbenchLayout();
   provideWorkbenchLayout(layout);
   let layoutRestored = $state(false);
   onMount(() => {
     layout.restore();
+    // The expansion fixture exercises Recent. The app starts with it closed.
+    if (historyExpansion) layout.bottomOpen = true;
     layoutRestored = true;
   });
   $effect(() => {
@@ -67,6 +70,8 @@
   const fileStreamingScenario = new URLSearchParams(location.search).has(
     "file-streaming",
   );
+  const speakerScenario = new URLSearchParams(location.search).get("speakers");
+  let speakerCopy = $state("");
   const fileActionsScenario = new URLSearchParams(location.search).has(
     "file-actions",
   );
@@ -156,6 +161,7 @@
       description: "Synthetic speech profile",
       reasoningOffRequired: false,
       capabilities: {
+        fileDiarization: false,
         nemoTranscriptionControls: false,
         speechInstructions: false,
         speechLanguage: false,
@@ -214,7 +220,7 @@
     if (setupScenario === "missing-model")
       current.voiceTranscription.model = "";
   }
-  if (diagnosticsScenario) {
+  if (diagnosticsScenario || speakerScenario) {
     current.baseURL = "https://files.test/v1";
     current.savedConnections.selected[Purpose.Transcription] = "file-fixture";
     current.savedConnections.entries!.push({
@@ -333,6 +339,12 @@
           });
           return CancellablePromise.resolve();
         },
+        ...(speakerScenario &&
+          speakerFixture(
+            () => session,
+            (text) => (speakerCopy = text),
+            speakerScenario,
+          )),
       },
       speech: {
         Seek: (request) => {
@@ -895,6 +907,10 @@
               })}>Simulate transcription</button
           >
         </div>
+      {:else if speakerScenario}
+        <output aria-label="Fixture clipboard" class="sr-only"
+          >{speakerCopy}</output
+        >
       {:else if fileStreamingScenario}
         <div class="flex flex-wrap gap-3">
           <button onclick={() => fileCapability(false)}

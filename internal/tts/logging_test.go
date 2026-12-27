@@ -14,6 +14,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/settings"
+	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/inference"
 )
 
@@ -368,7 +369,7 @@ func TestSpeechLoggingSuccessfulLifecycles(t *testing.T) {
 // Keep waits bounded without relying on a status callback running after a log.
 func awaitSpeechLog(t *testing.T, logs *speechLogBuffer, message string, generation uint64) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		for _, record := range logs.records(t) {
 			if record["msg"] == message && record["generation"] == float64(generation) {

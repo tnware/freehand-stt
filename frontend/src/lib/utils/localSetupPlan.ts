@@ -9,6 +9,7 @@ import {
 import { Role } from "$bindings/compatibility";
 import { Purpose } from "$bindings/savedconnection";
 import {
+  isDiarizationRuntimeModel,
   isSpeechRuntimeModel,
   modelSize,
   selectedRuntimeModels,
@@ -174,6 +175,7 @@ export type LocalSetupPlan = {
   model: string;
   speechModel: string;
   cleanupModel: string;
+  diarizationModel: string;
   autoStart: boolean;
   /** Empty lets the engine choose, for engines without an explicit choice. */
   backend: string;
@@ -223,7 +225,8 @@ export function localSetupPlan(
     .toSorted((a, b) => a.instance.id.localeCompare(b.instance.id))[0];
   const models = catalog(provider, instance);
   const primary = provider.models?.filter(
-    (model) => !isSpeechRuntimeModel(model),
+    (model) =>
+      !isSpeechRuntimeModel(model) && !isDiarizationRuntimeModel(model),
   );
   const selection = runtimeModelSelection(
     instance?.instance ?? {
@@ -242,6 +245,7 @@ export function localSetupPlan(
   );
   const speechModel = selection.speechModel ?? "";
   const cleanupModel = selection.cleanupModel ?? "";
+  const diarizationModel = selection.diarizationModel ?? "";
   const wanted = selectedRuntimeModels(selection);
   const missing = wanted.flatMap((id) => {
     const model = models.find((entry) => entry.id === id);
@@ -266,7 +270,8 @@ export function localSetupPlan(
     !instance ||
     instance.instance.model !== selection.model ||
     (instance.instance.speechModel ?? "") !== speechModel ||
-    (instance.instance.cleanupModel ?? "") !== cleanupModel;
+    (instance.instance.cleanupModel ?? "") !== cleanupModel ||
+    (instance.instance.diarizationModel ?? "") !== diarizationModel;
   const stopFirst =
     running && (changed || downloads.length > 0 || installEngine);
   const chosen =
@@ -284,6 +289,7 @@ export function localSetupPlan(
     model: selection.model,
     speechModel,
     cleanupModel,
+    diarizationModel,
     autoStart,
     backend: hasEngineBuilds(provider) ? chosen : "",
     installEngine,

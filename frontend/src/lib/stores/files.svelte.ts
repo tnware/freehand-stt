@@ -4,6 +4,7 @@ import {
   type FileTranscriptionDelta,
 } from "$lib/state";
 import type { SessionMessages } from "./messages.svelte";
+import { FileSpeakers } from "./file-speakers.svelte";
 import type * as FiletranscriptionBindings from "$bindings/filetranscription/service";
 export type FileTranscriptionStateService = Pick<
   typeof FiletranscriptionBindings,
@@ -11,6 +12,11 @@ export type FileTranscriptionStateService = Pick<
   | "ChooseAudioFile"
   | "ClearAudioFile"
   | "StartFileTranscription"
+  | "StartFileTranscriptionWithSpeakers"
+  | "CurrentFileSpeakers"
+  | "EditFileSpeakers"
+  | "PreviewFileSpeakers"
+  | "CopyFileSpeakers"
   | "TryFileStreamingAgain"
   | "CancelFileTranscription"
   | "CopyFileTranscript"
@@ -46,9 +52,13 @@ export class FileTranscriptionState {
   cancelling = $state(false);
   clearing = $state(false);
   streamingPreferred = $state(true);
+  labelSpeakers = $state(false);
+  speakers = $state.raw<FileSpeakers>();
   resettingStreaming = $state(false);
   streamingEnabled = $derived(
-    this.streamingPreferred && !this.status.streamingUnavailable,
+    this.streamingPreferred &&
+      !this.status.streamingUnavailable &&
+      !this.labelSpeakers,
   );
   selectionBusy = $derived(
     this.choosing || this.starting || this.clearing || this.resettingStreaming,
@@ -56,16 +66,36 @@ export class FileTranscriptionState {
   historyGeneration = $state(0);
   #fileStatusRevision = 0;
   #fileStatusRequest = 0;
+  #disposed = false;
 
   applyStatus(status: FileTranscriptionStatus): boolean {
-    if (status.generation < this.status.generation) return false;
+    if (this.#disposed || status.generation < this.status.generation)
+      return false;
     if (
       status.generation === this.status.generation &&
-      status.transcriptRevision < this.status.transcriptRevision
+      (status.transcriptRevision < this.status.transcriptRevision ||
+        (status.speakerRevision ?? 0) < (this.status.speakerRevision ?? 0))
     )
       return false;
+    if (this.status.generation !== status.generation) {
+      this.speakers?.dispose();
+      this.speakers = undefined;
+      // A new file starts in plain mode. Starting a job also advances the
+      // generation, so retain the explicit choice reported for that job.
+      this.labelSpeakers = !!status.diarizationRequested;
+    }
+    if (!status.diarizationAvailable && !status.canCancel)
+      this.labelSpeakers = false;
     this.#fileStatusRevision++;
     this.status = status;
+    if (status.speakerRevision) {
+      this.speakers ??= new FileSpeakers(
+        status.generation,
+        this.#service,
+        this.#messages,
+      );
+      this.speakers.sync(status.speakerRevision);
+    }
     return true;
   }
 
@@ -94,6 +124,7 @@ export class FileTranscriptionState {
   }
 
   async refresh() {
+    if (this.#disposed) return;
     const request = ++this.#fileStatusRequest;
     const statusRevision = this.#fileStatusRevision;
     try {
@@ -134,7 +165,17 @@ export class FileTranscriptionState {
     this.starting = true;
     this.#messages.clear();
     try {
-      await this.#service.StartFileTranscription(this.streamingEnabled);
+      if (this.labelSpeakers) {
+        if (!this.status.diarizationAvailable) {
+          this.#messages.reportFailure(
+            "Speaker labels are unavailable for the current model.",
+          );
+          return;
+        }
+        await this.#service.StartFileTranscriptionWithSpeakers();
+      } else {
+        await this.#service.StartFileTranscription(this.streamingEnabled);
+      }
     } catch (cause) {
       this.#messages.fail(cause);
     } finally {
@@ -199,5 +240,13 @@ export class FileTranscriptionState {
   acknowledgeHistory() {
     if (this.status.phase === FileTranscriptionPhase.FileTranscriptionCompleted)
       this.historyGeneration = this.status.generation;
+  }
+
+  dispose() {
+    this.#disposed = true;
+    this.#fileStatusRequest++;
+    this.speakers?.dispose();
+    this.speakers = undefined;
+    this.status = EMPTY_FILE;
   }
 }
