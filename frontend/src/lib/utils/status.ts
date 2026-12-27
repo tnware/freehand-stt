@@ -17,6 +17,10 @@ export const isRecording = (status: Status): boolean =>
 export const isCopyRequired = (status: Status): boolean =>
   status.state === State.Failed && status.canCopy && !status.startRejected;
 
+/** Delivery fell short of what was asked. Manual copy waits here by choice. */
+export const isDeliveryProblem = (status: Status): boolean =>
+  isCopyRequired(status) && !status.copyExpected;
+
 export const isFailure = (status: Status): boolean =>
   status.state === State.Failed && (!status.canCopy || !!status.startRejected);
 
@@ -53,6 +57,7 @@ export const railPhase = (status: Status): RailPhase => {
  */
 export const statusMessage = (status: Status): string => {
   if (isCopyRequired(status)) {
+    if (status.copyExpected) return "";
     return (
       status.message ||
       "Copy the transcript and paste it where you want it. Check the target for any text already inserted before pasting."

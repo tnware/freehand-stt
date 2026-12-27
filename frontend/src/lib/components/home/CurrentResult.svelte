@@ -26,6 +26,7 @@
     working,
     canCopy,
     recovery = false,
+    copyExpected = false,
     message = "",
     failed = false,
     onCopy,
@@ -43,6 +44,8 @@
     working: boolean;
     canCopy: boolean;
     recovery?: boolean;
+    /** Manual copy was chosen, so the result is simply finished. */
+    copyExpected?: boolean;
     message?: string;
     failed?: boolean;
     onCopy: () => Promise<boolean>;
@@ -75,7 +78,9 @@
     >
       <StatusBadge
         tone={recovery
-          ? "warning"
+          ? copyExpected
+            ? "neutral"
+            : "warning"
           : failed
             ? "danger"
             : live
@@ -147,7 +152,7 @@
       }))}
     >
       <div class="flex min-h-full flex-col">
-        {#if message || recovery}
+        {#if message || (recovery && !copyExpected)}
           <p
             class={["border-b border-hairline bg-layer-fill px-3 py-2 text-xs leading-relaxed", { "text-warning": recovery, "text-destructive": failed && !recovery }]}
             role="status"

@@ -47,6 +47,7 @@
     WORKFLOW_SECTIONS,
     configurationRealm,
   } from "$lib/configuration-realms";
+  import { shortcutText } from "$lib/utils/shortcuts";
   import { canToggleRecording, isRecording } from "$lib/utils/status";
   import { managedVoiceAvailability } from "$lib/utils/voiceCaptureAvailability";
   import { ShellNavigation } from "$lib/shell-navigation.svelte";
@@ -295,7 +296,10 @@
         ? "Stop recording"
         : "Start recording",
       keywords: "record capture microphone talk",
-      detail: session.editor.applied?.toggleShortcut ?? "",
+      detail: shortcutText(
+        session.editor.applied?.toggleShortcut ?? "",
+        session.editor.applied?.platform,
+      ),
       disabled: !canToggleRecording(session.dictation.status, fileWorking),
       run: () => void session.dictation.toggleRecording(),
     },

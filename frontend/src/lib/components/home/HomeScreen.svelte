@@ -211,11 +211,11 @@
   });
   // Setup is over once every check passes; a page with only "Finish" on it
   // would be one more click with nothing to decide. The button stays as the
-  // way forward if this save fails.
+  // way forward if this save fails. Another page may have done the setup, so
+  // this does not wait for Voice to be on screen.
   let setupFinishTried = false;
   $effect(() => {
     if (
-      !active ||
       openSection ||
       inputMode !== "voice" ||
       !readiness?.canComplete ||
@@ -630,6 +630,7 @@
                     : Boolean(session.dictation.status.transcript)}
                   recovery={inputMode === "voice" &&
                     session.dictation.status.canCopy}
+                  copyExpected={!!session.dictation.status.copyExpected}
                   onCopy={() =>
                     inputMode === "file"
                       ? session.files.copyFileTranscript()

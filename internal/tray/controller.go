@@ -319,6 +319,9 @@ func dictationActivity(previous, current dictation.Status, started, completed ti
 		return "Last dictation copied"
 	}
 	if current.State == dictation.Failed {
+		if current.CopyExpected {
+			return withElapsed("Last dictation ready to copy", started, completed)
+		}
 		if current.CanCopy {
 			return withElapsed("Last dictation needs attention", started, completed)
 		}
