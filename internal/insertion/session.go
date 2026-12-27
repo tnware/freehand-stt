@@ -16,6 +16,32 @@ type SegmentPlatform interface {
 	ReleaseTarget(Target)
 }
 
+// ModifierPlatform reports held modifier keys without side effects, so a caller
+// can delay a segment instead of spending an attempt that would be rejected.
+type ModifierPlatform interface {
+	ModifiersReleased() bool
+}
+
+// ModifiersReleased is advisory. Platforms still verify immediately before input.
+func (p Policy) ModifiersReleased() bool {
+	platform, ok := p.Platform.(ModifierPlatform)
+	return !ok || platform.ModifiersReleased()
+}
+
+// FocusPlatform reports whether a captured target is focused right now. Unlike
+// Platform.Foreground, a mismatch must not release or change the capture, so
+// delivery can pause and resume into the same target.
+type FocusPlatform interface {
+	TargetFocused(Target) bool
+}
+
+// TargetFocused is advisory. Without platform support it reports true and leaves
+// the decision to Deliver, which verifies the target and ends on a mismatch.
+func (p Policy) TargetFocused(target Target) bool {
+	platform, ok := p.Platform.(FocusPlatform)
+	return !ok || platform.TargetFocused(target)
+}
+
 // Session permits new authoritative segments, never replay of an earlier
 // attempt. It owns no transcript, never captures focus, and never uses Copy.
 // Call Close when recording/delivery ends, including before replacing a run.

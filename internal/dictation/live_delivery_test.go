@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,7 +22,12 @@ type segmentFixture struct {
 	copies            int
 	foregroundEntered chan struct{}
 	foregroundRelease chan struct{}
+	held, away        atomic.Bool
 }
+
+func (p *segmentFixture) TargetFocused(insertion.Target) bool { return !p.away.Load() }
+
+func (p *segmentFixture) ModifiersReleased() bool { return !p.held.Load() }
 
 func (*segmentFixture) CaptureTarget() (insertion.Target, error) { return validTarget(), nil }
 func (p *segmentFixture) Foreground() (insertion.Target, error) {
@@ -77,7 +83,6 @@ func awaitSend(t *testing.T, p *segmentFixture) string {
 func TestLiveDeliveryFinalsAreIncrementalAndFinishDoesNotReplay(t *testing.T) {
 	p := &segmentFixture{sends: make(chan string, 10)}
 	d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
-	d.offer(realtime.Update{Partial: "wrong"})
 	d.offer(finalUpdate(2, "Hello"))
 	if got := awaitSend(t, p); got != "Hello" {
 		t.Fatal(got)
@@ -190,5 +195,158 @@ func TestLiveDeliveryCoalescesBlockedSuccess(t *testing.T) {
 	defer p.mu.Unlock()
 	if len(p.parts) != 2 || p.parts[0] != "first" || p.parts[1] != " second third" {
 		t.Fatalf("not coalesced: %v", p.parts)
+	}
+}
+
+func words(final, partial string) realtime.Update {
+	return realtime.Update{Turn: 1, Final: final, Partial: partial}
+}
+
+func TestLiveDeliveryTypesWordsAsTheyStream(t *testing.T) {
+	p := &segmentFixture{sends: make(chan string, 10)}
+	d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
+	for _, step := range []struct {
+		update realtime.Update
+		typed  string
+	}{
+		{words("", "The"), "The"},
+		{words("", "The budge"), " budge"},
+		{words("", "The budget"), "t"},
+		{finalUpdate(2, "The budget."), "."},
+		{words("The budget.", " Next"), " Next"},
+		{words("The budget.", " Next year<en-"), " year"},
+		{finalUpdate(3, "The budget. Next year?"), "?"},
+	} {
+		d.offer(step.update)
+		if got := awaitSend(t, p); got != step.typed {
+			t.Fatalf("typed %q, want %q", got, step.typed)
+		}
+	}
+	got := d.wait()
+	if got.err != nil || got.posted != "The budget. Next year?" || got.final != got.posted {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestLiveDeliveryStopsWhenTypedWordsAreRevised(t *testing.T) {
+	for name, revision := range map[string]realtime.Update{
+		"final": finalUpdate(2, "Do on March third."),
+		// A revising server resends the whole turn after the words it replaces.
+		"restream": words("", "due on March thirddue on March 3rd"),
+		"shorter":  words("", "due on"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &segmentFixture{sends: make(chan string, 10)}
+			d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
+			d.offer(words("", "due on March third"))
+			awaitSend(t, p)
+			d.offer(revision)
+			got := d.wait()
+			if got.err == nil || !got.attempted {
+				t.Fatalf("%+v", got)
+			}
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			if len(p.parts) != 1 || p.copies != 0 {
+				t.Fatalf("typed over a revision: %v", p.parts)
+			}
+		})
+	}
+}
+
+func TestLiveDeliveryAllowsRepeatedWords(t *testing.T) {
+	text := ""
+	for range 12 {
+		next := text + " no"
+		if restarted(text, next) {
+			t.Fatalf("repeated speech treated as a revision after %q", text)
+		}
+		text = next
+	}
+}
+
+func TestLiveDeliveryWaitsForHeldModifiersThenCatchesUp(t *testing.T) {
+	p := &segmentFixture{sends: make(chan string, 10)}
+	p.held.Store(true)
+	d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
+	d.offer(words("", "one"))
+	d.offer(words("", "one two"))
+	select {
+	case got := <-p.sends:
+		t.Fatalf("typed %q with a modifier held", got)
+	case <-time.After(5 * modifierPoll):
+	}
+	d.offer(words("", "one two three"))
+	p.held.Store(false)
+	if got := awaitSend(t, p); got != "one two three" {
+		t.Fatal(got)
+	}
+	if got := d.wait(); got.err != nil || got.posted != "one two three" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestLiveDeliveryFinishesWhileModifiersAreHeld(t *testing.T) {
+	p := &segmentFixture{sends: make(chan string, 10)}
+	p.held.Store(true)
+	d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
+	d.offer(finalUpdate(2, "held to talk"))
+	got := d.wait()
+	if got.err != nil || got.posted != "held to talk" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestLiveDeliveryPausesAwayAndResumesInTheSameTarget(t *testing.T) {
+	p := &segmentFixture{sends: make(chan string, 10)}
+	messages := make(chan string, 50)
+	d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), func(m string) { messages <- m })
+	d.offer(words("", "one"))
+	awaitSend(t, p)
+	p.away.Store(true)
+	d.offer(words("", "one two"))
+	d.offer(words("", "one two three"))
+	for paused := false; !paused; {
+		select {
+		case m := <-messages:
+			paused = m == livePausedMessage
+		case <-time.After(time.Second):
+			t.Fatal("pause was not reported")
+		}
+	}
+	select {
+	case got := <-p.sends:
+		t.Fatalf("typed %q while away", got)
+	case <-time.After(2 * focusPoll):
+	}
+	p.away.Store(false)
+	if got := awaitSend(t, p); got != " two three" {
+		t.Fatal(got)
+	}
+	if got := d.wait(); got.err != nil || got.posted != "one two three" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestLiveDeliveryFinishedAwayNeedsCopy(t *testing.T) {
+	for _, typedFirst := range []bool{true, false} {
+		p := &segmentFixture{sends: make(chan string, 10)}
+		d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
+		if typedFirst {
+			d.offer(words("", "one"))
+			awaitSend(t, p)
+		}
+		p.away.Store(true)
+		d.offer(finalUpdate(2, "one two."))
+		got := d.wait()
+		// Text that was never typed is left to the normal delivery path.
+		if got.attempted != typedFirst || (got.err != nil) != typedFirst || got.final != "one two." {
+			t.Fatalf("typedFirst=%v %+v", typedFirst, got)
+		}
+		p.mu.Lock()
+		if joined := strings.Join(p.parts, ""); (typedFirst && joined != "one") || (!typedFirst && joined != "") {
+			t.Fatalf("typed %q while away", joined)
+		}
+		p.mu.Unlock()
 	}
 }

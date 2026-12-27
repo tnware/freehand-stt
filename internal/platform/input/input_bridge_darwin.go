@@ -44,6 +44,9 @@ func (b *nativeDarwinInput) capture() (uint32, uint64, error) {
 func (b *nativeDarwinInput) valid(pid uint32, started uint64) bool {
 	return C.fh_input_validate(b.ptr, C.uint32_t(pid), C.uint64_t(started)) != 0
 }
+func (b *nativeDarwinInput) focused(pid uint32, started uint64) bool {
+	return C.fh_input_target_focused(b.ptr, C.uint32_t(pid), C.uint64_t(started)) != 0
+}
 func (b *nativeDarwinInput) modifiersReleased() bool { return C.fh_input_modifiers_released() != 0 }
 func (b *nativeDarwinInput) send(units []uint16) bool {
 	if len(units) == 0 {

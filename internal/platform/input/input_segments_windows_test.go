@@ -38,3 +38,22 @@ func TestWindowsSegmentUsesOriginalTargetAndExistingGuards(t *testing.T) {
 		t.Fatal("partial segment accepted")
 	}
 }
+
+func TestWindowsTargetFocusedMatchesOnlyTheCapturedTarget(t *testing.T) {
+	replaceInputHooks(t)
+	target := inputTestTarget()
+	current := target
+	insertionForeground = func() (insertion.Target, error) { return current, nil }
+	i := Input{}
+	if !i.TargetFocused(target) {
+		t.Fatal("captured target not recognised")
+	}
+	current.FocusHWND++
+	if i.TargetFocused(target) {
+		t.Fatal("another field accepted")
+	}
+	current = insertion.Target{}
+	if i.TargetFocused(insertion.Target{}) {
+		t.Fatal("invalid target accepted")
+	}
+}

@@ -5,9 +5,9 @@ import type { Settings } from "$lib/state";
 /** Presentation only; the recorder checks its immutable settings independently. */
 export function liveInsertionUnavailableReason(settings: Settings): string {
   if (!settings.autoInsert)
-    return "Choose Direct input to type completed phrases while recording.";
+    return "Choose Direct input to type words as you speak.";
   if (settings.postProcessing.enabled)
-    return "Turn off transcript cleanup to type completed phrases while recording. With cleanup on, text is delivered after Stop.";
+    return "Turn off transcript cleanup to type words as you speak. With cleanup on, text is delivered after Stop.";
   const voice = settings.voiceTranscription;
   if (
     voice.compatibilityProfile === Backend.VLLM ||
@@ -29,7 +29,7 @@ export function realtimeDeliverySummary(settings: Settings): string {
   if (!settings.autoInsert)
     return "Stop to finish. The transcript stays ready for you to copy.";
   if (settings.liveInsert && !liveInsertionUnavailableReason(settings))
-    return "Completed phrases are typed while recording. Cancel does not remove text already typed.";
+    return "Words are typed as you speak. Cancel does not remove text already typed.";
   return settings.postProcessing.enabled
     ? "Stop to finish and clean up the transcript before delivery."
     : "Stop to finish and deliver the transcript.";

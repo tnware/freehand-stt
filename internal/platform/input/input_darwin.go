@@ -22,6 +22,7 @@ type Input struct{ state *darwinInputState }
 type darwinInputBackend interface {
 	capture() (uint32, uint64, error)
 	valid(uint32, uint64) bool
+	focused(uint32, uint64) bool
 	rejection(insertion.Stage) error
 	modifiersReleased() bool
 	send([]uint16) bool
@@ -129,6 +130,28 @@ func (i Input) InsertUnicode(ctx context.Context, target insertion.Target, text 
 // segment, not replay: Quartz cannot acknowledge application receipt.
 func (i Input) InsertSegment(ctx context.Context, target insertion.Target, text string) error {
 	return i.insertUnicode(ctx, target, text, true)
+}
+
+// TargetFocused lets live typing pause while the user is in another window. It
+// never releases the capture; validate still does so before any input is sent.
+func (i Input) TargetFocused(target insertion.Target) bool {
+	if i.state == nil {
+		return false
+	}
+	s := i.state
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.closed && target.DarwinToken != 0 && target == s.target && s.backend.focused(target.ProcessID, target.ProcessCreationTime)
+}
+
+// ModifiersReleased lets live typing wait for held keys before a segment.
+func (i Input) ModifiersReleased() bool {
+	if i.state == nil {
+		return true
+	}
+	i.state.mu.Lock()
+	defer i.state.mu.Unlock()
+	return i.state.backend.modifiersReleased()
 }
 
 // ReleaseTarget releases this generation only, never a later recording capture.
