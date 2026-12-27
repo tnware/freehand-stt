@@ -1,26 +1,27 @@
 name: Pages
 
+# The website describes the version people can download, so merging to main does
+# not publish it. Release calls this after the app is public. Run it by hand to
+# publish a documentation fix between releases.
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/pages.yml
-      - .github/workflows/site.yml
-      - .github/actions/setup-go/**
-      - go.mod
-      - go.sum
-      - branding/freehand-mark.svg
-      - branding/providers/**
-      - site/**
-      - build/scripts/compatibility/**
+  workflow_call:
+    inputs:
+      ref:
+        description: Release tag to publish
+        type: string
+        required: true
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag or commit to publish. main can describe unreleased features.
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
-  # PR checks run in CI. A newer push must not interrupt an active deployment.
+  group: pages
   cancel-in-progress: false
 
 jobs:
@@ -28,16 +29,13 @@ jobs:
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/site.yml
     with:
-      ref: ${{ github.sha }}
+      ref: ${{ inputs.ref }}
       upload: true
 
   deploy:
     name: Deploy
     needs: build
     if: github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
-    concurrency:
-      group: pages-deploy
-      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
