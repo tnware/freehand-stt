@@ -22,10 +22,7 @@ type job struct {
 	Strategy struct {
 		FailFast bool `yaml:"fail-fast"`
 		Matrix   struct {
-			Include []struct {
-				Arch   string `yaml:"arch"`
-				Runner string `yaml:"runner"`
-			} `yaml:"include"`
+			Arch yaml.Node `yaml:"arch"`
 		} `yaml:"matrix"`
 	} `yaml:"strategy"`
 	Steps []struct {
@@ -199,15 +196,12 @@ func TestMacOSNativeValidationAndBothPackages(t *testing.T) {
 
 func TestWindowsNativeValidationAndBothArchitectures(t *testing.T) {
 	windows := load(t, "ci").Jobs["windows"]
-	if windows.RunsOn != "${{ matrix.runner }}" || windows.Strategy.FailFast {
+	if windows.RunsOn != "${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}" || windows.Strategy.FailFast {
 		t.Fatal("Windows validation must run every architecture on its selected native runner")
 	}
-	targets := map[string]string{}
-	for _, target := range windows.Strategy.Matrix.Include {
-		targets[target.Arch] = target.Runner
-	}
-	if len(targets) != 2 || targets["amd64"] != "windows-latest" || targets["arm64"] != "windows-11-arm" {
-		t.Fatal("Windows requires x64 and ARM64 native validation")
+	// validation.test.mjs covers which changes select ARM64; releases always do.
+	if windows.Strategy.Matrix.Arch.Value != "${{ fromJSON(needs.changes.outputs.windows) }}" {
+		t.Fatal("Windows architectures must come from workload selection")
 	}
 	var commands string
 	var upload bool

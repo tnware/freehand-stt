@@ -84,9 +84,9 @@ wails3 task build CGO_ENABLED=1 ARCH=amd64
 git diff --check
 ```
 
-Use `ARCH=arm64` for native Windows ARM64 and Apple Silicon builds. Windows CI
-tests and packages x64 and ARM64 on matching native runners. Windows and macOS packaging
-run on their respective native CI runners; deterministic checks do not establish
+Use `ARCH=arm64` for native Windows ARM64 and Apple Silicon builds. Pull requests
+run Linux and Windows x64 checks, and add macOS or Windows ARM64 when their files
+change. Every release checks all of them on matching native runners; deterministic checks do not establish
 hardware acceptance. Release publication must use the complete Windows and macOS
 artifacts from the same validated tagged run, with one complete `SHA256SUMS`.
 See the [release contract](https://tnware.github.io/freehand-stt/docs/development/releases/).

@@ -44,21 +44,32 @@ test("README-only changes skip application and site workloads", (t) => {
   git(cwd, "-c", "user.name=CI test", "-c", "user.email=ci@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Docs");
   const result = runChanges(cwd, base);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=false\nmacos=false\nsite=false\n");
+  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), 'app=false\nmacos=false\nwindows=["amd64"]\nsite=false\n');
 });
 
-for (const [path, app, site, macos = app] of [
+for (const [path, app, site, macos = false, arm64 = false] of [
   ["site/src/pages/index.astro", false, true],
+  ["site/src/content/docs/docs/guides/macos-setup.mdx", false, true],
   ["branding/README.md", false, false],
   ["AGENTS.md", false, false],
   ["CONTRIBUTING.md", false, false],
   ["THIRD_PARTY_NOTICES.md", true, false],
-  ["frontend/src/App.svelte", true, false, false],
-  ["frontend/tests/browser/app.spec.ts", true, false, false],
-  ["frontend/src/lib/assets/freehand-mark.svg", true, false],
+  ["frontend/src/App.svelte", true, false],
+  ["frontend/tests/browser/app.spec.ts", true, false],
   ["frontend/package-lock.json", true, false],
-  ["frontend/vite.config.ts", true, false],
-  ["internal/platform/input/input_darwin.m", true, false],
+  ["main.go", true, false],
+  ["internal/dictation/status.go", true, false],
+  ["internal/platform/input/input_darwin.m", true, false, true, true],
+  ["internal/platform/audio/recorder.go", true, false, true, true],
+  ["internal/credential/store.go", true, false, true, true],
+  ["internal/app/permissions_darwin.go", true, false, true],
+  ["internal/app/macos_test.go", true, false, true],
+  ["build/darwin/Info.plist", true, false, true],
+  ["build/scripts/releaseinfo/darwin.go", true, false, true],
+  ["internal/storage/platform_windows.go", true, false, false, true],
+  ["internal/storage/connections_windows_test.go", true, false, false, true],
+  ["build/windows/nsis/project.nsi", true, false, false, true],
+  [".github/workflows/scripts/install-arm64-toolchain.ps1", true, true, false, true],
   ["build/scripts/compatibility/catalog_test.go", true, true],
   ["build/scripts/compatibility/main.go", true, true],
   ["branding/freehand-mark.svg", true, true],
@@ -76,7 +87,7 @@ for (const [path, app, site, macos = app] of [
     commit(cwd);
     const result = runChanges(cwd, base);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), `app=${app}\nmacos=${macos}\nsite=${site}\n`);
+    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), `app=${app}\nmacos=${macos}\nwindows=${arm64 ? '["amd64","arm64"]' : '["amd64"]'}\nsite=${site}\n`);
   });
 }
 
@@ -90,18 +101,19 @@ test("renaming application input into docs still selects application checks", (t
   commit(cwd);
   const result = runChanges(cwd, base);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nmacos=true\nsite=false\n");
+  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), 'app=true\nmacos=false\nwindows=["amd64"]\nsite=false\n');
 });
 
 test("one native change alongside interface changes still selects macOS", (t) => {
   const { cwd, base } = fixture(t);
   mkdirSync(join(cwd, "frontend", "src"), { recursive: true });
   writeFileSync(join(cwd, "frontend", "src", "App.svelte"), "Changed\n");
-  writeFileSync(join(cwd, "main.go"), "package main\n");
+  mkdirSync(join(cwd, "internal", "platform", "input"), { recursive: true });
+  writeFileSync(join(cwd, "internal", "platform", "input", "input_darwin.go"), "package input\n");
   commit(cwd);
   const result = runChanges(cwd, base);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nmacos=true\nsite=false\n");
+  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), 'app=true\nmacos=true\nwindows=["amd64","arm64"]\nsite=false\n');
 });
 
 test("site and prose together do not trigger packaging", (t) => {
@@ -112,7 +124,7 @@ test("site and prose together do not trigger packaging", (t) => {
   commit(cwd);
   const result = runChanges(cwd, base);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=false\nmacos=false\nsite=true\n");
+  assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), 'app=false\nmacos=false\nwindows=["amd64"]\nsite=true\n');
 });
 
 for (const [label, base, extra] of [
@@ -124,7 +136,7 @@ for (const [label, base, extra] of [
     const { cwd } = fixture(t);
     const result = runChanges(cwd, base, extra);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nmacos=true\nsite=true\n");
+    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), 'app=true\nmacos=true\nwindows=["amd64","arm64"]\nsite=true\n');
   });
 }
 
@@ -133,7 +145,7 @@ for (const label of ["manual", "release"]) {
     const { cwd, base } = fixture(t);
     const result = runChanges(cwd, base, { CI_FORCE_FULL: "true" });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), "app=true\nmacos=true\nsite=true\n");
+    assert.equal(readFileSync(join(cwd, "outputs"), "utf8"), 'app=true\nmacos=true\nwindows=["amd64","arm64"]\nsite=true\n');
   });
 }
 
@@ -164,9 +176,9 @@ test("an unavailable baseline fails rather than silently skipping work", (t) => 
   assert.notEqual(runChanges(cwd, "f".repeat(40)).status, 0);
 });
 
-function needs(app, site, macos = app) {
+function needs(app, site, macos = app, windows = '["amd64","arm64"]') {
   return {
-    changes: { result: "success", outputs: { app: String(app), macos: String(macos), site: String(site) } },
+    changes: { result: "success", outputs: { app: String(app), macos: String(macos), windows, site: String(site) } },
     ...Object.fromEntries(["go", "storage", "frontend", "windows"].map((job) => [job, { result: app ? "success" : "skipped" }])),
     macos: { result: macos ? "success" : "skipped" },
     site: { result: site ? "success" : "skipped" },
@@ -196,8 +208,8 @@ for (const job of ["changes", "go", "storage", "frontend", "windows", "macos", "
   }
 }
 
-test("gate accepts an interface-only change without macOS", () => {
-  const result = gate(needs(true, false, false));
+test("gate accepts an application change without macOS or Windows ARM64", () => {
+  const result = gate(needs(true, false, false, '["amd64"]'));
   assert.equal(result.status, 0, result.stderr);
 });
 
@@ -205,13 +217,17 @@ test("gate rejects macOS selected without the application", () => {
   assert.notEqual(gate(needs(false, false, true)).status, 0);
 });
 
-for (const output of ["app", "macos", "site"]) {
+for (const output of ["app", "macos", "windows", "site"]) {
   test(`gate rejects a missing ${output} selection`, () => {
     const input = needs(false, false);
     delete input.changes.outputs[output];
     assert.notEqual(gate(input).status, 0);
   });
 }
+
+test("gate rejects a Windows selection without the usual architecture", () => {
+  for (const windows of ["[]", '["arm64"]']) assert.notEqual(gate(needs(true, false, false, windows)).status, 0);
+});
 
 test("gate rejects an unexpected job failure even if the job was not selected", () => {
   const input = needs(false, false);
