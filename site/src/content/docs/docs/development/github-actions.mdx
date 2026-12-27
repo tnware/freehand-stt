@@ -19,8 +19,8 @@ deployment.
 
 CI's Linux jobs check Go, the SQLite contract, generated branding, Wails bindings,
 and the Svelte frontend. Windows runs native Go tests and validates its CGo
-executable and per-user NSIS installer on both x64 and ARM64 runners. macOS produces and validates arm64 and
-amd64 app-bundle ZIPs. Browser regressions are optional local checks; they do not
+executable and per-user NSIS installer on x64, and on ARM64 when selected. macOS, when
+selected, produces and validates arm64 and amd64 app-bundle ZIPs. Browser regressions are optional local checks; they do not
 gate packaging or release.
 
 :::caution[CI does not run inference]
@@ -51,14 +51,18 @@ pushes perform Release Please bookkeeping without building release artifacts.
 | Changed input or run type | Selected work |
 | --- | --- |
 | Site files; contributor and README prose | No application jobs |
-| Application, build, or unknown paths | Application jobs |
-| Only `frontend/src/` or `frontend/tests/`, except `frontend/src/lib/assets/` | Application jobs without macOS |
+| Application, build, or unknown paths | Linux jobs and Windows x64 |
+| `internal/platform/`, `internal/credential/`, `internal/resources/` | macOS and Windows ARM64 too |
+| `build/darwin/` and files named for macOS | macOS too |
+| `build/windows/`, `_windows.go` files, Windows packaging scripts | Windows ARM64 too |
 | Shared backend catalog, mark/provider assets, Go manifests, GitHub configuration | Site validation too |
 | Manual run, release validation | Every workload |
 
-Interface-only changes skip macOS because its hosted runners are scarce. A macOS
-packaging problem from such a change appears in the next PR that selects macOS,
-or in release validation. Run CI manually on the branch to check it sooner.
+Hosted macOS runners are often unavailable, so a PR waits for macOS only when it
+changes macOS files. A macOS or Windows ARM64 problem from shared code or a
+dependency update appears in the next PR that selects that system, or in release
+validation, which always checks everything. Run CI manually on the branch to check every system sooner, for example
+after a Wails update or a change to those jobs.
 
 Renames include both paths. A missing Git baseline fails closed. Pages uses
 separate concurrency from PR validation; newer pushes do not interrupt an active
