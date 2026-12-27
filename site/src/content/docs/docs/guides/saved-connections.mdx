@@ -17,16 +17,16 @@ For your first server's required values, use [Connect a speech server](../connec
 
 <Steps>
 
-1. **Open the task's Model menu**, or **Preferences → Transcript
-   cleanup** for cleanup. Choose **Add connection…** from its connection picker.
+1. **Open the task's Transcription page**, **Voice and speed** for speech, or
+   **Cleanup** for cleanup. Choose **Add connection…** from its connection picker.
 2. **Name the connection and enter its server details.** Choose **Backend**, base
    URL, and authentication. The task you came from is already selected as a use.
 3. **Review available workflows.** Expand **Available in … workflows** only to
    enable other operations your deployment exposes. This does not select it for
    those tasks. Allow HTTP explicitly only for a trusted plaintext server.
 4. **Choose Save and return.** The connection is saved and selected for this task.
-5. **Choose the model and model profile**, then **Save** in the options sidebar.
-   whisper.cpp uses its server-loaded model. Choose **Done** to close options.
+5. **Choose the model and model profile**, then **Save**.
+   whisper.cpp uses its server-loaded model. Choose **Done** to return.
 
 </Steps>
 
@@ -142,7 +142,7 @@ has permission to run the selected model. See [credentials and transport](../pri
 ### Discover speech voices
 
 Speaches, Kokoro-FastAPI, and vLLM-Omni offer **Refresh voices** under **Text to
-speech → Model → Model options**. Search or type a voice ID. Speaches may identify voices for
+speech → Voice and speed**. Search or type a voice ID. Speaches may identify voices for
 the selected model; server-wide lists are labelled. Refreshing neither selects
 a voice nor generates audio. Save to remember the voice for that connection/model.
 

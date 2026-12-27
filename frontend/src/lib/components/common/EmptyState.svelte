@@ -21,9 +21,9 @@
 <div
   data-slot="empty-state"
   data-variant={variant}
-  class="flex min-w-0 flex-1 flex-col text-center {variant === 'pane'
-    ? 'px-5 py-8'
-    : 'px-3 py-4'}"
+  class="flex min-w-0 flex-1 flex-col {variant === 'pane'
+    ? 'px-5 py-8 text-center'
+    : 'empty-compact px-3 py-3'}"
 >
   <!-- Auto margins center when space permits without hiding the top in short panes. -->
   <div

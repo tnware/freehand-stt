@@ -415,6 +415,7 @@
     {/snippet}
   </PaneHeader>
   {@render notice?.()}
+  {#if installed}
   <div
     class="workbench-toolbar runtime-toolbar"
     role="group"
@@ -463,6 +464,7 @@
       >
     </div>
   </div>
+  {/if}
   <div class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3">
     {#if setup}
       <section
@@ -530,26 +532,26 @@
       </div>
     {/if}
     {#if !installed}
-      <div class="flex flex-col gap-3 border-b border-hairline py-3">
+      <div class="runtime-install">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0 flex-[1_1_12rem]">
             <p class="content-section-title">
               {entry.supported
                 ? busy
                   ? "Installation in progress"
-                  : "Not installed"
+                  : `Install ${entry.name}`
                 : "Unavailable on this machine"}
             </p>
             <p class="content-meta mt-0.5">
               {entry.unavailableReason ||
                 (entry.supported
-                  ? "Install the runtime, then download a model."
+                  ? "Not installed yet. Freehand checks this computer first and shows you the download before it starts."
                   : "Choose a supported runtime or connect to a speech server.")}
             </p>
           </div>
           {#if entry.supported}
             <Button
-              size="xs"
+              size="sm"
               disabled={actionLocked ||
                 probing ||
                 runtime.busy ||
@@ -561,7 +563,7 @@
                   ? "Re-check"
                   : "Install"}</Button
             >
-          {:else}<Button variant="outline" size="xs" onclick={onOpenConnections}
+          {:else}<Button variant="outline" size="sm" onclick={onOpenConnections}
               >Use a connection</Button
             >{/if}
         </div>
@@ -570,7 +572,7 @@
           </p>{/if}
         {#if recommendation}
           <section
-            class="border-y border-hairline py-3"
+            class="border-t border-hairline pt-3"
             aria-label="Runtime binary recommendation"
           >
             <p class="content-section-title">
@@ -582,7 +584,7 @@
             <div class="mt-2.5 flex flex-wrap gap-1.5">
               <Button
                 variant={binaryChoice === "auto" ? "soft" : "outline"}
-                size="xs"
+                size="sm"
                 aria-pressed={binaryChoice === "auto"}
                 disabled={actionLocked}
                 onclick={() => (binaryChoice = "auto")}
@@ -590,7 +592,7 @@
               >
               {#each recommendation.options ?? [] as option (option.backend)}<Button
                   variant={binaryChoice === option.backend ? "soft" : "outline"}
-                  size="xs"
+                  size="sm"
                   aria-pressed={binaryChoice === option.backend}
                   disabled={actionLocked ||
                     !option.supported ||
@@ -613,13 +615,13 @@
                 Downloads on install · checksum pinned
               </p>
               <Button
-                size="xs"
+                size="sm"
                 disabled={actionLocked || runtime.busy || !choiceAvailable}
                 onclick={() => confirmInstall(chosenBackend)}
                 >Download and install</Button
               ><Button
                 variant="ghost"
-                size="xs"
+                size="sm"
                 onclick={() => (recommendation = null)}>Not now</Button
               >
             </div>
@@ -962,6 +964,16 @@
 </ActionDialog>
 
 <style>
+  .runtime-install {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-block: 16px 8px;
+    padding: 16px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--well);
+  }
   .runtime-toolbar {
     flex-wrap: nowrap;
     gap: 8px;

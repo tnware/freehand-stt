@@ -47,7 +47,7 @@
     title="Transcription controls"
     description="Context hints and temperature"
   >
-    <div class="px-5 py-4">
+    <div class="py-3">
       <p class="text-xs leading-relaxed text-muted-foreground">
         Give the model context for recognizing speech. Shared terms are managed
         in Vocabulary.
@@ -79,11 +79,10 @@
           </p>{/if}
       </div>
     </div>
-    <div class="border-t border-hairline">
+    <div class="settings-group">
       <SettingRow
         title="Override temperature"
         controlID="transcription-temperature-override"
-        compact
         description="Off uses the server default."
       >
         {#snippet control()}
@@ -117,7 +116,7 @@
           {/snippet}
         </ValueRow>
         {#if options.temperature < 0 || options.temperature > 1}
-          <p role="alert" class="px-5 pb-4 text-xs text-destructive">
+          <p role="alert" class="pb-3 text-xs text-destructive">
             Enter a temperature from 0 to 1, or turn off the override.
           </p>
         {/if}

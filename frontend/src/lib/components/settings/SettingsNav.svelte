@@ -238,13 +238,9 @@
           : 'hidden min-[760px]:block'}"
       >
         <div class="border-t border-hairline px-2 py-3 text-xs leading-relaxed">
-          <p class="text-secondary-foreground">
-            Open task configuration from each workflow’s sidebar. Save applies
-            your changes; Done returns to your work.
-          </p>
           <button
             type="button"
-            class="mt-1.5 text-accent-text underline-offset-2 hover:underline"
+            class="text-accent-text underline-offset-2 hover:underline"
             onclick={onOpenChain}>Return to workflow →</button
           >
         </div>

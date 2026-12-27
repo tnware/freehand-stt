@@ -3,7 +3,6 @@
   import { SETTINGS_NAVIGATION, type SettingsSectionID } from "$lib/navigation";
   import { Service as WindowingService } from "$bindings/windowing";
   import type { Settings } from "$lib/state";
-  import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import { Button } from "$lib/components/ui/button";
   let { settings, voice = false }: { settings: Settings; voice?: boolean } =
     $props();
@@ -27,19 +26,20 @@
   }
 </script>
 
-<div
-  class="flex flex-wrap items-center justify-between gap-3 border-t border-hairline py-3"
->
-  <div>
-    <p class="content-value">Shared vocabulary</p>
-    <p class="mt-1 text-xs text-muted-foreground">
+<div class="form-row" data-shape="inline">
+  <div class="form-caption min-w-0">
+    <p class="form-label">Shared vocabulary</p>
+    <p class="form-help">
       {enabled ? "On for supported models" : "Off for this workflow"}
     </p>
+    {#if error}<p class="form-error" role="alert">{error}</p>{/if}
   </div>
-  <Button variant="soft" size="sm" onclick={open}
-    ><BookOpenIcon class="size-4" />Vocabulary</Button
-  >
-  {#if error}<p class="w-full text-xs text-destructive" role="alert">
-      {error}
-    </p>{/if}
+  <div class="form-control">
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label="Vocabulary"
+      onclick={open}>Edit list</Button
+    >
+  </div>
 </div>

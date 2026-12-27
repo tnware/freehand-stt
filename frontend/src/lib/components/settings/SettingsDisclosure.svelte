@@ -11,7 +11,8 @@
 <Disclosure
   {title}
   {description}
-  bodyClass="settings-group [&>*+*]:border-t [&>*+*]:border-hairline"
+  class="settings-disclosure"
+  bodyClass="settings-group"
 >
   {@render children()}
 </Disclosure>

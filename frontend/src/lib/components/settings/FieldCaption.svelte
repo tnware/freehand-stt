@@ -20,18 +20,18 @@
   } = $props();
 </script>
 
-<div class="min-w-0">
+<div class="form-caption min-w-0">
   {#if controlID}
     <label
       id={labelID}
       for={controlID}
-      class="block cursor-pointer text-[13px] font-medium leading-[1.5] text-foreground [overflow-wrap:anywhere]"
+      class="form-label cursor-pointer"
       >{label}</label
     >
   {:else}
     <p
       id={labelID}
-      class="text-[13px] font-medium leading-[1.5] text-foreground [overflow-wrap:anywhere]"
+      class="form-label"
     >
       {label}
     </p>
@@ -39,7 +39,7 @@
   {#if description}
     <p
       id={descriptionID}
-      class="mt-1 max-w-2xl text-xs leading-[1.5] text-muted-foreground [overflow-wrap:anywhere]"
+      class="form-help"
     >
       {description}
     </p>
@@ -47,7 +47,7 @@
   {#if error}
     <p
       id={errorID}
-      class="mt-1 flex items-start gap-1.5 text-xs leading-[1.5] text-destructive"
+      class="form-error"
     >
       <CircleAlertIcon class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span class="min-w-0 [overflow-wrap:anywhere]">{error}</span>

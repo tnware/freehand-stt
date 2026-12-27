@@ -62,7 +62,7 @@
   {/snippet}
 </ValueRow>
 {#if selected && !selected.available}
-  <p class="px-5 pb-3 text-xs leading-relaxed text-muted-foreground">
+  <p class="form-note">
     This saved profile is unavailable; your selection has not changed. Choose an
     available profile to use this connection. Generic may work if your server
     supports its API.

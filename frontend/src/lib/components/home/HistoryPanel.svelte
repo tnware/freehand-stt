@@ -222,12 +222,12 @@
         <EmptyState
           variant="compact"
           icon={HistoryIcon}
-          title="Nothing is being kept"
-          description="Keep recent transcripts until you quit. Current results and recovery are available with history off."
+          title="History is off"
+          description="Turn it on in settings to keep recent transcripts until you quit."
         >
           {#snippet actions()}
             <Button variant="outline" size="sm" onclick={onOpenSettings}
-              >Turn history on</Button
+              >History settings</Button
             >
           {/snippet}
         </EmptyState>

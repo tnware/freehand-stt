@@ -76,8 +76,7 @@ describe("home task presentation", () => {
           onOpenSettings: noop,
         },
       });
-      expect(body).toContain("Ready to generate");
-      expect(body).toContain("Local configuration only");
+      expect(body).not.toContain("Configure speech");
       expect(body).not.toContain("Reachable");
     },
   );
@@ -123,8 +122,6 @@ describe("home task presentation", () => {
         onOpenSettings: noop,
       },
     });
-    expect(body).toContain("Ready to generate");
-    expect(body).not.toContain("Setup needed");
     const speak = body
       .match(/<button\b[^>]*>/g)
       ?.find((button) => button.includes('title="Generate this text'));

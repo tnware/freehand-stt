@@ -771,15 +771,12 @@
     onOpenCommands={noop}
     primaryVisible={layout.primaryVisible}
     bottomVisible={layout.bottomVisible}
-    secondaryVisible={activePane === "history" && layout.secondaryVisible}
-    secondaryAvailable={activePane === "history"}
     bottomAvailable={layout.bottomAvailable.current && !layout.bottomSuppressed}
     bottomUnavailableReason={layout.bottomSuppressed
       ? "The bottom panel is hidden during setup"
       : undefined}
     onTogglePrimary={() => layout.togglePrimary()}
     onToggleBottom={() => layout.toggleBottom()}
-    onToggleSecondary={() => layout.toggleSecondary()}
   />
   {#if messages.length}<Notifications shell {messages} />{/if}
   <div class="flex min-h-0 flex-1">

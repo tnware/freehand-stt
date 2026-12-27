@@ -112,20 +112,35 @@
   }
 </script>
 
-<div class={compact ? "space-y-2" : "space-y-2 px-5 py-4"}>
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <label for={id} class="content-value">Voice</label>
-    <div class="flex flex-wrap items-center gap-2">
-      {#if supported}<PickerRefreshButton
-          label="Refresh voices"
-          {sidebar}
-          {busy}
-          {disabled}
-          onclick={onDiscover}
-        />{/if}
-      {@render actions?.()}
-    </div>
+<div class="form-row" data-shape="field">
+  <div class="form-caption min-w-0">
+    <label for={id} class="form-label">Voice</label>
+  <p
+    id={`${id}-help`}
+    role="status"
+    class={compact && !result && !busy
+      ? "sr-only"
+      : `form-help ${failure && !busy ? "text-warning" : ""}`}
+  >
+    {#if busy}Loading voices…
+    {:else if allowedVoices.length}{voices.length} preset voices for this model profile.
+      {failure
+        ? "Server voice refresh failed; the preset list remains available."
+        : ""}
+    {:else if failure}{failure}
+    {:else if result}{voices.length}
+      {result.scope === VoiceScope.VoiceScopeModel
+        ? "voices advertised for this model."
+        : "server voices; availability depends on the selected model."}
+      {result.truncated ? "List limited to 500 entries. " : ""}Custom voice IDs
+      remain available.
+    {:else}{supported
+        ? "Choose a server voice or enter an ID."
+        : "Enter a voice ID supported by your model."}{/if}
+  </p>
   </div>
+  <div class="form-control">
+    <div class="min-w-0 flex-1">
   <Combobox.Root
     {disabled}
     type="single"
@@ -156,7 +171,7 @@
           : supported
             ? "Search or enter a voice ID…"
             : "Enter a voice ID…"}
-        class={pickerControl + " font-mono"}
+        class={pickerControl}
         spellcheck={false}
         maxlength={200}
         oninput={(e) => {
@@ -215,27 +230,14 @@
           </p>{/each}{/key}
     </Picker.Content>
   </Combobox.Root>
-  <p
-    id={`${id}-help`}
-    role="status"
-    class={compact && !result && !busy
-      ? "sr-only"
-      : `text-xs leading-relaxed ${failure && !busy ? "text-warning" : "text-muted-foreground"}`}
-  >
-    {#if busy}Loading voices…
-    {:else if allowedVoices.length}{voices.length} preset voices for this model profile.
-      {failure
-        ? "Server voice refresh failed; the preset list remains available."
-        : ""}
-    {:else if failure}{failure}
-    {:else if result}{voices.length}
-      {result.scope === VoiceScope.VoiceScopeModel
-        ? "voices advertised for this model."
-        : "server voices; availability depends on the selected model."}
-      {result.truncated ? "List limited to 500 entries. " : ""}Custom voice IDs
-      remain available.
-    {:else}{supported
-        ? "Choose a server voice or enter an ID."
-        : "Enter a voice ID supported by your model."}{/if}
-  </p>
+    </div>
+    {#if supported}<PickerRefreshButton
+        label="Refresh voices"
+        sidebar
+        {busy}
+        {disabled}
+        onclick={onDiscover}
+      />{/if}
+    {@render actions?.()}
+  </div>
 </div>

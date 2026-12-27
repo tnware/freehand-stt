@@ -332,7 +332,6 @@
       event.key === "Escape" &&
       !event.defaultPrevented &&
       !layout?.compactPrimaryOpen &&
-      !layout?.compactSecondaryOpen &&
       !discardOpen &&
       !deleteOpen
     ) {

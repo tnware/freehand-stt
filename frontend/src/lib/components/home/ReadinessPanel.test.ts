@@ -183,7 +183,7 @@ describe("empty cleanup and speech local routes", () => {
     }).body;
     expect(html).toContain(`Set up local ${label}`);
     expect(html.replace(/\s+/g, " ")).toContain(
-      "does not download models or enable this feature",
+      "Nothing downloads until you choose to install it.",
     );
     const unavailable = render(LocalRuntimeSetupChoice, {
       props: {

@@ -2,7 +2,6 @@
   import { platformPresentation } from "$lib/platform";
   import EyeIcon from "@lucide/svelte/icons/eye";
   import SquareIcon from "@lucide/svelte/icons/square";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Slider from "$lib/components/ui/slider";
   import { Switch } from "$lib/components/ui/switch";
@@ -94,10 +93,9 @@
   const native = $derived(platformPresentation(settings.platform));
 </script>
 
-<div class="flex flex-col gap-3">
+<div class="settings-stack">
   <SettingsCard>
     <SettingRow
-      compact
       controlID="overlay-enabled"
       title="Show status overlay"
       description="Status above other apps. Preview unsaved changes without recording."
@@ -126,10 +124,7 @@
         </div>
       {/snippet}
     </SettingRow>
-  </SettingsCard>
-  <SettingsCard>
     <SettingRow
-      compact
       title="Layout"
       description="Choose how much status detail to show."
     >
@@ -159,7 +154,6 @@
       </ToggleGroup.Root>
     </SettingRow>
     <SettingRow
-      compact
       title="Screen position"
       description="Follow the app’s monitor and stay inside its usable area."
     >
@@ -175,20 +169,17 @@
         disabled={!settings.overlayEnabled && !previewing}
       >
         {#each anchorChoices as choice (choice.value)}
-          <ToggleGroup.Item value={choice.value} class="min-w-0"
+          <ToggleGroup.Item value={choice.value} class="min-w-0 px-1 text-xs whitespace-nowrap"
             >{choice.label}</ToggleGroup.Item
           >
         {/each}
       </ToggleGroup.Root>
     </SettingRow>
     <SettingRow
-      compact
       title="Size"
       description="Make the overlay smaller or larger."
     >
-      {#snippet control()}<Badge variant="secondary"
-          >{settings.overlaySizePercent}%</Badge
-        >{/snippet}
+      {#snippet control()}{settings.overlaySizePercent}%{/snippet}
       <Slider.Root
         id="overlay-size"
         type="single"
@@ -207,7 +198,6 @@
     description="Surface, visualizer, visibility, motion and spacing"
   >
     <SettingRow
-      compact
       title="Surface"
       description="Choose a glass, solid or minimal background."
     >
@@ -234,7 +224,6 @@
       </ToggleGroup.Root>
     </SettingRow>
     <SettingRow
-      compact
       title="Recording visualizer"
       description="How microphone activity looks while recording."
     >
@@ -264,7 +253,6 @@
       </ToggleGroup.Root>
     </SettingRow>
     <SettingRow
-      compact
       title="Visible phases"
       description="Show recording only, all active work, or include results."
     >
@@ -291,12 +279,12 @@
       </ToggleGroup.Root>
     </SettingRow>
     <SettingRow
-      compact
       title="Motion"
       description={`Reduce animation or follow your ${native.name} preference.`}
     >
       <ToggleGroup.Root
-        class="grid w-full grid-cols-2 rounded-md border border-hairline bg-transparent p-0.5 [&>button]:min-w-0 [&>button]:whitespace-normal [&>button]:px-1 [&>button]:text-xs"
+        layout="segments"
+        class="grid-cols-2"
         type="single"
         spacing={1}
         size="sm"
@@ -314,13 +302,10 @@
       </ToggleGroup.Root>
     </SettingRow>
     <SettingRow
-      compact
       title="Edge distance"
       description="Space between the overlay and the screen edge."
     >
-      {#snippet control()}<Badge variant="secondary"
-          >{settings.overlayTopOffset} px</Badge
-        >{/snippet}
+      {#snippet control()}{settings.overlayTopOffset} px{/snippet}
       <Slider.Root
         id="overlay-edge-offset"
         type="single"
@@ -334,15 +319,12 @@
       />
     </SettingRow>
     <SettingRow
-      compact
       title="Opacity"
       description={native.mac
         ? "Adjust transparency. macOS Reduce Transparency keeps full opacity."
         : "Adjust transparency. Windows high contrast keeps full opacity."}
     >
-      {#snippet control()}<Badge variant="secondary"
-          >{settings.overlayOpacityPercent}%</Badge
-        >{/snippet}
+      {#snippet control()}{settings.overlayOpacityPercent}%{/snippet}
       <Slider.Root
         id="overlay-opacity"
         type="single"
@@ -356,13 +338,10 @@
       />
     </SettingRow>
     <SettingRow
-      compact
       title="Glow strength"
       description="Adjust the glow around status colors. Minimal surfaces do not use glow."
     >
-      {#snippet control()}<Badge variant="secondary"
-          >{settings.overlayGlowPercent}%</Badge
-        >{/snippet}
+      {#snippet control()}{settings.overlayGlowPercent}%{/snippet}
       <Slider.Root
         id="overlay-glow"
         type="single"

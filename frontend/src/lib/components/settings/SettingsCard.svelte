@@ -9,20 +9,18 @@
 </script>
 
 <!--
-  Settings use ruled groups on the editor surface. Controls keep their own
-  boundaries, and every group shares the editor's content inset.
+  A titled group of rows. The rules between rows, and whether a group has an
+  edge of its own, are set once in app.css.
 -->
-<div
-  class="settings-group min-w-0 border-b border-hairline [&>*+*]:border-t [&>*+*]:border-hairline"
->
+<div class="settings-section min-w-0">
   {#if title}
-    <div class="flex min-h-[34px] items-center gap-2 py-1.5">
-      {#if icon}<span
-          class="content-section-icon flex items-center justify-center [&>svg]:size-4"
-          aria-hidden="true">{@render icon()}</span
-        >{/if}
-      <h4 class="content-section-title">{title}</h4>
-    </div>
+    <h4 class="settings-group-title">
+      {#if icon}<span class="settings-group-icon" aria-hidden="true"
+          >{@render icon()}</span
+        >{/if}{title}
+    </h4>
   {/if}
-  {@render children()}
+  <div class="settings-group min-w-0">
+    {@render children()}
+  </div>
 </div>

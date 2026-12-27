@@ -64,9 +64,14 @@
   class="@container flex min-h-40 flex-1 flex-col overflow-hidden"
   aria-label="Current result"
 >
-  <div class="workbench-toolbar flex-wrap gap-y-1 py-1">
-    <h2 class="content-title">Transcript</h2>
-    <div class="mr-auto min-w-0" role="status">
+  <div class="workbench-toolbar result-toolbar">
+    <h2 class="content-section-title">Transcript</h2>
+    <div
+      class={text && !live && !working && !recovery && !failed
+        ? "sr-only"
+        : "mr-auto min-w-0"}
+      role="status"
+    >
       <StatusBadge
         tone={recovery
           ? "warning"
@@ -154,7 +159,7 @@
           </p>
         {/if}
         {#if live || text}
-          <div class="w-full px-3 py-3.5">
+          <div class="result-body">
             {#if live}
               <p class="content-meta mb-3" role="status">
                 Live preview · text may change

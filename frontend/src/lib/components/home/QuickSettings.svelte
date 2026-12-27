@@ -553,7 +553,6 @@
               profile={selectedProcessingProfile}
               idPrefix={controlID("quick-s1-mini")}
               disabled={isPending("processing-controls") || !processingEnabled}
-              compact
               onChange={(patch) =>
                 onUpdate({ postProcessing: patch }, "processing-controls")}
             />

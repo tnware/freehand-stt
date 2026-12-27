@@ -106,7 +106,7 @@
     if (native.mac) void permissions.refresh();
   }}
 />
-<div class="flex flex-col gap-3">
+<div class="settings-stack">
   {#if capture.policyError}
     <div
       class="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/8 px-4 py-3"
@@ -127,7 +127,7 @@
     {/if}
     <SettingsCard>
       {#if capture.policiesLoading}
-        <div class="px-5 py-6 text-sm text-muted-foreground" role="status">
+        <div class="form-note" role="status">
           Loading native shortcut policy…
         </div>
       {:else}

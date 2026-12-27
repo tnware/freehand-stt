@@ -59,11 +59,8 @@ describe("unavailable runtime model catalog", () => {
       const button = buttons.find(
         (candidate) => candidate.replace(/<[^>]*>/g, "").trim() === label,
       );
-      expect(button, label).toBeDefined();
-      expect(button?.split(">")[0]).toMatch(/\bdisabled\b/);
-      expect(button?.split(">")[0]).toContain(
-        "No managed macOS binary is available.",
-      );
+      expect(button, label).toBeUndefined();
+      expect(html).not.toContain(`aria-label="${label}"`);
     }
     // Models are a named section, separate from the surrounding runtime settings.
     const headingID = /<section[^>]*aria-labelledby="([^"]+)"/.exec(html)?.[1];

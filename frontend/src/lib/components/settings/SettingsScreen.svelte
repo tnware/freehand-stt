@@ -2,7 +2,6 @@
   import LocalRuntimeSetupChoice from "./LocalRuntimeSetupChoice.svelte";
   import { Role } from "$bindings/compatibility";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
-  import StatusBadge from "$lib/components/common/StatusBadge.svelte";
   import { SETTINGS_NAVIGATION, SETTINGS_SECTIONS } from "$lib/navigation";
   import VocabularySection from "./sections/VocabularySection.svelte";
   import { setContext, tick, untrack } from "svelte";
@@ -15,7 +14,6 @@
   import SavedConnectionPicker from "$lib/components/settings/SavedConnectionPicker.svelte";
   import { Purpose } from "$bindings/savedconnection";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
-  import XIcon from "@lucide/svelte/icons/x";
   import { Button } from "$lib/components/ui/button";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import Notifications from "$lib/components/shell/Notifications.svelte";
@@ -47,7 +45,6 @@
     onRevealSection,
     navigationRef = $bindable(null),
     onClose,
-    onCloseSidebar,
     onOpenRuntimes = onClose,
     onSaved = () => {},
     saveReturnsToTask = false,
@@ -65,7 +62,7 @@
     session: Session;
     visible?: boolean;
     active: SettingsSectionID;
-    /** Render contextual configuration within the secondary sidebar. */
+    /** Render contextual configuration beside the workflow list. */
     inspector?: boolean;
     searchAllSettings?: boolean;
     sections?: SettingsSectionID[];
@@ -73,7 +70,6 @@
     onRevealSection?: (section: SettingsSectionID) => void;
     navigationRef?: HTMLElement | null;
     onClose: () => void;
-    onCloseSidebar?: () => void;
     /** Leaves configuration for the runtime pane on the rail. */
     onOpenRuntimes?: () => void;
     onSaved?: () => void;
@@ -92,41 +88,28 @@
   const SPLIT_TERMS = /[\r\n,]/;
   const uid = $props.id();
   const workbench = getWorkbenchLayout();
-  const inspectorPanelID = `${uid}-inspector-content`;
-  const inspectorSections = $derived(
-    (sections ?? SETTINGS_SECTIONS.map((entry) => entry.id))
-      .filter((id) => id !== "local-runtime")
-      .map(sectionByID),
-  );
-  const inspectorLabels: Partial<Record<SettingsSectionID, string>> = {
-    "voice-transcription": "Transcription",
-    server: "Transcription",
-    speech: "Speech",
-    general: "Delivery",
-  };
-  function inspectorTabID(id: SettingsSectionID) {
-    return `${uid}-inspector-${id}`;
-  }
   function sectionLabel(id: SettingsSectionID) {
-    return inspector && id === "general"
-      ? "Transcript delivery"
-      : sectionByID(id).label;
+    if (!inspector) return sectionByID(id).label;
+    // Match the names the workflow list gives these pages.
+    return (
+      {
+        "voice-transcription": "Transcription",
+        server: "Transcription",
+        audio: "Microphone",
+        general: "Text delivery",
+        speech: "Voice and speed",
+        history: "History settings",
+      } as Partial<Record<SettingsSectionID, string>>
+    )[id] ?? sectionByID(id).label;
   }
   const section = $derived(sectionByID(active));
   const sectionTitle = $derived(sectionLabel(active));
-  const sectionBlurb = $derived(
-    inspector && active === "general"
-      ? "Choose how completed microphone transcripts reach your application."
-      : section.blurb,
-  );
   const sharedNote = $derived(
     !inspector
       ? ""
       : active === "processing" || active === "vocabulary"
         ? "Changes apply to Voice and audio files."
-        : active === "overlay" || active === "general"
-          ? "These preferences are also available in Settings."
-          : "",
+        : "",
   );
   const vocabularyTermCount = $derived(
     (session.editor.draft?.vocabulary.terms ?? "")
@@ -232,26 +215,6 @@
     if (visible && contentKey)
       contentPane?.scrollTo({ top: 0, left: 0, behavior: "instant" });
   });
-  $effect(() => {
-    if (!inspector || !visible || !navigationRef) return;
-    const navigation = navigationRef;
-    const id = inspectorTabID(active);
-    let cancelled = false;
-    void tick().then(() => {
-      if (cancelled) return;
-      navigation
-        .querySelector<HTMLElement>(`#${CSS.escape(id)}`)
-        ?.scrollIntoView({
-          block: "nearest",
-          inline: "nearest",
-          behavior: "instant",
-        });
-    });
-    return () => {
-      cancelled = true;
-    };
-  });
-
   let pendingConnectionAction = $state<(() => void) | null>(null);
   export function blocksNavigation(): boolean {
     return pendingConnectionAction !== null;
@@ -309,30 +272,6 @@
     active = id;
     if (id === "audio") void session.editor.refreshDevices();
   }
-  async function moveInspectorSection(event: KeyboardEvent, index: number) {
-    const count = inspectorSections.length;
-    if (
-      !count ||
-      !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
-    )
-      return;
-    event.preventDefault();
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? count - 1
-          : (index + (event.key === "ArrowRight" ? 1 : -1) + count) % count;
-    const target = inspectorSections[next].id;
-    selectSection(target);
-    await tick();
-    navigationRef
-      ?.querySelector<HTMLButtonElement>(
-        `#${CSS.escape(inspectorTabID(target))}`,
-      )
-      ?.focus();
-  }
-
   async function saveSettings() {
     if (editingDisabled) return;
     if (await session.editor.save()) {
@@ -393,66 +332,14 @@
     />{/if}
 
   <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-    {#if inspector && inspectorSections.length > 1}
-      <nav
-        bind:this={navigationRef}
-        aria-label="Context settings"
-        class="inspector-navigation workbench-header min-w-0 gap-1 pl-0 pr-2"
-      >
-        <div
-          role="tablist"
-          aria-label="Context settings"
-          class="inspector-tabs min-w-0 flex-1"
-        >
-          {#each inspectorSections as item, index (item.id)}
-            <button
-              id={inspectorTabID(item.id)}
-              type="button"
-              role="tab"
-              aria-label={`${sectionLabel(item.id)} settings`}
-              aria-selected={active === item.id}
-              aria-controls={inspectorPanelID}
-              tabindex={active === item.id ||
-              (!inspectorSections.some((entry) => entry.id === active) &&
-                index === 0)
-                ? 0
-                : -1}
-              title={sectionLabel(item.id)}
-              class="workbench-tab px-1"
-              onclick={() => selectSection(item.id)}
-              onkeydown={(event) => void moveInspectorSection(event, index)}
-              >{inspectorLabels[item.id] ?? item.label}</button
-            >
-          {/each}
-        </div>
-        {#if onCloseSidebar}
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            class="shrink-0"
-            aria-label="Close secondary sidebar"
-            title="Close sidebar"
-            disabled={editingDisabled}
-            onclick={onCloseSidebar}
-            ><XIcon class="size-4" aria-hidden="true" /></Button
-          >
-        {/if}
-      </nav>
-    {/if}
     <div
       bind:this={contentPane}
       style:scroll-padding-top={`${headingHeight + 16}px`}
-      class="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 {inspector
-        ? 'px-3'
-        : 'px-5'}"
+      class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6"
     >
       <section
-        id={inspector ? inspectorPanelID : undefined}
-        role={inspector && inspectorSections.length > 1
-          ? "tabpanel"
-          : undefined}
         aria-labelledby="settings-section-title"
-        class="@container flex w-full flex-col gap-3"
+        class="settings-page @container"
       >
         <PaneHeader
           title={sectionTitle}
@@ -460,32 +347,10 @@
           headingID="settings-page-heading"
           focusable
           bind:height={headingHeight}
-          class="sticky top-0 z-10 bg-background {inspector
-            ? '-mx-3 h-[34px]'
-            : '-mx-5'}"
-        >
-          {#snippet actions()}
-            {#if inspector && inspectorSections.length <= 1 && onCloseSidebar}
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                class="shrink-0"
-                aria-label="Close secondary sidebar"
-                title="Close sidebar"
-                disabled={editingDisabled}
-                onclick={onCloseSidebar}
-                ><XIcon class="size-4" aria-hidden="true" /></Button
-              >
-            {/if}
-          {/snippet}
-        </PaneHeader>
-        <p class="content-meta max-w-2xl">
-          {sectionBlurb}
-        </p>
+          class="sticky top-0 z-10 -mx-5 bg-background"
+        />
         {#if sharedNote}
-          <p class="text-xs leading-5 text-muted-foreground">
-            <span class="font-medium">Shared</span> · {sharedNote}
-          </p>
+          <p class="form-help max-w-none pt-2 pb-1">{sharedNote}</p>
         {/if}
         <h2
           id="settings-section-title"
@@ -520,7 +385,7 @@
         {/if}
 
         <fieldset
-          class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
+          class="settings-stack m-0 border-0 p-0"
           aria-label="Settings fields"
           disabled={editingDisabled}
           inert={quickSavePending}
@@ -799,22 +664,20 @@
     </div>
 
     <div
-      class="flex min-h-11 shrink-0 flex-wrap items-center justify-end gap-2 border-t border-hairline py-2 {inspector
-        ? 'px-3'
-        : 'px-5'}"
+      class="flex min-h-11 shrink-0 flex-wrap items-center justify-end gap-2 border-t border-hairline px-5 py-2"
     >
       {#if session.editor.draft}
         <span
-          class="figure mr-auto flex items-center gap-2 text-xs font-medium text-muted-foreground {inspector
-            ? 'w-full'
-            : ''}"
+          class="mr-auto flex items-center gap-2 text-xs text-muted-foreground"
           aria-live="polite"
           aria-atomic="true"
         >
-          <StatusBadge
-            tone={dirty || editingDisabled ? "accent" : "success"}
-            dot
-          >
+          <span
+            class="save-dot"
+            data-pending={dirty || editingDisabled ? "" : undefined}
+            aria-hidden="true"
+          ></span>
+          <span>
             {quickSavePending
               ? "Applying quick settings…"
               : session.editor.saving
@@ -822,7 +685,7 @@
                 : dirty
                   ? "Unsaved changes"
                   : "All changes saved"}
-          </StatusBadge>
+          </span>
         </span>
         {#if session.editor.runtimeDirty && active !== "connections"}
           <Button
@@ -876,19 +739,21 @@
 />
 
 <style>
-  .inspector-navigation {
-    height: auto;
-    align-items: flex-start;
+  .settings-page {
+    display: flex;
+    width: 100%;
+    max-width: var(--settings-measure, 52rem);
+    flex-direction: column;
+    gap: 12px;
   }
-
-  .inspector-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .save-dot {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: var(--success);
   }
-
-  .inspector-tabs .workbench-tab {
-    min-height: 32px;
-    white-space: normal;
-    overflow-wrap: anywhere;
+  .save-dot[data-pending] {
+    background: var(--warning);
   }
 </style>

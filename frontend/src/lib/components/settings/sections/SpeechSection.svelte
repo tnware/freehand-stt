@@ -9,7 +9,6 @@
   import ValueRow from "$lib/components/settings/ValueRow.svelte";
   import ValueInput from "$lib/components/settings/ValueInput.svelte";
   import { Switch } from "$lib/components/ui/switch";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import DownloadIcon from "@lucide/svelte/icons/download";
@@ -82,12 +81,11 @@
   });
 </script>
 
-<div class="flex flex-col gap-3">
+<div class="settings-stack">
   <SettingsCard>
     <SettingRow
       title="Enable text to speech"
       controlID="tts-enabled"
-      compact
       description="Listen to completed transcripts on demand."
       >{#snippet control()}<Switch
           id="tts-enabled"
@@ -200,9 +198,9 @@
           bind:value={settings.textToSpeech.timeoutSeconds}
         />
       {/snippet}
-      {#snippet action()}<Badge variant="outline">seconds</Badge>{/snippet}
+      {#snippet action()}seconds{/snippet}
     </ValueRow>
-    <p class="px-5 py-4 text-xs leading-relaxed text-muted-foreground">
+    <p class="form-note">
       Generated audio stays in memory unless you choose Save. Clear, new speech,
       recording, or quitting releases it. Freehand requests WAV · PCM16 audio
       for native playback. Speech input is limited to 4,096 characters and

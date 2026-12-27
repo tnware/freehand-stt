@@ -10,10 +10,8 @@ describe("workbench layout preferences", () => {
         JSON.stringify({
           primaryOpen: false,
           bottomOpen: "false",
-          secondaryOpen: true,
           tab: "unknown",
           bottomSize: 400,
-          secondarySize: -100,
           outputInstanceID: "untrusted-runtime",
           runtimeInstanceID: "untrusted-manage-target",
           runtimeProviderID: "untrusted-provider",
@@ -30,7 +28,6 @@ describe("workbench layout preferences", () => {
     expect(layout.bottomOpen).toBe(true);
     expect(layout.tab).toBe("recent");
     expect(layout.bottomSize).toBe(55);
-    expect(layout.secondarySize).toBe(30);
     expect(layout.outputInstanceID).toBe("");
     expect(layout.runtimeInstanceID).toBe("");
     expect(layout.runtimeProviderID).toBe("");
@@ -56,10 +53,8 @@ describe("workbench layout preferences", () => {
     expect(JSON.parse(setItem.mock.calls[0][1])).toEqual({
       primaryOpen: true,
       bottomOpen: true,
-      secondaryOpen: true,
       tab: "output",
       bottomSize: 30,
-      secondarySize: 40,
     });
   });
 

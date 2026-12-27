@@ -39,11 +39,10 @@
 </script>
 
 <SettingsDisclosure title="Generation controls" description="Output limit and reasoning">
-  <div class="border-t border-hairline">
+  <div class="settings-group">
     <SettingRow
       title="Limit output tokens"
       controlID="cleanup-limit-output"
-      compact
       description="Off uses the server default. Incomplete cleanup falls back to the raw transcript."
     >
       {#snippet control()}
@@ -76,19 +75,18 @@
           />
         {/snippet}
       </ValueRow>
-      <p id="cleanup-output-help" class="px-5 pb-4 text-xs text-muted-foreground">
+      <p id="cleanup-output-help" class="form-note">
         Choose enough tokens for the entire cleaned transcript. The timeout remains a separate
         limit.
       </p>
-      {#if invalidLimit}<p role="alert" class="px-5 pb-4 text-xs text-destructive">
+      {#if invalidLimit}<p role="alert" class="pb-3 text-xs text-destructive">
           Enter a whole number from 1 to 65,536, or turn off the output limit.
         </p>{/if}
     {/if}
   </div>
-  <div class="border-t border-hairline">
+  <div class="settings-group">
     <SettingRow
       title="Disable reasoning"
-      compact
       description={s1Mini
         ? capabilities?.cleanupDisableReasoning
           ? "S1-mini requires reasoning to be off. Freehand sends the reasoning-off override on every cleanup request."
@@ -117,12 +115,12 @@
         </div>
       {/snippet}
     </SettingRow>
-    {#if unsupportedReasoning}<p role="alert" class="px-5 pb-4 text-xs text-destructive">
+    {#if unsupportedReasoning}<p role="alert" class="pb-3 text-xs text-destructive">
         Turn off the reasoning override before saving this profile, or choose a qualified llama.cpp
         or vLLM profile.
       </p>{/if}
   </div>
-  <p class="border-t border-hairline px-5 py-4 text-xs leading-relaxed text-muted-foreground">
+  <p class="form-note">
     Applies to cleanup after microphone and file transcription. Save before starting a new job.
     S1-mini keeps its fixed prompt and temperature zero. Its requirement to keep reasoning off is
     separate from the optional setting for custom cleanup.

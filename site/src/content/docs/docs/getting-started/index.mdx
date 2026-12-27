@@ -54,7 +54,7 @@ bundled with the app.
 2. **Start the runtime.** Wait for **Running**, then select its built-in
    **NeMo-Speech.cpp** Connection in Voice. No URL or API key is needed.
 3. **Enable realtime for live dictation.** Turn on **Realtime transcription**
-   under **Voice → Preferences → Voice and microphone settings**, save, and
+   under **Voice → Transcription**, save, and
    finish microphone setup below.
 
 </Steps>
@@ -75,7 +75,7 @@ The service can run locally, on your network, or with a hosted provider.
    authentication, then choose **Save and return**.
 2. **Choose the model.** Select or enter the exact model ID and review its
    [model profile](../models/). whisper.cpp uses its server-loaded model instead.
-3. **Save the options.** Use **Save** in the options sidebar. First-run model
+3. **Save the options.** Choose **Save** at the bottom of the page. First-run model
    selections apply immediately.
 
 </Steps>
@@ -93,18 +93,16 @@ transcription verifies inference.
 
 ### Change models later
 
-Open the **Model** button to
-choose a saved connection and model. The button keeps your current selection
-visible without showing configuration fields on the main screen. Changes in
-this chooser apply immediately; a failed save leaves the previous selection
-active.
+The left sidebar lists each workflow's pages with their current values. Open
+**Transcription** (or **Voice and speed** in Text to speech) to choose a saved
+connection and model. **Save** applies your changes; a failed save leaves the
+previous selection active.
 
-Use **Preferences** for microphone, language, cleanup, vocabulary, delivery and
-other detailed settings. **Model options** also opens the detailed settings,
-where **Save** applies your draft. A **Model profile** describes supported
+**Microphone**, **Cleanup**, **Vocabulary**, **Text delivery** and **Overlay**
+have their own pages in the same list. A **Model profile** describes supported
 options; changing it does not load another model.
 
-Choose **Browse local models** to explore managed runtimes and their catalogs.
+Open **Local runtime** to explore managed runtimes and their catalogs.
 For a managed runtime, stop it before selecting another downloaded model, then
 start it again. Downloads happen only through the explicit runtime controls.
 
@@ -128,9 +126,8 @@ it sends audio and credentials without encryption.
 
 ### Choose the recording language
 
-Open **Preferences**, then **Voice and microphone settings**, and choose a
-supported language, **Server default**, or **Automatic detection** in the
-transcription options.
+Open **Transcription** and choose a supported language, **Server default**, or
+**Automatic detection**.
 [Language selection](../guides/languages/) explains which choice to use.
 S1-mini cleanup supports English only.
 
@@ -179,8 +176,8 @@ the request. **Copy** the finished result yourself.
 
 ## Generate speech
 
-Open **Text to speech → Model** and select a speech connection and model.
-Choose **Model options**, select a voice, turn on **Enable text to speech**,
+Open **Text to speech → Voice and speed** and select a speech connection and model.
+Select a voice, turn on **Enable text to speech**,
 and **Save**. Enter text and
 choose **Speak**. Playback is optional and off by default.
 

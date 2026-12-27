@@ -31,6 +31,7 @@
     onOpenSettings,
     optionsDisabled = false,
     showSettings = true,
+    stage = false,
   }: {
     status: FileTranscriptionStatus;
     choosing?: boolean;
@@ -47,6 +48,8 @@
     onOpenSettings: () => void;
     optionsDisabled?: boolean;
     showSettings?: boolean;
+    /** Fill the page as its one focal area while there is no transcript. */
+    stage?: boolean;
   } = $props();
 
   const hasFile = $derived(
@@ -91,15 +94,17 @@
   File selection and request actions remain together above the transcript.
 -->
 <section
-  class="@container flex flex-col gap-2 border-b border-hairline bg-layer-fill px-3 py-2"
+  class="transport @container"
+  data-stage={stage ? "" : undefined}
+  data-has-file={hasFile ? "" : undefined}
   aria-label="Audio file"
   data-state={status.phase}
 >
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <div class="flex min-w-0 basis-56 flex-[2] flex-wrap items-center gap-2">
+  <div class="transport-row">
+    <div class="transport-file">
       {#if hasFile}
         <FileAudioIcon class="content-section-icon" aria-hidden="true" />
-        <span class="min-w-0 basis-24 flex-1">
+        <span class="transport-filename">
           <span class="content-value block truncate" title={status.fileName}
             >{status.fileName || "Audio file"}</span
           >
@@ -121,6 +126,7 @@
       {:else}
         <Button
           size="sm"
+          class="transport-primary"
           onclick={onChoose}
           aria-busy={choosing}
           disabled={busy || !!blocked}
@@ -129,7 +135,9 @@
           <ButtonIcon icon={FolderOpenIcon} busy={choosing} />
           Choose audio file
         </Button>
-        <span class="content-meta">{blocked || "no microphone required"}</span>
+        <span class="transport-meta"
+          >{blocked || "The transcript opens here, ready to copy."}</span
+        >
       {/if}
       {#if hasFile}
         <Button
@@ -144,9 +152,7 @@
       {/if}
     </div>
 
-    <div
-      class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2"
-    >
+    <div class="transport-actions">
       {#if showSettings}<WorkflowSettingsButton
           label="Audio file settings"
           disabled={optionsDisabled}
@@ -186,6 +192,7 @@
       {:else if hasFile}
         <Button
           size="sm"
+          class="transport-primary"
           onclick={onStart}
           aria-busy={starting}
           disabled={busy || !status.canStart || !!blocked}
@@ -219,7 +226,7 @@
         onAction={onOpenSettings}
       />
     </div>
-  {:else if status.message || blocked}
+  {:else if status.message || (blocked && hasFile)}
     <p class="content-meta" role="status">
       {blocked || status.message}
     </p>

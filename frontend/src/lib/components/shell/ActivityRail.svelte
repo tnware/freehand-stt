@@ -46,6 +46,7 @@
         onclick={() => onSelect(entry.id)}
       >
         <entry.icon class="size-[18px]" aria-hidden="true" />
+        <span class="rail-label" aria-hidden="true">{entry.short}</span>
       </button>
     {/each}
   {/each}
@@ -61,6 +62,9 @@
     inset-inline-start: 0;
     width: 3px;
     background: var(--primary);
+  }
+  .rail-label {
+    display: none;
   }
   @media (forced-colors: active) {
     .rail-item[aria-current="page"] {

@@ -100,18 +100,41 @@
   }
 </script>
 
-<div class={compact ? "space-y-2" : "space-y-2 px-5 py-4"}>
-  <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-    <div class="flex items-center gap-1">
-      <label for={id} class="content-value">Model</label><FieldHelp
-        label="About model settings"
-        text={`${help} ${discoveryHelp}`}
-      />
+{#if compact || sidebar}
+  <div class="space-y-1.5">
+    <div class="flex min-h-7 items-center justify-between gap-x-3">
+      {@render caption()}
+      <div class="flex items-center gap-1">{@render actions()}</div>
     </div>
-    <div class="flex items-center gap-1">
+    {@render field()}
+    {@render notes()}
+  </div>
+{:else}
+  <div class="form-row" data-shape="field">
+    <div class="form-caption min-w-0">
+      {@render caption()}
+      <div class="form-help">{@render notes()}</div>
+    </div>
+    <div class="form-control">
+      <div class="min-w-0 flex-1">{@render field()}</div>
+      <div class="form-value">{@render actions()}</div>
+    </div>
+  </div>
+{/if}
+
+{#snippet caption()}
+  <div class="flex items-center gap-1">
+    <label for={id} class="form-label">Model</label><FieldHelp
+      label="About model settings"
+      text={`${help} ${discoveryHelp}`}
+    />
+  </div>
+{/snippet}
+
+{#snippet actions()}
       <PickerRefreshButton
         label={serverLoaded ? "Check server" : "Refresh models"}
-        {sidebar}
+        sidebar
         busy={busy || metadataStatus === "loading"}
         disabled={locked}
         onclick={onDiscover}
@@ -128,8 +151,9 @@
             </Menu.Item></Menu.Content
           ></Menu.Root
         >{/if}
-    </div>
-  </div>
+{/snippet}
+
+{#snippet field()}
   {#if serverLoaded}<p {id} class="text-sm text-muted-foreground">
       Model loaded on the server
     </p>
@@ -153,7 +177,7 @@
           aria-label="Choose model"
           aria-describedby={`${id}-help ${id}-selection${hasStatus ? ` ${id}-status` : ""}`}
           placeholder="Search or enter a model ID…"
-          class={pickerControl + " font-mono"}
+          class={pickerControl}
           spellcheck={false}
           onclick={() => {
             if (!open) {
@@ -192,7 +216,7 @@
         </p>
         {#key query}{#each choices as choice (choice.value)}
             <Picker.Item value={choice.value} label={choice.label}>
-              <span class="min-w-0 flex-1 break-all font-mono"
+              <span class="min-w-0 flex-1 break-all"
                 >{custom === choice.value
                   ? `Use “${choice.value}”`
                   : choice.value}</span
@@ -213,10 +237,13 @@
             </p>{/each}{/key}
       </Picker.Content>
     </Combobox.Root>{/if}
+{/snippet}
+
+{#snippet notes()}
   {#if !serverLoaded}
     <p
       id={`${id}-selection`}
-      class="text-xs leading-relaxed text-muted-foreground"
+      class={choosing ? "text-xs text-muted-foreground" : "sr-only"}
     >
       {#if choosing}Selecting model…
       {:else if immediate}Choosing a model applies immediately.
@@ -252,4 +279,4 @@
     </p>
   {/if}
   <p id={`${id}-help`} class="sr-only">{help} {discoveryHelp}</p>
-</div>
+{/snippet}

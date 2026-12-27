@@ -1,61 +1,36 @@
 <script lang="ts">
+  import type { SettingsSectionID } from "$lib/navigation";
   import SidebarHeader from "$lib/components/shell/SidebarHeader.svelte";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
-  import SettingsIcon from "@lucide/svelte/icons/settings-2";
-  import MicIcon from "@lucide/svelte/icons/mic";
-  import AudioLinesIcon from "@lucide/svelte/icons/audio-lines";
-  import TextIcon from "@lucide/svelte/icons/text";
-  import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
-  import ShortcutKeys from "$lib/components/common/ShortcutKeys.svelte";
   import { microphoneChoiceFor, microphoneLabel } from "$lib/utils/microphone";
   import { Switch } from "$lib/components/ui/switch";
-  import { Button } from "$lib/components/ui/button";
-  import * as Popover from "$lib/components/ui/popover";
-  import ConnectionSelect from "$lib/components/settings/ConnectionSelect.svelte";
-  import RuntimeModelPicker from "$lib/components/settings/RuntimeModelPicker.svelte";
-  import QuickSaveStatus from "$lib/components/settings/QuickSaveStatus.svelte";
-  import ManagedRuntimeControls from "./ManagedRuntimeControls.svelte";
   import RuntimeStatus from "$lib/components/common/RuntimeStatus.svelte";
   import { runtimePresentation } from "$lib/utils/managedRuntime";
-  import { rememberedModels } from "$lib/utils/modelSettings";
   import type { Session } from "$lib/stores/session.svelte";
   import { Purpose } from "$bindings/savedconnection";
-  import { Role } from "$bindings/compatibility";
-  import { FileTranscriptionPhase, State, TTSPhase } from "$lib/state";
+  import { FileTranscriptionPhase } from "$lib/state";
 
   let {
     session,
     workflow,
     title,
-    onAddConnection,
-    onOpenOptions,
-    onOpenMicrophone,
-    onOpenCleanup,
-    onOpenVocabulary,
-    onOpenDelivery,
-    onOpenOverlay,
-    onOpenRuntime,
+    openSection = null,
+    onShowWork,
+    onOpenSection,
     disabled = false,
     editing = false,
   }: {
     session: Session;
     workflow: "voice" | "file" | "tts";
     title: string;
-    onAddConnection: (purpose: Purpose) => void;
-    onOpenOptions: () => void;
-    onOpenMicrophone?: () => void;
-    onOpenCleanup: () => void;
-    onOpenVocabulary: () => void;
-    onOpenDelivery: () => void;
-    onOpenOverlay: () => void;
-    onOpenRuntime: () => void;
+    /** The settings page showing in the main area; null while working. */
+    openSection?: SettingsSectionID | null;
+    onShowWork: () => void;
+    onOpenSection: (section: SettingsSectionID) => void;
     disabled?: boolean;
     editing?: boolean;
   } = $props();
   const uid = $props.id();
-  let modelOpen = $state(false);
-  let preferencesOpen = $state(false);
   const settings = $derived(session.editor.applied ?? session.editor.draft);
   const purpose = $derived(
     workflow === "voice"
@@ -119,20 +94,6 @@
         )?.name || "Local runtime"
       : backend?.label || "Server connection",
   );
-  const metadata = $derived(
-    workflow === "voice"
-      ? session.editor.currentVoiceConnection
-      : workflow === "tts"
-        ? session.editor.ttsConnection
-        : session.editor.connection,
-  );
-  const testing = $derived(
-    workflow === "voice"
-      ? session.editor.voiceConnectionTesting
-      : workflow === "tts"
-        ? session.editor.ttsConnectionTesting
-        : session.editor.sttConnectionTesting,
-  );
   const fileWorking = $derived(
     [
       FileTranscriptionPhase.FileTranscriptionUploading,
@@ -140,15 +101,6 @@
       FileTranscriptionPhase.FileTranscriptionStreaming,
       FileTranscriptionPhase.FileTranscriptionCancelling,
     ].includes(session.files.status.phase),
-  );
-  const runtimeWorkBusy = $derived(
-    ![State.Idle, State.Failed].includes(session.dictation.status.state) ||
-      session.files.starting ||
-      fileWorking ||
-      session.speech.submitting ||
-      session.speech.previewing ||
-      session.speech.listening !== null ||
-      session.speech.status.phase === TTSPhase.Generating,
   );
   const controlsDisabled = $derived(
     disabled ||
@@ -159,33 +111,74 @@
       session.editor.quickSettingsPending.length > 0 ||
       !!settings?.configuration.recoveryRequired,
   );
-  const field = $derived(
+  const optionsSection = $derived<SettingsSectionID>(
     workflow === "voice"
       ? "voice-transcription"
       : workflow === "tts"
-        ? "speech-controls"
-        : "stt-model",
+        ? "speech"
+        : "server",
   );
-  function chooseModel(model: string) {
-    if (controlsDisabled || managed) return Promise.resolve(false);
-    return session.editor.updateQuickSettings(
-      workflow === "voice"
-        ? { voiceTranscription: { model } }
-        : workflow === "tts"
-          ? { textToSpeech: { model } }
-          : { model },
-      field,
-    );
-  }
-  function navigate(action: () => void) {
-    modelOpen = false;
-    preferencesOpen = false;
-    action();
-  }
-  $effect(() => {
-    workflow;
-    modelOpen = false;
-    preferencesOpen = false;
+  const SPLIT_TERMS = /[\r\n,]/;
+  const vocabularyValue = $derived.by(() => {
+    const vocabulary = settings?.vocabulary;
+    if (!vocabulary) return "";
+    if (!(workflow === "voice" ? vocabulary.voice : vocabulary.files))
+      return "Off";
+    const count = vocabulary.terms
+      .split(SPLIT_TERMS)
+      .filter((term) => term.trim()).length;
+    return count === 1 ? "1 word" : count ? `${count} words` : "Empty";
+  });
+  /** Every page of this workflow, each with the choice it currently holds. */
+  const pages = $derived.by(() => {
+    if (!settings) return [];
+    const cleanup = {
+      id: "processing" as const,
+      label: "Cleanup",
+      name: "Transcript cleanup settings",
+      value: !settings.postProcessing.enabled
+        ? "Off"
+        : settings.savedConnections.selected?.cleanup
+          ? "On"
+          : "Needs a connection",
+    };
+    const vocabulary = {
+      id: "vocabulary" as const,
+      label: "Vocabulary",
+      name: "Personal vocabulary settings",
+      value: vocabularyValue,
+    };
+    if (workflow === "tts") return [];
+    if (workflow === "file")
+      return [
+        cleanup,
+        vocabulary,
+      ];
+    return [
+      {
+        id: "audio" as const,
+        label: "Microphone",
+        name: "Microphone settings",
+        value: microphoneLabel(
+          microphoneChoiceFor(settings.microphoneID),
+          session.editor.devices,
+        ).replace(/^System default microphone$/, "System default"),
+      },
+      cleanup,
+      vocabulary,
+      {
+        id: "general" as const,
+        label: "Text delivery",
+        name: "Output settings",
+        value: settings.autoInsert ? "Direct input" : "Manual copy",
+      },
+      {
+        id: "overlay" as const,
+        label: "Overlay",
+        name: "Recording overlay settings",
+        value: settings.overlayEnabled ? "On" : "Off",
+      },
+    ];
   });
 </script>
 
@@ -194,416 +187,185 @@
   aria-label={`${title} settings`}
 >
   <SidebarHeader {title} />
-  <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-5">
-    {#if settings && config}
-      <div
-        class="space-y-2"
-        role="group"
-        aria-label={`${title} quick settings`}
+  <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3">
+    <button
+      type="button"
+      class="page-row"
+      aria-current={openSection === null ? "true" : undefined}
+      onclick={() => {
+        if (openSection !== null) onShowWork();
+      }}
+    >
+      <span class="page-label"
+        >{workflow === "voice"
+          ? "Dictate"
+          : workflow === "file"
+            ? "Transcribe a file"
+            : "Write and listen"}</span
       >
-        <p class="text-xs font-medium text-muted-foreground">Model</p>
-        <Popover.Root bind:open={modelOpen}>
-          <Popover.Trigger
-            class="model-choice"
-            disabled={controlsDisabled}
-            aria-label="Change engine or model"
+    </button>
+    {#if settings && config}
+      <nav class="mt-5" aria-label={`${title} setup`}>
+        <p class="page-group mb-1">Setup</p>
+        <button
+          type="button"
+          class="page-row page-model"
+          {disabled}
+          aria-label={workflow === "tts"
+            ? "Speech voice settings"
+            : "Transcription settings"}
+          aria-describedby={`${uid}-model`}
+          aria-current={openSection === optionsSection ? "true" : undefined}
+          onclick={() => onOpenSection(optionsSection)}
+        >
+          <span class="page-label"
+            >{workflow === "tts" ? "Voice and speed" : "Transcription"}</span
           >
-            <span class="model-selection">
-              <span class="min-w-0 flex-1">
-                <span
-                  class="model-name block break-words text-sm font-semibold [overflow-wrap:anywhere]"
-                  >{connection
-                    ? !managed && serverLoaded
-                      ? "Server-loaded model"
-                      : modelName || "Choose a model"
-                    : "Choose a model"}</span
-                >
-                <span
-                  class="model-connection mt-1 block break-words text-xs text-muted-foreground [overflow-wrap:anywhere]"
-                  >{connection?.name || "No connection selected"}</span
-                >
-              </span>
-              <ChevronDownIcon class="size-4 shrink-0 text-muted-foreground" />
-            </span>
-            {#if connection}
-              <span class="model-identity">
-                <ProviderIcon
+          <span id={`${uid}-model`} class="page-model-detail">
+            <span class="page-model-name">
+              {#if connection}<ProviderIcon
                   profile={managed
                     ? instance?.instance.provider
                     : config.compatibilityProfile}
-                  size={24}
+                  size={16}
+                />{/if}
+              <span class="min-w-0 [overflow-wrap:anywhere]"
+                >{!connection
+                  ? "Choose a model"
+                  : !managed && serverLoaded
+                    ? "Server-loaded model"
+                    : modelName || "Choose a model"}</span
+              >
+            </span>
+            <span class="[overflow-wrap:anywhere]"
+              >{connection?.name || "No connection selected"}</span
+            >
+            {#if workflow === "tts" && settings.textToSpeech.voice}<span
+                class="[overflow-wrap:anywhere]"
+                >{settings.textToSpeech.voice}</span
+              >{/if}
+            {#if connection && managed}
+              <span role="status" aria-label="Selected local runtime status">
+                <RuntimeStatus
+                  view={runtimeView}
+                  loading={!instance && session.runtime.loading}
+                  label={!instance && session.runtime.loading
+                    ? "Checking runtime"
+                    : runtimeView.label}
                 />
-                <span class="min-w-0 flex-1">
-                  <span
-                    class="block break-words text-xs text-secondary-foreground [overflow-wrap:anywhere]"
-                    >{connection?.name === engine
-                      ? managed
-                        ? "Local runtime"
-                        : "Server connection"
-                      : engine}</span
-                  >
-                  {#if managed}
-                    <span
-                      class="mt-1 block"
-                      role="status"
-                      aria-label="Selected local runtime status"
-                    >
-                      <RuntimeStatus
-                        view={runtimeView}
-                        loading={!instance && session.runtime.loading}
-                        label={!instance && session.runtime.loading
-                          ? "Checking runtime"
-                          : runtimeView.label}
-                      />
-                    </span>
-                  {/if}
-                </span>
               </span>
             {/if}
-          </Popover.Trigger>
-          <Popover.Content
-            align="start"
-            class="w-[360px] max-w-[calc(100vw-24px)] space-y-4"
-            role="dialog"
-            aria-label="Engine and model"
-          >
-            <div>
-              <h3 class="text-sm font-semibold">Engine and model</h3>
-              <p class="mt-1 text-xs text-muted-foreground">
-                Use a saved connection or a local runtime.
-              </p>
-            </div>
-            <div class="space-y-1.5">
-              <label for={`${uid}-connection`} class="content-value"
-                >Connection</label
-              >
-              <ConnectionSelect
-                id={`${uid}-connection`}
-                catalog={settings.savedConnections}
-                runtimeInstances={session.runtime.instances}
-                {purpose}
-                disabled={controlsDisabled || testing}
-                onChange={(change) =>
-                  controlsDisabled
-                    ? Promise.resolve(false)
-                    : session.editor.changeConnection(change)}
-                onAdd={() => navigate(() => onAddConnection(purpose))}
-              />
-            </div>
-            {#if managed}
-              <ManagedRuntimeControls
-                runtime={session.runtime}
-                instanceID={config.managedInstanceID ?? ""}
-                workBusy={runtimeWorkBusy}
-                disabled={controlsDisabled}
-                role={workflow === "tts" ? Role.Speech : Role.Transcription}
-                onManage={() => navigate(onOpenRuntime)}
-              />
-            {:else}
-              <RuntimeModelPicker
-                id={`${uid}-workflow-model`}
-                value={config.model}
-                compact
-                immediate
-                showProfileName={false}
-                models={session.editor.connectionResultStale(purpose, settings)
-                  ? []
-                  : (metadata?.modelIDs ?? [])}
-                savedModels={rememberedModels(settings, purpose).map(
-                  (entry) => entry.model,
-                )}
-                {serverLoaded}
-                disabled={controlsDisabled || !connection}
-                busy={testing}
-                onChoose={chooseModel}
-                onDiscover={() =>
-                  void session.editor.testAppliedConnection(purpose)}
-                onEnter={() =>
-                  void session.editor.ensureConnectionMetadata(purpose, true)}
-                metadataStatus={session.editor.connectionMetadataStatus(
-                  purpose,
-                )}
-              />
-            {/if}
-            <QuickSaveStatus
-              fields={[field]}
-              pending={session.editor.quickSettingsPending}
-              saved={session.editor.quickSettingsSaved}
-              failed={session.editor.quickSettingsFailed}
-            />
-            <div class="flex flex-wrap gap-2 border-t border-hairline pt-3">
-              <Button
-                variant="outline"
-                size="sm"
-                onclick={() => navigate(onOpenRuntime)}
-                >Browse local models</Button
-              ><Button
-                variant="ghost"
-                size="sm"
-                onclick={() => navigate(onOpenOptions)}>Model options</Button
-              >
-            </div>
-          </Popover.Content>
-        </Popover.Root>
-      </div>
-      <section class="workflow-context" aria-label="Workflow summary">
-        <h2 class="context-heading">Workflow</h2>
-        {#if workflow === "voice"}
-          <button
-            class="context-row"
-            {disabled}
-            onclick={() => navigate(onOpenMicrophone ?? onOpenOptions)}
-            aria-label="Microphone settings"
-          >
-            <MicIcon class="size-4 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1"
-              ><span class="context-label">Microphone</span><span
-                class="context-value"
-                >{microphoneLabel(
-                  microphoneChoiceFor(settings.microphoneID),
-                  session.editor.devices,
-                )}</span
-              ></span
-            >
-          </button>
-        {:else if workflow === "tts"}
-          <button
-            class="context-row"
-            {disabled}
-            onclick={() => navigate(onOpenOptions)}
-            aria-label="Speech voice settings"
-          >
-            <AudioLinesIcon class="size-4 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1"
-              ><span class="context-label">Voice</span><span
-                class="context-value"
-                >{settings.textToSpeech.voice || "Choose a voice"}</span
-              ></span
-            >
-          </button>
-        {/if}
-        {#if workflow !== "tts"}
-          <button
-            class="context-row"
-            {disabled}
-            onclick={() => navigate(onOpenCleanup)}
-            aria-label="Transcript cleanup settings"
-          >
-            <TextIcon class="size-4 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1"
-              ><span class="context-label">Transcript cleanup</span><span
-                class="context-value"
-                >{settings.postProcessing.enabled
-                  ? settings.savedConnections.selected?.cleanup
-                    ? "Enabled"
-                    : "Connection required"
-                  : "Off"}</span
-              ></span
-            >
-          </button>
-        {/if}
-        <button
-          class="context-row"
-          {disabled}
-          onclick={() => navigate(onOpenDelivery)}
-          aria-label="Output settings"
-        >
-          <ArrowUpRightIcon class="size-4 shrink-0 text-muted-foreground" />
-          <span class="min-w-0 flex-1"
-            ><span class="context-label">Output</span><span
-              class="context-value"
-              >{workflow === "voice"
-                ? settings.autoInsert
-                  ? "Original app · copy if blocked"
-                  : "Manual copy"
-                : workflow === "file"
-                  ? "Manual copy"
-                  : "Play or save audio"}</span
-            ></span
-          >
+          </span>
         </button>
-      </section>
-      {#if workflow === "voice" && settings.toggleShortcut}
-        <div class="shortcut-summary">
-          <span class="context-label">Recording shortcut</span><ShortcutKeys
-            value={settings.toggleShortcut}
-            label="Toggle recording shortcut"
-          />
-        </div>
-      {/if}
-    {/if}
-
-    <div class="mt-auto pt-8">
-      <Popover.Root bind:open={preferencesOpen}>
-        <Popover.Trigger
-          class="preferences-button"
-          disabled={disabled || session.editor.saving}
-          aria-label="Workflow preferences"
-          ><SettingsIcon class="size-4" />Preferences</Popover.Trigger
-        >
-        <Popover.Content
-          align="start"
-          class="w-[300px] max-w-[calc(100vw-24px)] space-y-1"
-          role="dialog"
-          aria-label="Workflow preferences"
-        >
-          <h3 class="px-2 pb-2 text-sm font-semibold">Preferences</h3>
-          <Button
-            variant="ghost"
-            class="w-full justify-start"
-            onclick={() => navigate(onOpenOptions)}
-            >{workflow === "voice"
-              ? "Voice and microphone settings"
-              : workflow === "file"
-                ? "Transcription settings"
-                : "Voice and speech settings"}</Button
+        {#each pages as page (page.id)}
+          <button
+            type="button"
+            class="page-row"
+            {disabled}
+            aria-label={page.name}
+            aria-describedby={page.value ? `${uid}-${page.id}` : undefined}
+            aria-current={openSection === page.id ? "true" : undefined}
+            onclick={() => onOpenSection(page.id)}
           >
-          {#if workflow !== "tts"}
-            <Button
-              variant="ghost"
-              class="w-full justify-start"
-              onclick={() => navigate(onOpenCleanup)}>Transcript cleanup</Button
-            >
-            <Button
-              variant="ghost"
-              class="w-full justify-start"
-              onclick={() => navigate(onOpenVocabulary)}
-              >Personal vocabulary</Button
-            >
-          {/if}
-          {#if workflow === "voice"}
-            <Button
-              variant="ghost"
-              class="w-full justify-start"
-              onclick={() => navigate(onOpenDelivery)}>Text delivery</Button
-            >
-            <Button
-              variant="ghost"
-              class="w-full justify-start"
-              onclick={() => navigate(onOpenOverlay)}>Recording overlay</Button
-            >
-          {/if}
-          {#if workflow === "file"}<div
-              class="flex items-center justify-between gap-3 border-t border-hairline px-2 py-3"
-            >
-              <span class="text-sm">Show results as they arrive</span><Switch
-                checked={session.files.streamingEnabled}
-                onCheckedChange={(next) => {
-                  if (
-                    !controlsDisabled &&
-                    !session.files.selectionBusy &&
-                    !fileWorking
-                  )
-                    session.files.streamingPreferred = next;
-                }}
-                disabled={controlsDisabled ||
-                  session.files.selectionBusy ||
-                  fileWorking ||
-                  session.files.status.streamingUnavailable}
-                aria-label="Stream partial results"
-              />
-            </div>{/if}
-        </Popover.Content>
-      </Popover.Root>
-    </div>
+            <span class="page-label">{page.label}</span>
+            {#if page.value}<span
+                id={`${uid}-${page.id}`}
+                class="page-value"
+                title={page.value}>{page.value}</span
+              >{/if}
+          </button>
+        {/each}
+        {#if workflow === "file"}
+          <div class="page-row">
+            <span class="page-label">Show text as it arrives</span>
+            <Switch
+              class="ml-auto"
+              checked={session.files.streamingEnabled}
+              onCheckedChange={(next) => {
+                if (
+                  !controlsDisabled &&
+                  !session.files.selectionBusy &&
+                  !fileWorking
+                )
+                  session.files.streamingPreferred = next;
+              }}
+              disabled={controlsDisabled ||
+                session.files.selectionBusy ||
+                fileWorking ||
+                session.files.status.streamingUnavailable}
+              aria-label="Stream partial results"
+            />
+          </div>
+        {/if}
+      </nav>
+    {/if}
   </div>
 </aside>
 
 <style>
-  :global(.workflow-settings .model-choice) {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    width: 100%;
-    padding: 0;
-    text-align: left;
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-lg);
-    background: var(--well);
-    transition: background-color 120ms;
-  }
-  .model-identity {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.625rem 0.75rem;
-    width: 100%;
-    border-top: 1px solid var(--hairline);
-    background: var(--subtle-fill);
-    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  }
-  .model-selection {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    padding: 0.75rem;
-  }
-  .workflow-context {
-    margin-top: 1.75rem;
-  }
-  .context-heading {
-    margin-bottom: 0.5rem;
+  .page-group {
+    padding-inline: 0.5rem;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--muted-foreground);
   }
-  .context-row {
+  .page-row {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: 0.75rem;
     width: 100%;
-    padding: 0.625rem 0.375rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
     border-radius: var(--radius-md);
     text-align: left;
+    font-size: 13px;
   }
-  button.context-row:hover:not(:disabled) {
+  button.page-row:hover:not(:disabled) {
     background: var(--subtle-fill-hover);
   }
-  button.context-row:focus-visible {
+  button.page-row:focus-visible {
     outline: 2px solid var(--ring);
-    outline-offset: 1px;
+    outline-offset: -1px;
   }
-  .context-label {
-    display: block;
-    font-size: 11px;
+  button.page-row:disabled {
+    opacity: 0.6;
+  }
+  .page-row[aria-current="true"] {
+    background: var(--accent-wash-strong);
+    font-weight: 600;
+  }
+  .page-label {
+    flex-shrink: 0;
+  }
+  .page-value {
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 400;
     color: var(--muted-foreground);
   }
-  .context-value {
-    display: block;
-    margin-top: 0.125rem;
-    font-size: 12px;
-    color: var(--secondary-foreground);
-    overflow-wrap: anywhere;
+  .page-model {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding-block: 0.5rem;
   }
-  .shortcut-summary {
+  .page-model-detail {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--hairline);
+    gap: 0.125rem;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted-foreground);
   }
-  :global(.workflow-settings .model-choice:hover:not(:disabled)) {
-    background: var(--subtle-fill-hover);
-  }
-  :global(.workflow-settings .model-choice:focus-visible),
-  :global(.workflow-settings .preferences-button:focus-visible) {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
-  :global(.workflow-settings .model-choice:disabled) {
-    opacity: 0.65;
-  }
-  :global(.workflow-settings .preferences-button) {
+  .page-model-name {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    color: var(--secondary-foreground);
-    font-size: 13px;
-    padding: 0.375rem 0;
-  }
-  :global(.workflow-settings .preferences-button:hover) {
+    gap: 0.375rem;
     color: var(--foreground);
   }
 </style>

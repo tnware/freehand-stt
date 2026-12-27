@@ -49,6 +49,8 @@
     session,
     now,
     active = true,
+    openSection = null,
+    onCloseSection,
     inputMode = $bindable("voice"),
     onOpenHistorySettings,
     onOpenServerSettings,
@@ -67,6 +69,9 @@
     now: number;
     /** The retained workspace releases sensitive readers while another pane is shown. */
     active?: boolean;
+    /** The settings page currently open in this workflow, if any. */
+    openSection?: SettingsSectionID | null;
+    onCloseSection?: () => void;
     inputMode: string;
     onOpenHistorySettings: () => void;
     onOpenServerSettings: () => void;
@@ -193,8 +198,30 @@
       !fileWorking,
     ),
   );
+  const voiceLive = $derived(
+    session.dictation.status.live &&
+      (session.dictation.status.state === "recording" ||
+        session.dictation.status.state === "transcribing"),
+  );
+  // With nothing to read yet, capture is the page. It docks above the
+  // transcript as soon as there is text or a message to show.
+  const stage = $derived(
+    !!workbench &&
+      !showReadiness &&
+      (inputMode === "voice"
+        ? !session.dictation.status.transcript &&
+          !voiceLive &&
+          (isFailure(session.dictation.status) ||
+            !statusMessage(session.dictation.status))
+        : inputMode === "file"
+          ? !session.files.status.transcript &&
+            session.files.status.phase !==
+              FileTranscriptionPhase.FileTranscriptionCompleted
+          : false),
+  );
   const initialSetupVisible = $derived(
-    showReadiness && Boolean(readiness?.initialSetup),
+    showReadiness &&
+      Boolean(readiness?.initialSetup || !readiness?.connectionSelected),
   );
   $effect(() => {
     if (active && initialSetupVisible && workbench?.tab === "recent")
@@ -331,16 +358,9 @@
             title={paneTitle}
             disabled={session.editor.saving}
             editing={quickSettingsDisabled}
-            onAddConnection={addConnection}
-            onOpenOptions={() => onOpenSettingsSection(workflowSection)}
-            onOpenMicrophone={onOpenAudioSettings}
-            onOpenCleanup={onOpenProcessingSettings}
-            onOpenVocabulary={() => onOpenSettingsSection("vocabulary")}
-            onOpenDelivery={inputMode === "voice"
-              ? onOpenDeliverySettings
-              : () => onOpenSettingsSection(workflowSection)}
-            onOpenOverlay={() => onOpenSettingsSection("overlay")}
-            onOpenRuntime={openLocalRuntime}
+            {openSection}
+            onShowWork={() => onCloseSection?.()}
+            onOpenSection={onOpenSettingsSection}
           />
         </div>
       </SidebarContribution>
@@ -355,7 +375,7 @@
             : MicIcon}
       >
         {#snippet actions()}
-          <WorkflowSettingsButton
+          {#if !workbench?.primaryVisible}<WorkflowSettingsButton
             label={inputMode === "file"
               ? "Audio file settings"
               : inputMode === "tts"
@@ -368,12 +388,13 @@
                 : inputMode === "tts"
                   ? onOpenSpeechSettings()
                   : onOpenSettingsSection("voice-transcription")}
-          />
+          />{/if}
         {/snippet}
       </PaneHeader>
       {#if inputMode === "voice" && session.editor.draft && !readiness?.initialSetup}
-        <div class="transport-frame">
+        <div class="transport-frame" class:stage>
           <VoiceBar
+            {stage}
             showSettings={false}
             status={session.dictation.status}
             {now}
@@ -397,9 +418,10 @@
           />
         </div>
       {/if}
-      {#if inputMode === "file" && session.editor.draft && !readiness?.initialSetup}
-        <div class="transport-frame">
+      {#if inputMode === "file" && session.editor.draft && !readiness?.initialSetup && !(showReadiness && !readiness?.connectionSelected && session.files.status.phase === FileTranscriptionPhase.FileTranscriptionEmpty)}
+        <div class="transport-frame" class:stage>
           <FileBar
+            {stage}
             showSettings={false}
             status={session.files.status}
             choosing={session.files.choosing}
@@ -466,6 +488,7 @@
         <WorkspaceSplit
           {hasHistory}
           panelAvailable={!initialSetupVisible}
+          fill={!stage}
           historyCount={session.history.entries.length}
           working={voiceActive || fileWorking}
         >
@@ -509,7 +532,7 @@
           {/snippet}
           {#snippet result()}
             <div class="task-main">
-              {#if session.editor.draft && inputMode !== "tts" && (!showReadiness || (inputMode === "file" ? session.files.status.transcript : session.dictation.status.transcript))}
+              {#if session.editor.draft && inputMode !== "tts" && !stage && (!showReadiness || (inputMode === "file" ? session.files.status.transcript : session.dictation.status.transcript))}
                 <CurrentResult
                   live={inputMode === "voice" &&
                     session.dictation.status.live &&
@@ -698,16 +721,15 @@
                   </ReadinessPanel>
                 {:else if !runtimeSettings?.historyEnabled && !(workbench?.bottomVisible && workbench.tab === "recent")}
                   <div
-                    class="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-hairline px-3 py-1 text-xs text-muted-foreground"
+                    class="history-note"
                   >
-                    <span class="min-w-0 basis-64 flex-1"
-                      >History is off. Current results remain available until
-                      you clear them or start again.</span
+                    <span
+                      >History is off. Only the latest result is kept.</span
                     >
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onclick={onOpenHistorySettings}>History settings</Button
+                    <button
+                      type="button"
+                      class="text-accent-text underline-offset-2 hover:underline"
+                      onclick={onOpenHistorySettings}>History settings</button
                     >
                   </div>
                 {/if}
@@ -788,6 +810,23 @@
   }
   .transport-frame {
     flex-shrink: 0;
+  }
+  .transport-frame.stage {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+  }
+  .history-note {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 10px;
+    padding: 10px 16px;
+    font-size: 12px;
+    color: var(--muted-foreground);
   }
   .workspace {
     position: relative;

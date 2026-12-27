@@ -10,6 +10,7 @@
     runtimeWorkflowTargets,
     runtimeUseBlockReason,
   } from "$lib/utils/runtimeWorkflowUse";
+  import { localSpeechSetup } from "$lib/utils/localSpeechSetup";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import RuntimeStatus from "$lib/components/common/RuntimeStatus.svelte";
   import CpuIcon from "@lucide/svelte/icons/cpu";
@@ -73,11 +74,17 @@
     }),
   );
 
-  // Land on something real: a running runtime first, then anything installed.
+  // Land on something real: a running runtime first, then anything installed,
+  // then the engine recommended for speech on this computer.
+  const recommended = $derived(
+    localSpeechSetup(runtime.providers, runtime.instances).recommendation
+      ?.provider.id,
+  );
   const active = $derived(
     rows.find((row) => row.entry.id === selected)?.entry.id ||
       rows.find((row) => row.instance?.status.state === "running")?.entry.id ||
       rows.find((row) => row.instance)?.entry.id ||
+      recommended ||
       rows[0]?.entry.id ||
       "",
   );

@@ -2,7 +2,6 @@
   import EmptyState from "$lib/components/common/EmptyState.svelte";
   import PaneHeader from "$lib/components/home/PaneHeader.svelte";
   import HistoryIcon from "@lucide/svelte/icons/history";
-  import PanelRightOpenIcon from "@lucide/svelte/icons/panel-right-open";
   import Notifications from "$lib/components/shell/Notifications.svelte";
   import type { Message } from "$lib/utils/messages";
   import PlaybackBar from "$lib/components/home/PlaybackBar.svelte";
@@ -10,6 +9,7 @@
   import HistoryDetails from "./HistoryDetails.svelte";
   import SidebarContribution from "$lib/components/shell/SidebarContribution.svelte";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import HistorySidebar from "./HistorySidebar.svelte";
   import { Button } from "$lib/components/ui/button";
   import type { Session } from "$lib/stores/session.svelte";
@@ -23,13 +23,9 @@
   let {
     session,
     onOpenHistorySettings,
-    onOpenDetails,
-    detailsVisible,
   }: {
     session: Session;
     onOpenHistorySettings: () => void;
-    onOpenDetails?: () => void;
-    detailsVisible?: boolean;
   } = $props();
 
   const layout = getWorkbenchLayout();
@@ -43,9 +39,7 @@
   const entries = $derived(filterHistoryEntries(retained, query, source));
   const selected = $derived(selectedHistoryEntry(entries, selectedID));
   const filtered = $derived(Boolean(query.trim()) || source !== "all");
-  const detailsShown = $derived(
-    detailsVisible ?? layout?.secondaryVisible ?? false,
-  );
+  let view = $state<"transcript" | "details">("transcript");
 
   const voiceActive = $derived(
     session.dictation.status.state !== State.Idle &&
@@ -98,31 +92,6 @@
     return out;
   });
 
-  $effect(() => {
-    if (!layout) return;
-    // Start each History visit with details available on wide windows. Closing
-    // them during this visit remains respected as the selected transcript changes.
-    layout.secondaryOpen = true;
-  });
-
-  $effect(() => {
-    if (!layout) return;
-    const content = selected ? details : undefined;
-    layout.details = content;
-    return () => {
-      if (layout.details === content) layout.details = undefined;
-    };
-  });
-
-  function openDetails() {
-    if (onOpenDetails) onOpenDetails();
-    else if (layout) {
-      layout.compactPrimaryOpen = false;
-      layout.secondaryOpen = true;
-      layout.compactSecondaryOpen = !layout.secondaryAvailable.current;
-    }
-  }
-
   function choose(id: number) {
     selectedID = id;
     if (layout?.compact.current) {
@@ -145,17 +114,6 @@
     }
   }
 </script>
-
-{#snippet details()}
-  <section
-    class="flex h-full min-h-0 min-w-0 flex-col"
-    aria-label="Selected transcription details"
-  >
-    {#if selected}
-      {#key selected.id}<HistoryDetails entry={selected} embedded />{/key}
-    {/if}
-  </section>
-{/snippet}
 
 <div
   class="history-workbench relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
@@ -183,19 +141,22 @@
       summary={retained.length ? "Kept in memory until you quit." : ""}
     >
       {#snippet actions()}
-        {#if layout && selected}
-          <Button
-            variant={detailsShown ? "soft" : "ghost"}
+        {#if selected}
+          <ToggleGroup.Root
+            layout="segments"
+            class="grid-cols-2"
+            type="single"
             size="sm"
-            aria-label="Show transcript details"
-            aria-expanded={detailsShown}
-            aria-controls="workbench-secondary-sidebar"
-            onclick={openDetails}
-            ><PanelRightOpenIcon
-              class="size-4"
-              aria-hidden="true"
-            />Details</Button
+            spacing={1}
+            aria-label="Transcript view"
+            value={view}
+            onValueChange={(next) => {
+              if (next === "transcript" || next === "details") view = next;
+            }}
           >
+            <ToggleGroup.Item value="transcript">Transcript</ToggleGroup.Item>
+            <ToggleGroup.Item value="details">Details</ToggleGroup.Item>
+          </ToggleGroup.Root>
         {/if}
       {/snippet}
     </PaneHeader>
@@ -204,7 +165,16 @@
       class="flex min-h-0 min-w-0 flex-1 flex-col"
       aria-label="Transcript history"
     >
-      {#if selected}
+      {#if selected && view === "details"}
+        <section
+          class="flex h-full min-h-0 min-w-0 flex-col"
+          aria-label="Selected transcription details"
+        >
+          <div class="flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+            {#key selected.id}<HistoryDetails entry={selected} embedded />{/key}
+          </div>
+        </section>
+      {:else if selected}
         <section
           class="flex h-full min-h-0 min-w-0 flex-col"
           aria-label="Selected transcript"
@@ -252,12 +222,12 @@
             actions={!enabled || filtered ? emptyActions : undefined}
             icon={HistoryIcon}
             title={!enabled
-              ? "History is turned off."
+              ? "History is off"
               : filtered && retained.length
                 ? "No matching transcripts."
                 : "No transcripts yet."}
             description={!enabled
-              ? "Choose whether to keep recent transcripts for this session in History settings. Nothing is saved to disk."
+              ? "Turn it on to keep recent transcripts until you quit. Nothing is saved to disk."
               : filtered && retained.length
                 ? "Try another search or show all sources."
                 : "Completed transcripts appear here and are kept in memory until you quit."}

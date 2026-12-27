@@ -98,8 +98,13 @@
         }[action.step]
       : "Connection needs attention",
   );
+  // Audio files with nothing selected are at the same first step as dictation,
+  // so both use one setup page. Only dictation has a setup to finish.
+  const firstUse = $derived(
+    readiness.initialSetup || !readiness.connectionSelected,
+  );
   const title = $derived(
-    readiness.initialSetup
+    firstUse
       ? task === "file"
         ? "Set up file transcription"
         : "Set up dictation"
@@ -121,7 +126,7 @@
   class="readiness min-h-0 flex-1 overflow-y-auto"
   aria-label={readiness.initialSetup ? "First-run setup" : "Task recovery"}
 >
-  {#if !embedded && !readiness.initialSetup}
+  {#if !embedded && !firstUse}
     <PaneHeader
       icon={ListChecksIcon}
       {title}
@@ -130,7 +135,7 @@
         : "Voice transcription"}
     />
   {/if}
-  {#if readiness.initialSetup}
+  {#if firstUse}
     <div class="welcome">
       <header class="welcome-header">
         <div class="welcome-mark" aria-hidden="true">
@@ -338,6 +343,15 @@
             <div class="py-2">{@render serverControls()}</div>
           </Disclosure>
         {/if}
+        {#if !readiness.initialSetup}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="my-2"
+            disabled={busy}
+            onclick={onDismiss}>Back to workspace</Button
+          >
+        {/if}
         <Disclosure title="Setup details">
           <p class="content-meta py-2">
             Connection checks read server metadata only. Your first
@@ -415,13 +429,13 @@
 
 {#snippet primaryAction()}
   <Button
-    variant={readiness.initialSetup &&
+    variant={firstUse &&
     onManageRuntime &&
     action.kind === "settings" &&
     action.step === "server"
       ? "outline"
       : "default"}
-    size={readiness.initialSetup ? "default" : "sm"}
+    size={firstUse ? "default" : "sm"}
     disabled={busy || action.kind === "wait"}
     onclick={proceed}
     class="min-w-0"

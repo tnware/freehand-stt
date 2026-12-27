@@ -59,8 +59,7 @@
       {provider ? `Set up local ${label}` : "Browse local engines"}
     </Button>
     <p class="content-meta">
-      Setup is explicit. Opening Local runtime does not download models or
-      enable this feature.
+      Nothing downloads until you choose to install it.
     </p>
   {/if}
 </section>

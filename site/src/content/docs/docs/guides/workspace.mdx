@@ -16,18 +16,19 @@ of <kbd>Ctrl</kbd> in these layout shortcuts.
 
 | Region | Contains | Shortcut |
 | --- | --- | --- |
-| Left sidebar | Quick workflow controls, or the current area's list and navigation | <kbd>Ctrl</kbd> + <kbd>B</kbd> |
+| Left sidebar | The workflow's pages with their current values, or the current area's list | <kbd>Ctrl</kbd> + <kbd>B</kbd> |
 | Bottom panel | **Recent**, **Runtime output**, and **Diagnostics** tabs | <kbd>Ctrl</kbd> + <kbd>J</kbd> |
-| Right sidebar | Detailed task options, or History's details and retention settings | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>B</kbd> |
 
-Drag a divider to resize, or focus it with Tab and use arrows; Home and End move
-to its size limits. Freehand remembers visibility, sizes, and the bottom tab
+Choosing a page in the left sidebar opens it in the main area. **Done** or the
+first item in the list returns to the workflow.
+
+Drag the divider to resize the bottom panel, or focus it with Tab and use arrows; Home and End move
+to its size limits. Freehand remembers visibility, size, and the bottom tab
 locally. These preferences do not store drafts, credentials, transcripts, or
 runtime output.
 
-At narrow widths, sidebars open over the page. Use the title-bar button to reach
-the left sidebar and **X**, Escape, or the backdrop to close right-side options.
-Unsaved edits must be resolved first. Global Settings hides the bottom panel;
+At narrow widths, the left sidebar opens over the page. Use the title-bar button
+to show it, and Escape or the backdrop to close it. Global Settings hides the bottom panel;
 returning restores your chosen tab and visibility. Short windows also hide it
 until there is room.
 
@@ -35,18 +36,18 @@ until there is room.
 
 | Where you edit | How changes apply |
 | --- | --- |
-| Quick controls in the left sidebar | Save immediately; show **Saving…**, then **Saved** |
-| Detailed options opened with **Preferences** or **Model options** | Choose **Save**; quick controls pause while you have unsaved edits |
+| Workflow pages in the left sidebar | Choose **Save** at the bottom of the page |
+| First-run setup | Selections save immediately |
 | **Connections** | Saves shared server details for every task using that connection |
 | Global **Settings** | General, Shortcuts, Overlay, and Vocabulary preferences |
 
-Leaving detailed options offers **Save**, **Discard**, or **Keep editing**.
+Leaving a page with unsaved edits offers **Save**, **Discard**, or **Keep editing**.
 A failed save keeps the editable draft and previous applied values. Correct
 the inline error and retry. While saving, the confirmation stays open until
 completion. Changes never alter requests already running.
 
-Shared **Vocabulary** and **Overlay** options can also open beside a workflow.
-They edit the same saved preferences as Settings. Voice's **Delivery** options
+Shared **Vocabulary** and **Overlay** also appear in a workflow's list.
+They edit the same saved preferences as Settings. Voice's **Text delivery** options
 apply to microphone transcripts; startup and appearance remain in General.
 
 ### Find a detailed control
@@ -56,9 +57,9 @@ apply to microphone transcripts; startup and appearance remain in General.
 | Microphone, maximum duration, silence controls | **Voice → Microphone**; expand **Speech detection tuning** for sensitivity and timing |
 | Caption and overlay appearance | **Overlay**; expand **Appearance and behavior** for motion, spacing, opacity, and glow |
 | Request timeouts and diagnostics | The task's **Request settings** |
-| File context and temperature | **Audio file → Model → Model options → Transcription controls** |
-| Voice context / temperature | Voice's model options / **Request settings** |
-| Cleanup output and reasoning | **Preferences → Transcript cleanup → Generation controls** |
+| File context and temperature | **Audio file → Transcription → Transcription controls** |
+| Voice context / temperature | **Voice → Transcription** / its **Request settings** |
+| Cleanup output and reasoning | **Cleanup → Generation controls** |
 
 Overlay preview shows unsaved appearance changes. Glow is unavailable with a
 Minimal surface. Model pickers read advertised IDs without running them and

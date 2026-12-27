@@ -38,7 +38,7 @@
 <SettingsDisclosure title="Request settings" {description}>
   {@render children()}
   {#if connection}
-    <div class="px-5 py-4">
+    <div class="py-3">
       <ConnectionDiagnostics result={connection} {stale} {busy} {onCheck} />
     </div>
   {/if}

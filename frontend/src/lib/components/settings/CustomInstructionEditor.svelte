@@ -1,8 +1,7 @@
 <script lang="ts">
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
+  import SettingsCard from "./SettingsCard.svelte";
   import * as Field from "$lib/components/ui/field";
   import { Textarea } from "$lib/components/ui/textarea";
   import { instructionBytes, instructionError } from "$lib/utils/processingProfiles";
@@ -24,17 +23,8 @@
   const canRestore = $derived(Boolean(recommended) && value !== recommended);
 </script>
 
-<Card.Root size="sm">
-  <Card.Header>
-    <Card.Title>Custom system instruction</Card.Title>
-    <Card.Description>
-      This is sent as the system message. The raw transcript is sent separately as the user message,
-      so the instruction does not need a transcript placeholder. It is stored locally with your
-      ordinary Freehand settings; credentials remain separate.
-    </Card.Description>
-    <Card.Action><Badge variant="secondary">Editable</Badge></Card.Action>
-  </Card.Header>
-  <Card.Content>
+<SettingsCard title="Cleanup instruction">
+  <div class="py-3">
     <Field.Field data-invalid={Boolean(error)} data-disabled={disabled}>
       <Field.Label for="post-processing-custom-instruction">Instruction</Field.Label>
       <Textarea
@@ -51,12 +41,13 @@
         <Field.Error>{error}</Field.Error>
       {:else}
         <Field.Description>
-          Be explicit about preserving meaning and returning only the replacement transcript.
+          Sent as the system message; the transcript is sent separately, so no
+          placeholder is needed. Ask for meaning to be preserved and for only
+          the replacement text. Stored on this computer.
         </Field.Description>
       {/if}
     </Field.Field>
-  </Card.Content>
-  <Card.Footer class="justify-between gap-3 border-t">
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
     <span class="text-xs tabular-nums text-muted-foreground" aria-live="polite">
       {bytes.toLocaleString()} / {maximumBytes.toLocaleString()} UTF-8 bytes
     </span>
@@ -70,5 +61,6 @@
       <RotateCcwIcon data-icon="inline-start" />
       Restore recommended
     </Button>
-  </Card.Footer>
-</Card.Root>
+    </div>
+  </div>
+</SettingsCard>

@@ -1,10 +1,7 @@
 <script lang="ts">
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
-  import { Label } from "$lib/components/ui/label";
-  import * as RadioGroup from "$lib/components/ui/radio-group";
   import * as Select from "$lib/components/ui/select";
   import * as Slider from "$lib/components/ui/slider";
   import { Switch } from "$lib/components/ui/switch";
@@ -62,6 +59,9 @@
 
   const label = $derived(microphoneLabel(microphoneChoice, devices));
   const missing = $derived(microphoneMissing(microphoneChoice, devices));
+  const vadMode = $derived(
+    VAD_MODES.find((mode) => mode.value === settings.vadMode),
+  );
   const maximumDuration = $derived(settings.silenceSplitting ? 3600 : 262);
 
   function toggleVAD(enabled: boolean) {
@@ -117,8 +117,8 @@
   }
 </script>
 
-<div class="flex flex-col gap-3">
-  <SettingsCard>
+<div class="settings-stack">
+  <SettingsCard title="Recording">
     <ValueRow
       id="microphone-select"
       label="Microphone"
@@ -156,21 +156,18 @@
       {/snippet}
       {#snippet action()}
         <Button
-          variant="secondary"
-          size="sm"
+          variant="ghost"
+          size="icon-sm"
           disabled={busy}
+          aria-label="Refresh microphones"
+          title="Refresh microphones"
           onclick={onRefreshDevices}
         >
-          <RefreshCwIcon
-            data-icon="inline-start"
-            class={busy ? "animate-spin" : ""}
-          />
-          Refresh
+          <RefreshCwIcon class={busy ? "animate-spin" : ""} />
         </Button>
       {/snippet}
     </ValueRow>
     <SettingRow
-      compact
       controlID="max-duration"
       title="Maximum duration"
       description={settings.silenceSplitting
@@ -178,7 +175,6 @@
         : "Stop recording at this limit. 1–262 seconds."}
     >
       {#snippet control()}
-        <div class="flex items-baseline gap-2">
           <ValueInput
             id="max-duration"
             type="number"
@@ -187,14 +183,12 @@
             class="w-20"
             bind:value={settings.maxDurationSeconds}
           />
-          <span class="font-mono text-sm text-muted-foreground">seconds</span>
-        </div>
+          <span class="form-value">seconds</span>
       {/snippet}
     </SettingRow>
   </SettingsCard>
-  <SettingsCard>
+  <SettingsCard title="Silence">
     <SettingRow
-      compact
       controlID="vad-enabled"
       title="Voice activity detection"
       description="Detect speech locally to trim silence, stop automatically, or split long recordings."
@@ -210,7 +204,6 @@
     </SettingRow>
     {#if settings.vadEnabled}
       <SettingRow
-        compact
         controlID="silence-trimming"
         title="Trim silence"
         description="Remove quiet audio before the first phrase and after the last one."
@@ -225,7 +218,6 @@
         {/snippet}
       </SettingRow>
       <SettingRow
-        compact
         controlID="automatic-stop"
         title="Stop after I finish speaking"
         description="Stop after speech followed by a pause. You can always stop manually."
@@ -241,14 +233,11 @@
       </SettingRow>
       {#if settings.autoStopEnabled}
         <SettingRow
-          compact
           title="Pause before stopping"
           description="Speaking again cancels the countdown."
         >
           {#snippet control()}
-            <Badge variant="secondary"
-              >{seconds(settings.autoStopSilenceMilliseconds)}</Badge
-            >
+            {seconds(settings.autoStopSilenceMilliseconds)}
           {/snippet}
           <Slider.Root
             id="automatic-stop-silence"
@@ -261,14 +250,13 @@
               (settings.autoStopSilenceMilliseconds = value)}
             aria-label="Pause before automatic stop"
           />
-          <div class="mt-2 flex justify-between text-2xs text-muted-foreground">
+          <div class="form-scale">
             <span>0.5 s</span>
             <span>10 s</span>
           </div>
         </SettingRow>
       {/if}
       <SettingRow
-        compact
         controlID="silence-splitting"
         title="Split long dictation on silence"
         description="Transcribe at natural pauses, then insert the complete text when you finish."
@@ -290,47 +278,33 @@
       description="Sensitivity, silence padding and pause timing"
     >
       <SettingRow
-        compact
         title="Detection mode"
-        description="Choose how much background sound to reject."
+        description={vadMode?.description ??
+          "Choose how much background sound to reject."}
       >
-        <RadioGroup.Root
-          class="grid-cols-1 gap-1 @min-[420px]:grid-cols-2"
+        <Select.Root
+          type="single"
           value={settings.vadMode}
           onValueChange={chooseVADMode}
-          aria-label="Voice activity detection mode"
         >
-          {#each VAD_MODES as mode (mode.value)}
-            <Label
-              for={`vad-mode-${mode.value}`}
-              class="flex cursor-pointer items-start gap-2.5 bg-transparent px-2 py-2 transition-colors has-data-checked:bg-accent-wash hover:bg-subtle-fill-hover"
-            >
-              <RadioGroup.Item
-                id={`vad-mode-${mode.value}`}
-                value={mode.value}
-                class="mt-0.5"
-              />
-              <span class="min-w-0">
-                <span class="content-value block">{mode.label}</span>
-                <span
-                  class="mt-0.5 block text-xs leading-5 text-muted-foreground"
-                >
-                  {mode.description}
-                </span>
-              </span>
-            </Label>
-          {/each}
-        </RadioGroup.Root>
+          <Select.Trigger class="w-full" aria-label="Voice activity detection mode"
+            >{vadMode?.label ?? "Choose a mode"}</Select.Trigger
+          >
+          <Select.Content>
+            {#each VAD_MODES as mode (mode.value)}
+              <Select.Item value={mode.value} label={mode.label}
+                >{mode.label}</Select.Item
+              >
+            {/each}
+          </Select.Content>
+        </Select.Root>
       </SettingRow>
       <SettingRow
-        compact
         title="Silence indicator delay"
         description="Wait this long before the indicator shows silence. Longer delays reduce flicker."
       >
         {#snippet control()}
-          <Badge variant="secondary"
-            >{settings.vadActivitySilenceMilliseconds} ms</Badge
-          >
+          {settings.vadActivitySilenceMilliseconds} ms
         {/snippet}
         <Slider.Root
           id="vad-activity-silence"
@@ -342,21 +316,18 @@
           onValueChange={changeActivitySilence}
           aria-label="Silence indicator delay"
         />
-        <div class="mt-2 flex justify-between text-2xs text-muted-foreground">
+        <div class="form-scale">
           <span>Responsive</span>
           <span>Steady</span>
         </div>
       </SettingRow>
       {#if settings.silenceTrimming}
         <SettingRow
-          compact
           title="Speech padding"
           description="Keep a little audio around each phrase to avoid clipping word edges."
         >
           {#snippet control()}
-            <Badge variant="secondary"
-              >{settings.speechPaddingMilliseconds} ms</Badge
-            >
+            {settings.speechPaddingMilliseconds} ms
           {/snippet}
           <Slider.Root
             id="speech-padding"
@@ -369,7 +340,7 @@
               (settings.speechPaddingMilliseconds = value)}
             aria-label="Speech padding"
           />
-          <div class="mt-2 flex justify-between text-2xs text-muted-foreground">
+          <div class="form-scale">
             <span>Tighter</span>
             <span>More context</span>
           </div>
@@ -377,14 +348,11 @@
       {/if}
       {#if settings.autoStopEnabled}
         <SettingRow
-          compact
           title="Speech required to arm"
           description="Ignore brief noises before starting an automatic-stop countdown."
         >
           {#snippet control()}
-            <Badge variant="secondary"
-              >{settings.autoStopMinimumSpeechMilliseconds} ms</Badge
-            >
+            {settings.autoStopMinimumSpeechMilliseconds} ms
           {/snippet}
           <Slider.Root
             id="automatic-stop-minimum-speech"
@@ -397,7 +365,7 @@
               (settings.autoStopMinimumSpeechMilliseconds = value)}
             aria-label="Speech required to arm automatic stop"
           />
-          <div class="mt-2 flex justify-between text-2xs text-muted-foreground">
+          <div class="form-scale">
             <span>100 ms</span>
             <span>5 s</span>
           </div>
@@ -405,12 +373,11 @@
       {/if}
       {#if settings.silenceSplitting}
         <SettingRow
-          compact
           title="Preferred segment length"
           description="Split at the next pause after this point, or at 240 seconds if no pause arrives."
         >
           {#snippet control()}
-            <Badge variant="secondary">{settings.segmentSeconds} s</Badge>
+            {settings.segmentSeconds} s
           {/snippet}
           <Slider.Root
             id="segment-duration"
@@ -424,14 +391,11 @@
           />
         </SettingRow>
         <SettingRow
-          compact
           title="Pause required to split"
           description="Shorter pauses split the recording more often. This does not change when recording stops."
         >
           {#snippet control()}
-            <Badge variant="secondary"
-              >{settings.segmentSilenceMilliseconds} ms</Badge
-            >
+            {settings.segmentSilenceMilliseconds} ms
           {/snippet}
           <Slider.Root
             id="segment-silence"
@@ -447,7 +411,7 @@
         </SettingRow>
       {/if}
     </SettingsDisclosure>
-    <p class="px-1 text-xs text-muted-foreground">
+    <p class="form-note">
       You can always stop manually. The maximum duration still applies.
     </p>
   {/if}

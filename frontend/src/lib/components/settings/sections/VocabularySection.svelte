@@ -10,6 +10,7 @@
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
   import { Textarea } from "$lib/components/ui/textarea";
   import { Switch } from "$lib/components/ui/switch";
+  import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
   import SettingRow from "../SettingRow.svelte";
   import SettingsDisclosure from "../SettingsDisclosure.svelte";
   import FieldHelp from "../FieldHelp.svelte";
@@ -115,10 +116,10 @@
   ]);
 </script>
 
-<div class="settings-group">
-  <div class="space-y-3 py-3">
+<div class="settings-stack">
+  <div class="space-y-2">
     <div class="flex items-center justify-between gap-3">
-      <label for="vocabulary-terms" class="content-value"
+      <label for="vocabulary-terms" class="form-label"
         >Names and phrases</label
       >
       <FieldHelp
@@ -131,7 +132,7 @@
     </p>
     <Textarea
       bind:ref={input}
-      class="field-sizing-fixed h-44 min-h-24 resize-y font-mono text-[13px]"
+      class="field-sizing-fixed h-52 min-h-24 resize-y"
       id="vocabulary-terms"
       bind:value={
         () => settings.vocabulary.terms, (terms) => onChange({ terms })
@@ -221,20 +222,14 @@
     {/if}
   </div>
 
-  <div class="border-t border-hairline" aria-label="Vocabulary workflows">
-    <div class="pt-3 pb-1">
-      <h3 class="text-[13px] font-medium">Use vocabulary in</h3>
-      <p class="mt-1 text-xs text-muted-foreground">
-        Changes apply after saving.
-      </p>
-    </div>
+  <SettingsCard title="Use these words in">
     {#each uses as use (use.key)}
       <div
-        class="flex items-center gap-3 border-b border-hairline py-3 last:border-b-0"
+        class="flex items-center gap-3 py-2.5"
       >
         <ProviderIcon profile={use.backend} />
         <div class="min-w-0 flex-1">
-          <label for={`vocabulary-${use.key}`} class="content-value"
+          <label for={`vocabulary-${use.key}`} class="form-label"
             >{use.label}</label
           >
           <p
@@ -268,7 +263,7 @@
         />
       </div>
     {/each}
-  </div>
+  </SettingsCard>
 </div>
 
 {#if preview?.voice.mode === "speech-contexts" || preview?.files.mode === "speech-contexts"}
