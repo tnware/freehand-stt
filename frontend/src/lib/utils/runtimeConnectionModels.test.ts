@@ -29,6 +29,7 @@ const model = (id: string, installed: boolean): Model => ({
   sizeBytes: 1,
   recommended: true,
   updateAvailable: false,
+  requiresUpdate: false,
   realtime: false,
   profile: "generic",
   contracts: [],

@@ -29,6 +29,7 @@ const model = (id: string, extra: Partial<Model> = {}): Model => ({
   installed: false,
   recommended: id === "base",
   updateAvailable: false,
+  requiresUpdate: false,
   realtime: false,
   profile: ID.Generic,
   contracts: [
@@ -365,9 +366,22 @@ describe("updating a local engine", () => {
     expect(updatePlan(state)).not.toBeNull();
   });
 
-  it("is only required for a model that is not downloaded yet", async () => {
+  it.each([
+    [
+      "comes first for a new model that needs it",
+      true,
+      ["stop", "save large-v3-turbo", "install", "download", "start"],
+    ],
+    [
+      "is left out for a new model that works without it",
+      false,
+      ["stop", "save large-v3-turbo", "download", "start"],
+    ],
+  ])("%s", async (_, requiresUpdate, steps) => {
     const { state, calls, setup, plan, release } = await installed();
     release();
+    for (const model of state.instances[0].status.models!)
+      model.requiresUpdate = requiresUpdate;
     expect(plan()).toMatchObject({ installEngine: false, stopFirst: false });
     await setup.run(
       localSetupPlan(
@@ -376,13 +390,7 @@ describe("updating a local engine", () => {
         null,
       ),
     );
-    expect(calls).toEqual([
-      "stop",
-      "save large-v3-turbo",
-      "install",
-      "download",
-      "start",
-    ]);
+    expect(calls).toEqual(steps);
   });
 });
 

@@ -216,11 +216,11 @@ export function localSetupPlan(
     return model && !model.installed ? [model] : [];
   });
   const status = instance?.status;
-  // An older engine keeps working, but it cannot take a current model.
+  // An older engine keeps working, but some models need the current one.
   const updateEngine =
     !!status?.backend &&
     status.updateAvailable &&
-    (update || missing.length > 0);
+    (update || missing.some((model) => model.requiresUpdate));
   const installEngine = !status?.backend || updateEngine;
   // Older models may stop working with the new engine, so they move with it.
   const downloads = [

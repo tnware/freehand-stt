@@ -21,6 +21,7 @@ describe("unavailable runtime model catalog", () => {
       installed: false,
       recommended: true,
       updateAvailable: false,
+      requiresUpdate: false,
       realtime: false,
       profile: "generic",
       contracts: [],
@@ -89,6 +90,7 @@ it.each(["stopped", "running"])(
       installed: true,
       recommended: false,
       updateAvailable: false,
+      requiresUpdate: false,
       realtime: false,
       profile: ID.MagpieTTS,
       contracts: [

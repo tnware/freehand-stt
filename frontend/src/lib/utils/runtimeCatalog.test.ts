@@ -18,6 +18,7 @@ const model = (id: string): Model => ({
   installed: false,
   recommended: false,
   updateAvailable: false,
+  requiresUpdate: false,
   realtime: false,
   profile: "generic",
 });

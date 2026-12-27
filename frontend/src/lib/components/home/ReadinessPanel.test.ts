@@ -28,6 +28,7 @@ const provider: ProviderDescriptor = {
       installed: false,
       recommended: true,
       updateAvailable: false,
+      requiresUpdate: false,
       realtime: false,
       profile: ID.Generic,
       contracts: [
