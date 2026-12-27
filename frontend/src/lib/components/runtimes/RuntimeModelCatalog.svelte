@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { Role } from "$bindings/compatibility";
   import {
-    ProviderID,
     type InstanceStatus,
     type Model,
     type ProviderDescriptor,
@@ -18,11 +16,14 @@
   import RuntimeModelDetails from "./RuntimeModelDetails.svelte";
   import {
     isCleanupRuntimeModel,
+    isDiarizationRuntimeModel,
     isSpeechRuntimeModel,
     modelSize,
     runtimeModelRemoval,
+    runtimeModelsDownloaded,
     runtimePresentation,
     selectedRuntimeModels,
+    supportsSpeakerLabels,
   } from "$lib/utils/managedRuntime";
   import {
     runtimeModelGroups,
@@ -121,6 +122,14 @@
     entry.unavailableReason || "This engine cannot run on this computer",
   );
   const controlsLocked = $derived(!supported || locked || running);
+  const canAddSpeakers = $derived(
+    installed &&
+      row &&
+      runtimeModelsDownloaded(row.instance, models) &&
+      supportsSpeakerLabels(
+        entry.models?.find((model) => model.id === row.instance.model),
+      ),
+  );
   const catalogID = `${uid}-models`;
   const familyID = (id: string) => `${uid}-family-${id}`;
   const groupID = (id: string) => `${uid}-group-${id}`;
@@ -165,13 +174,15 @@
     else expandedFamilies[family.id] = open;
   }
   const task = (model: Model): string =>
-    isSpeechRuntimeModel(model)
-      ? "Speech"
-      : isCleanupRuntimeModel(model)
-        ? "Cleanup"
-        : model.realtime
-          ? "Live"
-          : "";
+    isDiarizationRuntimeModel(model)
+      ? "Speakers"
+      : isSpeechRuntimeModel(model)
+        ? "Speech"
+        : isCleanupRuntimeModel(model)
+          ? "Cleanup"
+          : model.realtime
+            ? "Live"
+            : "";
   function clearFilter() {
     filter = "";
     filterInput?.focus();
@@ -227,12 +238,14 @@
   <p class="content-meta pb-2">
     {!supported
       ? "This engine cannot run on this computer. You can still look through its models."
-      : entry.models?.some(isSpeechRuntimeModel)
-        ? "One speech-to-text model runs at a time. A text-to-speech model can run beside it."
-        : entry.models?.some(isCleanupRuntimeModel) &&
-            !entry.models.every(isCleanupRuntimeModel)
-          ? "One speech-to-text model runs at a time. A cleanup model can run beside it."
-          : "One model runs at a time."}
+      : entry.models?.some(isDiarizationRuntimeModel)
+        ? "One transcription model runs at a time. Speaker labels and text to speech are optional."
+        : entry.models?.some(isSpeechRuntimeModel)
+          ? "One speech-to-text model runs at a time. A text-to-speech model can run beside it."
+          : entry.models?.some(isCleanupRuntimeModel) &&
+              !entry.models.every(isCleanupRuntimeModel)
+            ? "One speech-to-text model runs at a time. A cleanup model can run beside it."
+            : "One model runs at a time."}
   </p>
   <div
     id={catalogID}
@@ -306,7 +319,8 @@
                     row?.instance,
                   ).includes(model.id))}
                   {const replaces =
-                    $derived(!isSpeechRuntimeModel(model) &&
+                    $derived(!isDiarizationRuntimeModel(model) &&
+                    !isSpeechRuntimeModel(model) &&
                     !isCleanupRuntimeModel(model))}
                   {const removable =
                     $derived(!inUse.includes(model.id) &&
@@ -412,7 +426,15 @@
                                 aria-hidden="true"
                               /></Button
                             >{/if}
-                          {#if !installed}
+                          {#if isDiarizationRuntimeModel(model) && (!installed || (!selected && !canAddSpeakers))}
+                            <span class="content-meta text-right"
+                              >Set up compatible transcription first</span
+                            >
+                          {:else if isDiarizationRuntimeModel(model) && !selected && model.requiresUpdate}
+                            <span class="content-meta text-right"
+                              >Update the engine first</span
+                            >
+                          {:else if !installed}
                             {const picked =
                               $derived(chosen === `${entry.id}/${model.id}`)}
                             <Button

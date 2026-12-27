@@ -6,7 +6,7 @@ import {
   type ProviderDescriptor,
 } from "$bindings/managedruntime";
 import { ID as CompatibilityID, Role } from "$bindings/compatibility";
-import { ID } from "$bindings/modelprofile";
+import { ID, type Profile } from "$bindings/modelprofile";
 import { Purpose, type Change } from "$bindings/savedconnection";
 import type { SettingsDTO } from "$bindings/settings";
 import { settings } from "./session-fixtures";
@@ -16,6 +16,11 @@ import {
 } from "./managed-runtime.svelte";
 import { LocalSetup } from "./local-setup.svelte";
 import {
+  runtimeModelFor,
+  runtimeModelRemoval,
+  supportsSpeakerLabels,
+} from "$lib/utils/managedRuntime";
+import {
   localSetupOptions,
   localSetupPlan,
   localUpdatePlan,
@@ -24,6 +29,32 @@ import {
   servesTask,
 } from "$lib/utils/localSetupPlan";
 
+const behavior: Profile = {
+  id: ID.Generic,
+  name: "Transcription",
+  description: "",
+  reasoningOffRequired: false,
+  capabilities: {
+    fileDiarization: false,
+    nemoTranscriptionControls: false,
+    realtime: false,
+    serverLoadedModel: false,
+    vllmTranscriptionEvents: false,
+    cleanupOutputLimit: false,
+    cleanupDisableReasoning: false,
+    fileStreaming: false,
+    typedTranscriptionEvents: false,
+    legacyTranscriptionSegments: false,
+    languageHint: false,
+    voiceDiscovery: false,
+    speechInstructions: false,
+    speechLanguage: false,
+    speechSpeed: false,
+    transcriptionPrompt: false,
+    transcriptionHotwords: false,
+    transcriptionTemperature: false,
+  },
+};
 const model = (id: string, extra: Partial<Model> = {}): Model => ({
   id,
   name: id,
@@ -40,7 +71,7 @@ const model = (id: string, extra: Partial<Model> = {}): Model => ({
       role: Role.Transcription,
       compatibilityProfile: CompatibilityID.WhisperCPP,
       modelProfile: ID.Generic,
-      behavior: settings.modelProfiles.transcription![0],
+      behavior,
     },
   ],
   ...extra,
@@ -61,7 +92,7 @@ const provider: ProviderDescriptor = {
           role: Role.Realtime,
           compatibilityProfile: CompatibilityID.LlamaCPP,
           modelProfile: ID.VoxtralRealtime,
-          behavior: settings.modelProfiles.transcription![0],
+          behavior,
         },
       ],
     }),
@@ -69,7 +100,7 @@ const provider: ProviderDescriptor = {
 };
 
 /** A runtime that behaves like the real one: each request finishes later. */
-function computer(failing = "") {
+function computer(failing = "", engine = provider) {
   const calls: string[] = [];
   let row: InstanceStatus | undefined;
   let operation = 0;
@@ -99,7 +130,7 @@ function computer(failing = "") {
     });
   }
   const service: ManagedRuntimeService = {
-    GetProviders: async () => [provider],
+    GetProviders: async () => [engine],
     GetInstances: async () => (row ? [structuredClone(row)] : []),
     GetBinaryOptions: async ({ provider }) => ({
       provider,
@@ -128,9 +159,10 @@ function computer(failing = "") {
           updateAvailable: false,
           phase: "",
           error: "",
-          models: structuredClone(provider.models),
+          models: structuredClone(engine.models),
           ...row?.status,
           selectedModel: instance.model,
+          selectedDiarizationModel: instance.diarizationModel,
         },
       };
       if (!leftover) return;
@@ -361,6 +393,108 @@ describe("one-click local setup", () => {
     expect(editor.changeConnection).not.toHaveBeenCalled();
     expect(setup.phase).toBe("idle");
   });
+});
+
+describe("optional speaker labels", () => {
+  const recognition = model("nemotron-3.5", {
+    contracts: [
+      {
+        role: Role.Transcription,
+        compatibilityProfile: CompatibilityID.NeMoSpeechV1,
+        modelProfile: ID.Nemotron35,
+        behavior: {
+          ...behavior,
+          id: ID.Nemotron35,
+          capabilities: { ...behavior.capabilities, fileDiarization: true },
+        },
+      },
+    ],
+  });
+  const speakers = model("sortformer", {
+    contracts: [
+      {
+        role: Role.Diarization,
+        compatibilityProfile: CompatibilityID.NeMoSpeechV1,
+        modelProfile: ID.Sortformer,
+        behavior: { ...behavior, id: ID.Sortformer },
+      },
+    ],
+  });
+  const engine: ProviderDescriptor = {
+    ...provider,
+    id: ProviderID.NeMoSpeechCPP,
+    models: [speakers, recognition],
+  };
+  async function installed() {
+    const app = computer("", engine);
+    await app.state.load();
+    const editor = workflows({ stt: "remote" });
+    const setup = new LocalSetup(app.state, editor);
+    const plan = (target: Model) =>
+      localSetupPlan(
+        { provider: engine, model: target },
+        app.state.instances,
+        null,
+        { backend: "cpu", autoStart: false },
+      );
+    expect(plan(recognition).downloads).toEqual([recognition]);
+    expect(await setup.run(plan(recognition))).toBe(true);
+    app.calls.length = 0;
+    return { ...app, plan, editor, setup };
+  }
+
+  it("adds a companion to the running engine without taking over a task", async () => {
+    const { editor, state, calls, plan, setup } = await installed();
+    expect(
+      localSetupOptions([engine], "file").map((item) => item.model.id),
+    ).toEqual([recognition.id]);
+    expect(supportsSpeakerLabels(recognition)).toBe(true);
+    expect(supportsSpeakerLabels(speakers)).toBe(false);
+    expect(supportsSpeakerLabels(model(recognition.id))).toBe(false);
+    const add = plan(speakers);
+    expect(add).toMatchObject({
+      stopFirst: true,
+      model: recognition.id,
+      downloads: [speakers],
+      task: null,
+    });
+    expect(await setup.run(add)).toBe(true);
+    expect(calls).toEqual(["stop", "save nemotron-3.5", "download", "start"]);
+    expect(editor.changeConnection).not.toHaveBeenCalled();
+    expect(editor.updateQuickSettings).not.toHaveBeenCalled();
+    const saved = state.instances[0].instance;
+    expect(runtimeModelFor(saved, Role.Diarization)).toBe(speakers.id);
+    expect(runtimeModelFor(saved, Role.Transcription)).toBe(recognition.id);
+    expect(plan(recognition)).toMatchObject({
+      diarizationModel: speakers.id,
+      downloads: [],
+      stopFirst: false,
+    });
+    const withSpeech = { ...saved, speechModel: "magpie-tts" };
+    expect(runtimeModelRemoval(withSpeech, speakers.id)).toEqual({
+      ...withSpeech,
+      diarizationModel: "",
+    });
+  });
+
+  it.each(["running", "stopped"])(
+    "restores a %s engine when the companion download fails",
+    async (previous) => {
+      const { calls, state, plan, setup, fail } = await installed();
+      if (previous === "stopped") {
+        await state.run(engine.id, "Stop");
+        await state.settled(engine.id);
+        calls.length = 0;
+      }
+      fail("download");
+      expect(await setup.run(plan(speakers))).toBe(false);
+      expect(calls).toContain("download");
+      expect(state.instances[0].status.state).toBe(previous);
+      expect(state.instances[0].instance.diarizationModel).toBeFalsy();
+      expect(state.instances[0].instance.model).toBe(recognition.id);
+      expect(calls.includes("start")).toBe(previous === "running");
+    },
+  );
 });
 
 describe("a model that only transcribes while you speak", () => {

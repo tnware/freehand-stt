@@ -67,16 +67,33 @@ export function subscribeSessionEvents(
       const previous = session.files.status;
       const accepted = session.files.applyStatus(data);
       // Rejected generations/revisions cannot trigger history side effects.
-      if (accepted && fileActive(previous.phase) && !fileActive(data.phase))
+      if (
+        accepted &&
+        !fileActive(data.phase) &&
+        (fileActive(previous.phase) ||
+          (data.speakerRevision ?? 0) > (previous.speakerRevision ?? 0))
+      )
         void session.history.refresh();
     });
     subscribe("file-transcription:delta", ({ data }) => {
       if (session.files.applyDelta(data) === "gap")
         void session.files.refresh();
     });
-    subscribe("managed-runtime:status", ({ data }) =>
-      session.runtime.applyStatus(data),
-    );
+    subscribe("managed-runtime:status", ({ data }) => {
+      const previous = session.runtime.statusFor(data.instance.id);
+      session.runtime.applyStatus(data);
+      // Only runtime transitions for this task can change request admission.
+      // Download progress must not repeatedly fetch the file transcript.
+      if (
+        session.editor.applied?.managedInstanceID === data.instance.id &&
+        !fileActive(session.files.status.phase) &&
+        (previous?.status.state !== data.status.state ||
+          previous?.status.selectedDiarizationModel !==
+            data.status.selectedDiarizationModel ||
+          previous?.activeModel !== data.activeModel)
+      )
+        void session.files.refresh();
+    });
     subscribe("tts:status", ({ data }) => session.speech.applyStatus(data));
     subscribe("settings:changed", ({ data }) =>
       session.editor.applySettingsSnapshot(data),

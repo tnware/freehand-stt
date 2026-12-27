@@ -42,6 +42,23 @@ and follow [engine and listener configuration](https://github.com/NVIDIA/NeMo-Sp
 Your saved servers select how tasks use that server; they do not load extra
 models on a remote server.
 
+## Speaker labels
+
+For [labelled audio files](../../guides/audio-files/#label-speakers-in-a-recording),
+load an ASR model and a compatible diarizer **on the same server**. With
+v0.4.0, add `--diar-model /path/to/sortformer.gguf` to the existing
+`serve --asr-model …` command or set `asr.diar.model_path` in the
+[server configuration](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/docs/server.md).
+The transcription entry in `/v1/models` should advertise both
+`word_timestamps` and `speaker_diarization`. Select the corresponding
+Nemotron or Parakeet profile in Audio file. These settings work over a
+private network or hosted connection as well as on localhost.
+
+The app requests `diarization=true` and `response_format=verbose_json` on
+the [transcription route](https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.4.0/docs/api.md).
+The independent `/v1/audio/diarizations` route returns activity without
+words. A standalone diarizer alone cannot serve this app workflow.
+
 ## Connect Freehand
 
 <Steps>

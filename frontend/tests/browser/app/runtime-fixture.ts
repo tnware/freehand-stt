@@ -23,6 +23,7 @@ const nemotron: Profile = {
     { code: "fr-FR", label: "French (France)" },
   ],
   capabilities: {
+    fileDiarization: false,
     nemoTranscriptionControls: true,
     realtime: true,
     serverLoadedModel: true,
@@ -111,6 +112,38 @@ export function createRuntimeFixture(
       ],
     },
   ];
+  if (new URLSearchParams(location.search).has("runtime-diarization")) {
+    models = structuredClone(models);
+    for (const model of models) {
+      for (const contract of model.contracts ?? []) {
+        if (contract.role === Role.Transcription)
+          contract.behavior.capabilities.fileDiarization = true;
+      }
+    }
+    const behavior = {
+      ...parakeet,
+      id: ID.Sortformer,
+      name: "Streaming Sortformer v2",
+      description: "Optional speaker labels for audio files.",
+    };
+    models.push({
+      ...models[1],
+      id: "sortformer",
+      name: behavior.name,
+      description: behavior.description,
+      sizeBytes: 147_075_776,
+      profile: behavior.id,
+      behavior,
+      contracts: [
+        {
+          role: Role.Diarization,
+          compatibilityProfile: CompatibilityID.NeMoSpeechV1,
+          modelProfile: behavior.id,
+          behavior,
+        },
+      ],
+    });
+  }
   if (combined) {
     const magpie: Profile = {
       ...parakeet,
@@ -278,7 +311,8 @@ export function createRuntimeFixture(
         version: "0.1.0",
         models: models.map((m) => ({
           ...m,
-          installed: !(combined && m.id === "magpie-tts"),
+          installed:
+            !(combined && m.id === "magpie-tts") && m.id !== "sortformer",
         })),
       },
     };
@@ -449,10 +483,12 @@ export function createRuntimeFixture(
       const row = old ?? initial(instance);
       row.status.selectedModel = instance.model;
       row.status.selectedSpeechModel = instance.speechModel;
+      row.status.selectedDiarizationModel = instance.diarizationModel;
       if (
         old &&
         (old.instance.model !== instance.model ||
-          old.instance.speechModel !== instance.speechModel)
+          old.instance.speechModel !== instance.speechModel ||
+          old.instance.diarizationModel !== instance.diarizationModel)
       ) {
         row.status.state = "stopped";
         row.activeModel = "";

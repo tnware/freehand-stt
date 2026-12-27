@@ -34,6 +34,9 @@ type FileTranscriptionStatus struct {
 	StreamingProfileUnavailable bool                   `json:"streamingProfileUnavailable"`
 	StreamingUnavailable        bool                   `json:"streamingUnavailable"`
 	StreamingNotice             string                 `json:"streamingNotice,omitempty"`
+	DiarizationAvailable        bool                   `json:"diarizationAvailable,omitzero"`
+	DiarizationRequested        bool                   `json:"diarizationRequested,omitzero"`
+	SpeakerRevision             uint64                 `json:"speakerRevision,omitzero"`
 	Transcript                  string                 `json:"transcript,omitempty"`
 	TranscriptRevision          uint64                 `json:"transcriptRevision"`
 	Message                     string                 `json:"message,omitempty"`
@@ -71,6 +74,9 @@ func (s *Service) snapshotFileStatusLocked() FileTranscriptionStatus {
 }
 
 func (s *Service) resetFileTranscriptLocked(text string) {
+	s.fileSpeakers = nil
+	s.fileSpeakerHistoryID = 0
+	s.fileStatus.SpeakerRevision = 0
 	s.fileTranscript.Reset()
 	_, _ = s.fileTranscript.WriteString(text)
 	s.fileTranscriptRevision = 0
@@ -89,8 +95,14 @@ func (s *Service) replaceFileTranscriptLocked(text string) {
 
 // CurrentFileTranscription returns the latest stored-audio operation snapshot.
 func (s *Service) CurrentFileTranscription() FileTranscriptionStatus {
+	// A local server can start or stop without a settings change. Resolve the
+	// current profile outside fileMu, preserving the active job's snapshot.
+	available := !s.closed.Load() && fileDiarizationAvailable(s.current())
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
+	if !filePhaseActive(s.fileStatus.Phase) {
+		s.fileStatus.DiarizationAvailable = available
+	}
 	return s.snapshotFileStatusLocked()
 }
 

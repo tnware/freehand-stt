@@ -140,6 +140,14 @@
       { label: "Selected model ID", value: instance?.model },
       { label: "Selected speech model ID", value: instance?.speechModel },
       { label: "Selected cleanup model ID", value: instance?.cleanupModel },
+      { label: "Selected speaker model ID", value: instance?.diarizationModel },
+      {
+        label: "Reported speaker model ID",
+        value:
+          status?.selectedDiarizationModel !== instance?.diarizationModel
+            ? status?.selectedDiarizationModel
+            : "",
+      },
       {
         label: "Reported model ID",
         value:
@@ -487,8 +495,9 @@
       <section class="runtime-card" aria-label="Next step">
         <div class="min-w-0 flex-1">
           <p class="content-section-title">
-            {primaryModel?.name}
-            {startPlan.downloads.length ? "is not downloaded yet" : "is not running"}
+            {startPlan.downloads.length
+              ? `Download ${startPlan.downloads.map((model) => model.name).join(" and ")}`
+              : `${primaryModel?.name} is not running`}
           </p>
           <p class="content-meta mt-0.5">
             {startPlan.downloads.length
@@ -639,7 +648,10 @@
                       </dd>
                     </div>{/if}
                 </dl>
-                {#if instance.speechModel}<p class="content-meta">
+                {#if instance.diarizationModel}<p class="content-meta">
+                    Start, Stop and Restart affect all selected models together.
+                    Choose speaker labels separately for each audio file.
+                  </p>{:else if instance.speechModel}<p class="content-meta">
                     Start, Stop and Restart affect transcription and speech
                     together.
                   </p>{:else if instance.cleanupModel}<p class="content-meta">

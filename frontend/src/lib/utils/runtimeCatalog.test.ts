@@ -37,6 +37,7 @@ describe("runtime catalog presentation", () => {
     const models = [
       withRoles("tiny", [Role.Transcription, Role.Realtime]),
       withRoles("magpie", [Role.Speech]),
+      withRoles("speaker-model", [Role.Diarization]),
       withRoles("cleanup", [Role.PostProcessing]),
       withRoles("unknown", []),
     ];
@@ -44,6 +45,7 @@ describe("runtime catalog presentation", () => {
     expect(groups.map((group) => group.label)).toEqual([
       "Transcription",
       "Text to speech",
+      "Speaker labels",
       "Cleanup",
       "Other models",
     ]);
@@ -56,6 +58,7 @@ describe("runtime catalog presentation", () => {
     expect(speechFirst.map((group) => group.id)).toEqual([
       "speech",
       "transcription",
+      "diarization",
       "cleanup",
       "other",
     ]);

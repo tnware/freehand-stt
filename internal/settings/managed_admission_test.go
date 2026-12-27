@@ -90,3 +90,41 @@ func TestUnavailableManagedCleanupDoesNotBlockRawTranscription(t *testing.T) {
 		t.Fatal("cleanup did not preserve raw fallback without keys")
 	}
 }
+
+func TestManagedFileAdmissionRequiresMatchingSpeakerCapability(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		companion string
+		loaded    bool
+		admitted  bool
+	}{
+		{name: "ordinary ASR", admitted: true},
+		{name: "companion ready", companion: "sortformer", loaded: true, admitted: true},
+		{name: "unexpected companion", loaded: true},
+		{name: "missing companion", companion: "sortformer"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, log, _, _ := transactionalService(false)
+			i := testInstance()
+			i.DiarizationModel = tc.companion
+			s.cfg.ManagedRuntimes = []managedruntime.Instance{i}
+			s.cfg.ManagedInstanceID = i.ID
+			WithManagedRuntimes(func(instance managedruntime.Instance, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
+				e, err := readyManagedEndpoint(instance, role)
+				e.Contract.Behavior.Capabilities.FileDiarization = tc.loaded
+				return e, err
+			}, nil)(s)
+			profile, err := RequestProfiles(s).Capture()
+			if !tc.admitted {
+				if !errors.Is(err, ErrManagedUnavailable) {
+					t.Fatalf("accepted a mismatched speaker capability: %v", err)
+				}
+			} else if err != nil || profile.Settings.Model != "served-model" {
+				t.Fatalf("matching managed file endpoint unavailable: %v", err)
+			}
+			if len(*log) != 0 {
+				t.Fatal("managed file admission read a manual credential")
+			}
+		})
+	}
+}

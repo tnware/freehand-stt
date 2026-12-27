@@ -19,7 +19,11 @@ func writeInstances(ctx context.Context, q *dbgen.Queries, v config.Settings) er
 				return errors.New("runtime provider is immutable")
 			}
 		}
-		if e = q.PutManagedInstance(ctx, dbgen.PutManagedInstanceParams{ID: i.ID, Name: i.Name, Provider: string(i.Provider), Model: i.Model, SpeechModel: i.SpeechModel, CleanupModel: i.CleanupModel, AutoStart: boolean(i.AutoStart)}); e != nil {
+		if e = q.PutManagedInstance(ctx, dbgen.PutManagedInstanceParams{
+			ID: i.ID, Name: i.Name, Provider: string(i.Provider), Model: i.Model,
+			SpeechModel: i.SpeechModel, CleanupModel: i.CleanupModel, DiarizationModel: i.DiarizationModel,
+			AutoStart: boolean(i.AutoStart),
+		}); e != nil {
 			return e
 		}
 	}

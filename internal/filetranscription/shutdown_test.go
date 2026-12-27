@@ -77,7 +77,7 @@ func TestShutdownDiscardsLateFileTranscriptionSuccess(t *testing.T) {
 	transcripts := history.NewStore(true, nil)
 	var publications atomic.Int32
 	var logs bytes.Buffer
-	service := NewService(func() config.Settings { return cfg }, func() (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }, client, nil, transcripts, nil, nil, func(FileTranscriptionStatus) { publications.Add(1) }, nil, nil, slog.New(slog.NewTextHandler(&logs, nil)))
+	service := NewService(func() config.Settings { return cfg }, func(bool) (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }, client, nil, transcripts, nil, nil, func(FileTranscriptionStatus) { publications.Add(1) }, nil, nil, slog.New(slog.NewTextHandler(&logs, nil)))
 	if err := service.ServiceStartup(context.Background(), application.ServiceOptions{}); err != nil {
 		t.Fatal(err)
 	}

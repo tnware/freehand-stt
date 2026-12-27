@@ -76,6 +76,46 @@ func (s *Store) Begin(text string, outcome HistoryOutcome, processing bool, comp
 	return s.nextID
 }
 
+// RetainSpeakerFile publishes a completed file once. The file service owns
+// timing and corrections. History retains only the two copyable versions.
+func (s *Store) RetainSpeakerFile(raw, labelled string, details HistoryRunDetails) uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || !s.enabled || raw == "" {
+		return 0
+	}
+	completed := time.Now().UTC()
+	details.Processing.DeliveredCharacters = utf8.RuneCountInString(raw)
+	FinalizeDetails(&details, completed, false)
+	s.nextID++
+	entry := HistoryEntry{
+		ID: s.nextID, Text: raw, RawText: raw, CompletedAt: completed,
+		Outcome: HistoryTranscribed, ProcessingStatus: HistoryProcessingNotRequested, Details: details,
+	}
+	if labelled != "" {
+		entry.Text = labelled
+		entry.SpeakerLabels = true
+	}
+	if !s.buffer.add(entry) {
+		return 0
+	}
+	return entry.ID
+}
+
+// UpdateSpeakerFile never creates an entry. Disabling, clearing, deleting or
+// evicting history remains authoritative even if the active file is edited.
+func (s *Store) UpdateSpeakerFile(id uint64, labelled string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || !s.enabled || id == 0 || labelled == "" {
+		return
+	}
+	s.buffer.update(id, func(entry *HistoryEntry) {
+		entry.Text = labelled
+		entry.SpeakerLabels = true
+	})
+}
+
 // FinalizeProcessing projects the shared cleanup decision into history. Return
 // the updated run details even when retention is disabled, absent or the entry
 // was removed while processing; retention must never control delivery policy.

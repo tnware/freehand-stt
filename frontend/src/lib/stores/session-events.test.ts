@@ -187,6 +187,49 @@ describe("shared session event composition", () => {
     }
   });
 
+  it("refreshes retained labels once per accepted speaker revision", async () => {
+    const TranscriptHistory = vi.fn(() => CancellablePromise.resolve([]));
+    const session = new Session(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        history: { TranscriptHistory },
+        files: {
+          CurrentFileSpeakers: (generation) =>
+            CancellablePromise.resolve({
+              generation,
+              revision: 2,
+              speakers: [],
+              turns: [],
+              activity: [],
+            }),
+        },
+      }),
+    );
+    const events = eventSource();
+    const off = subscribeSessionEvents(session, events.on);
+    try {
+      const status = {
+        ...streaming,
+        streaming: false,
+        canCancel: false,
+        phase: FileTranscriptionPhase.FileTranscriptionCompleted,
+        diarizationRequested: true,
+        speakerRevision: 1,
+      };
+      events.emit("file-transcription:status", status);
+      const edited = { ...status, speakerRevision: 2 };
+      events.emit("file-transcription:status", edited);
+      events.emit("file-transcription:status", edited);
+      events.emit("file-transcription:status", status);
+      expect(TranscriptHistory).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() =>
+        expect(session.files.speakers?.result?.revision).toBe(2),
+      );
+    } finally {
+      off();
+      session.dispose();
+    }
+  });
+
   it("routes a delta gap to the file owner's authoritative snapshot", async () => {
     const snapshot =
       CancellablePromise.withResolvers<FileTranscriptionStatus>();
@@ -286,6 +329,11 @@ describe("shared session event composition", () => {
     const session = new Session(
       serviceWithStatus(() => CancellablePromise.resolve(idle)),
     );
+    session.editor.applySettingsSnapshot({
+      ...settings,
+      managedInstanceID: "local",
+    });
+    const refresh = vi.spyOn(session.files, "refresh").mockResolvedValue();
     const events = eventSource();
     const off = subscribeSessionEvents(session, events.on);
     const status: SessionEventMap["managed-runtime:status"] = {
@@ -316,6 +364,13 @@ describe("shared session event composition", () => {
     };
     events.emit("managed-runtime:status", status);
     expect(session.runtime.statusFor("local")).toEqual(status);
+    events.emit("managed-runtime:status", status);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    events.emit("managed-runtime:status", {
+      ...status,
+      status: { ...status.status, selectedDiarizationModel: "synthetic" },
+    });
+    expect(refresh).toHaveBeenCalledTimes(2);
     off();
     events.emit("managed-runtime:status", {
       ...status,

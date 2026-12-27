@@ -120,7 +120,7 @@ func newHarness(t *testing.T, beforeSpeechProfile func(), fileProfile func()) *h
 	if err := os.WriteFile(path, []byte("RIFF audio"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	h.files = filetranscription.NewService(source, func() (settings.RequestProfile, error) {
+	h.files = filetranscription.NewService(source, func(bool) (settings.RequestProfile, error) {
 		if fileProfile != nil {
 			fileProfile()
 		}

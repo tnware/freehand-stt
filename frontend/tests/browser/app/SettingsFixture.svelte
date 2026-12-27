@@ -137,6 +137,7 @@
       description: "Model options",
       reasoningOffRequired: false,
       capabilities: {
+        fileDiarization: false,
         nemoTranscriptionControls: false,
         realtime: false,
         serverLoadedModel: false,

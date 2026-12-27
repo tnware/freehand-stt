@@ -16,7 +16,10 @@
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import AudioLinesIcon from "@lucide/svelte/icons/audio-lines";
   import FileAudioIcon from "@lucide/svelte/icons/file-audio";
+  import SpeakerTranscript from "./SpeakerTranscript.svelte";
+  import type { FileSpeakers } from "$lib/stores/file-speakers.svelte";
   let {
+    speakers,
     live = false,
     liveFinal = "",
     livePartial = "",
@@ -35,6 +38,7 @@
     listenBusy = false,
     listenDisabled = false,
   }: {
+    speakers?: FileSpeakers;
     live?: boolean;
     liveFinal?: string;
     livePartial?: string;
@@ -58,14 +62,20 @@
   onDestroy(() => feedback.dispose());
   let following = $state(true);
   let jump = $state(0);
+  const copyKey = $derived(
+    speakers?.result
+      ? `${resultKey}:${speakers.result.revision}:${speakers.view}:${speakers.timestamps}`
+      : resultKey,
+  );
   async function copy() {
-    const snapshot = resultKey;
-    await feedback.copy(snapshot, onCopy);
+    const selected = speakers?.result ? speakers : undefined;
+    await feedback.copy(copyKey, selected ? () => selected.copy() : onCopy);
   }
 </script>
 
 <section
   class="@container flex min-h-40 flex-1 flex-col overflow-hidden"
+  class:speaker-result={!!speakers?.result}
   aria-label="Current result"
 >
   <div class="workbench-toolbar result-toolbar">
@@ -121,7 +131,9 @@
               ? "Preparing speech for this transcript"
               : listenDisabled
                 ? "Wait for speech generation to finish"
-                : "Listen to transcript"}
+                : speakers
+                  ? "Listen to the original words"
+                  : "Listen to transcript"}
             onclick={onListen}
             ><ButtonIcon icon={Volume2Icon} busy={listenBusy} />Listen</Button
           >{/if}
@@ -131,11 +143,11 @@
         <Button
           size="xs"
           class="min-w-20"
-          disabled={working || !canCopy}
+          disabled={working || !canCopy || speakers?.loading}
           onclick={copy}
           ><ButtonIcon
-            icon={feedback.key === resultKey ? CheckIcon : CopyIcon}
-          />{feedback.key === resultKey ? "Copied" : "Copy"}</Button
+            icon={feedback.key === copyKey ? CheckIcon : CopyIcon}
+          />{feedback.key === copyKey ? "Copied" : "Copy"}</Button
         >
       </div>
     {/if}
@@ -161,8 +173,26 @@
               "Freehand kept this result because it could not insert it. Copy it when you’re ready."}
           </p>
         {/if}
-        {#if live || text}
+        {#if speakers?.result}
+          {#key speakers.generation}
+            <SpeakerTranscript {speakers} result={speakers.result} raw={text} />
+          {/key}
+        {:else if live || text}
           <div class="result-body">
+            {#if speakers}
+              {#if speakers.loading}
+                <p class="content-meta mb-3" role="status">
+                  Loading speaker labels…
+                </p>
+              {:else}
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onclick={() => speakers?.refresh()}
+                  >Reload speaker labels</Button
+                >
+              {/if}
+            {/if}
             {#if live}
               <p class="content-meta mb-3" role="status">
                 Live preview · text may change
@@ -208,7 +238,7 @@
         {/if}
       </div>
     </div>
-    {#if !following && (text || liveFinal || livePartial)}
+    {#if !speakers && !following && (text || liveFinal || livePartial)}
       <div
         class="flex min-h-8 shrink-0 items-center justify-center border-t border-hairline px-3"
       >
@@ -219,3 +249,11 @@
     {/if}
   </div>
 </section>
+
+<style>
+  /* Keep the reading measure and make room for the speaker and time columns. */
+  .speaker-result > .result-toolbar,
+  .speaker-result :global(.speaker-transcript) {
+    max-width: calc(76ch + 15rem + var(--l-inset) * 2);
+  }
+</style>

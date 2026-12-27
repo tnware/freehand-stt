@@ -5,13 +5,30 @@ export function isSpeechRuntimeModel(model: Model): boolean {
   return !!model.contracts?.some((contract) => contract.role === Role.Speech);
 }
 
+export function isDiarizationRuntimeModel(model: Model): boolean {
+  return !!model.contracts?.some(
+    (contract) => contract.role === Role.Diarization,
+  );
+}
+
+export function supportsSpeakerLabels(model: Model | undefined): boolean {
+  return !!model?.contracts?.some(
+    (contract) =>
+      contract.role === Role.Transcription &&
+      contract.behavior.capabilities.fileDiarization,
+  );
+}
+
 export function isCleanupRuntimeModel(model: Model | undefined): boolean {
   return !!model?.contracts?.some(
     (contract) => contract.role === Role.PostProcessing,
   );
 }
 
-type SelectedModels = Pick<Instance, "model" | "speechModel" | "cleanupModel">;
+type SelectedModels = Pick<
+  Instance,
+  "model" | "speechModel" | "cleanupModel" | "diarizationModel"
+>;
 
 /** Every model one local engine loads together. */
 export function selectedRuntimeModels(
@@ -21,6 +38,7 @@ export function selectedRuntimeModels(
     selection?.model,
     selection?.speechModel,
     selection?.cleanupModel,
+    selection?.diarizationModel,
   ].filter((id): id is string => !!id);
 }
 
@@ -30,6 +48,7 @@ export function runtimeModelFor(
   role: Role,
 ): string {
   if (role === Role.Speech) return selection?.speechModel ?? "";
+  if (role === Role.Diarization) return selection?.diarizationModel ?? "";
   return (
     (role === Role.PostProcessing && selection?.cleanupModel) ||
     selection?.model ||
@@ -46,6 +65,8 @@ export function runtimeModelSelection(
   if (selectedRuntimeModels(instance).includes(model.id)) return instance;
   if (isSpeechRuntimeModel(model))
     return { ...instance, speechModel: model.id };
+  if (isDiarizationRuntimeModel(model))
+    return { ...instance, diarizationModel: model.id };
   const cleanupOnly = isCleanupRuntimeModel(
     models.find((entry) => entry.id === instance.model),
   );
@@ -67,6 +88,8 @@ export function runtimeModelRemoval(
 ): Instance | null {
   if (!instance || !id) return null;
   if (instance.speechModel === id) return { ...instance, speechModel: "" };
+  if (instance.diarizationModel === id)
+    return { ...instance, diarizationModel: "" };
   if (instance.cleanupModel === id) return { ...instance, cleanupModel: "" };
   return instance.model === id && instance.cleanupModel
     ? { ...instance, model: instance.cleanupModel, cleanupModel: "" }
