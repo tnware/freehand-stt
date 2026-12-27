@@ -105,7 +105,7 @@
         savedModels={rememberedModels(settings, Purpose.Cleanup).map(
           (e) => e.model,
         )}
-        models={connectionStale ? [] : (connection?.modelIDs ?? [])}
+        models={connection?.modelIDs ?? []}
         {busy}
         onDiscover={onTestConnection}
       />

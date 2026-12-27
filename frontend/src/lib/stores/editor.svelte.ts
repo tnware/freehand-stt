@@ -944,6 +944,9 @@ export class SettingsEditor {
       return false;
     model = model.trim();
     if (model === modelFor(this.draft, purpose)) return true;
+    // Choosing the first model is setting the feature up, so it starts out on.
+    // The switch is on the same page and nothing applies before Save.
+    const first = !modelFor(this.draft, purpose) && !!model;
     this.#retainModelDraft(purpose);
     const cached = this.#modelDrafts.find(
       (e) =>
@@ -953,6 +956,10 @@ export class SettingsEditor {
     );
     if (cached) applyModelOptions(this.draft, purpose, model, cached.options);
     else if (!applyModel(this.draft, purpose, model)) return false;
+    if (first && purpose === Purpose.Cleanup)
+      this.draft.postProcessing.enabled = true;
+    if (first && purpose === Purpose.Speech)
+      this.draft.textToSpeech.enabled = true;
     return true;
   }
 

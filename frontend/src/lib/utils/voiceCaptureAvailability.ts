@@ -20,6 +20,22 @@ export function manualVoiceAvailability(
   connection: TaskConnectionDetails,
   checked: boolean,
 ): VoiceCaptureAvailability {
+  // Recording would be refused, whatever the server's own state.
+  if (connection.missing)
+    return {
+      label:
+        connection.missing === "model"
+          ? "Choose a model first"
+          : "Choose a server first",
+      detail:
+        connection.missing === "model"
+          ? `Dictation needs a model on ${connection.selected?.name || "this server"}.`
+          : "Dictation needs a server or a local model.",
+      blocked: true,
+      busy: false,
+      attention: true,
+      action: "",
+    };
   const checking =
     connection.loading ||
     connection.busy ||

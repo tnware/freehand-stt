@@ -16,6 +16,7 @@
   import FieldHelp from "../FieldHelp.svelte";
   import { Button } from "$lib/components/ui/button";
   import { cn } from "$lib/utils";
+  import { lengthNote } from "$lib/utils/settingsValidation";
 
   let {
     settings,
@@ -98,6 +99,15 @@
   const lineProblems = $derived(
     preview?.issues?.some((issue) => issue.voiceProblem || issue.filesProblem),
   );
+  /** A first list is meant to be used; the switches below show and change it. */
+  function changeTerms(terms: string) {
+    const { voice, files, terms: before } = settings.vocabulary;
+    onChange(
+      !before.trim() && terms.trim() && !voice && !files
+        ? { terms, voice: true, files: true }
+        : { terms },
+    );
+  }
   const uses = $derived([
     {
       key: "voice" as const,
@@ -135,7 +145,7 @@
       class="field-sizing-fixed h-52 min-h-24 resize-y"
       id="vocabulary-terms"
       bind:value={
-        () => settings.vocabulary.terms, (terms) => onChange({ terms })
+        () => settings.vocabulary.terms, changeTerms
       }
       {disabled}
       rows={7}
@@ -157,15 +167,11 @@
       </span>
       <span
         id="vocabulary-size"
+        role={bytes > 16384 ? "alert" : undefined}
         class={cn("tabular-nums", bytes > 16384 && "text-destructive")}
-        >{bytes.toLocaleString()} / 16,384 bytes</span
+        >{lengthNote(bytes, 16384)}</span
       >
     </div>
-    {#if bytes > 16384}
-      <p class="text-xs text-destructive" role="alert">
-        Shorten the list to 16,384 bytes to save.
-      </p>
-    {/if}
     {#if error}
       <div class="flex items-center justify-between gap-3 text-xs">
         <p role="alert" class="text-warning">{error}</p>
@@ -290,8 +296,8 @@
         />{/snippet}
     </SettingRow>
     <p class="py-3 text-xs leading-5 text-muted-foreground">
-      Nemotron accepts up to 32 phrases, 128 UTF-8 bytes per phrase, and 2,048
-      bytes total. Other models use their own supported hint format.
+      Nemotron takes up to 32 short phrases, 128 letters each and about 2,000 in
+      all. Other models use their own format.
     </p>
   </SettingsDisclosure>
 {/if}

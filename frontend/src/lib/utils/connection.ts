@@ -78,8 +78,26 @@ export function taskConnectionDetails(
     : voice
       ? settings?.voiceTranscription
       : settings;
+  const selected = settings?.savedConnections.entries?.find(
+    (c) => c.id === settings.savedConnections.selected?.[purpose],
+  );
+  const profiles = speech
+    ? settings?.compatibilityProfiles?.speech
+    : settings?.compatibilityProfiles?.transcription;
+  const modelOnServer =
+    !(voice && settings?.voiceTranscription.realtime) &&
+    !!profiles?.find((p) => p.id === endpoint?.compatibilityProfile)
+      ?.capabilities?.serverLoadedModel;
   return {
     purpose,
+    /** What still has to be chosen before this task can run at all. */
+    missing: !settings
+      ? ("" as const)
+      : !selected && !endpoint?.managedInstanceID
+        ? ("server" as const)
+        : !endpoint?.managedInstanceID && !endpoint?.model && !modelOnServer
+          ? ("model" as const)
+          : ("" as const),
     runtime: source.managedMetadata?.(purpose) ?? null,
     platform: settings?.platform ?? "windows",
     task: speech
@@ -89,9 +107,7 @@ export function taskConnectionDetails(
         : "Audio-file transcription",
     loading: !settings,
     enabled: !speech || !!settings?.textToSpeech.enabled,
-    selected: settings?.savedConnections.entries?.find(
-      (c) => c.id === settings.savedConnections.selected?.[purpose],
-    ),
+    selected,
     host: endpoint ? endpointHost(endpoint.baseURL) : "",
     model: endpoint?.model ?? "",
     result: speech

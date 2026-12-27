@@ -137,7 +137,14 @@
   const voiceUnavailable = $derived.by(() => {
     const id =
       session.editor.applied?.voiceTranscription.managedInstanceID ?? "";
-    if (!id) return "";
+    if (!id) {
+      const { missing } = taskConnectionDetails("voice", session.editor);
+      return missing === "model"
+        ? "Choose a model"
+        : missing === "server"
+          ? "Choose a server"
+          : "";
+    }
     return managedVoiceAvailability(session.runtime.statusFor(id)?.status, now, {
       pending: session.runtime.pendingFor(id),
       busy: session.runtime.isBusy(id),

@@ -546,7 +546,13 @@
           onSave={() => session.speech.saveTTSAudio()}
           onClear={() => session.speech.clearTTSAudio()}
           onOpenSettings={onOpenSpeechSettings}
-          optionsDisabled={session.editor.saving}
+          onTurnOn={() =>
+            void session.editor.updateQuickSettings(
+              { textToSpeech: { enabled: true } },
+              "speech-controls",
+            )}
+          turningOn={session.editor.isQuickSettingsPending("speech-controls")}
+          optionsDisabled={session.editor.saving || session.editor.dirty}
         ></TextToSpeech>
       {:else}
         <WorkspaceSplit
