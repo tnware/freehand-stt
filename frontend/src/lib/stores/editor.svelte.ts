@@ -78,9 +78,7 @@ export interface SettingsEditorServices {
   >;
 }
 
-export type { QuickSettingsPatch } from "$lib/utils/settingsDraft";
-
-export type QuickSettingsField =
+type QuickSettingsField =
   | "speech-controls"
   | "voice-transcription"
   | "microphone"

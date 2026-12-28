@@ -3,7 +3,7 @@ import { MediaQuery, SvelteSet } from "svelte/reactivity";
 
 export type SidebarID =
   "workflow" | "settings" | "history" | "runtimes" | "connections";
-export type WorkbenchTab = "recent" | "output";
+type WorkbenchTab = "recent" | "output";
 const key = Symbol("workbench-layout");
 const storageKey = "freehand-workbench-layout-v1";
 

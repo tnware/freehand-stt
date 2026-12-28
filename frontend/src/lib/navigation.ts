@@ -28,7 +28,7 @@ export type SettingsSectionID =
   | "delivery"
   | "vocabulary";
 
-export type SettingsSection = {
+type SettingsSection = {
   id: SettingsSectionID;
   label: string;
   blurb: string;

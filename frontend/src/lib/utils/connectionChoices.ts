@@ -1,12 +1,7 @@
 import { Purpose, type Connection } from "$bindings/savedconnection";
-import { Role } from "$bindings/compatibility";
-import type {
-  Instance,
-  InstanceStatus,
-  ProviderDescriptor,
-} from "$bindings/managedruntime";
+import type { InstanceStatus } from "$bindings/managedruntime";
 import type { SettingsSectionID } from "$lib/navigation";
-import { runtimeModelFor, runtimePresentation } from "./managedRuntime";
+import { runtimePresentation } from "./managedRuntime";
 
 export const connectionWorkflows: {
   id: Purpose;
@@ -26,26 +21,6 @@ export const connectionWorkflows: {
   { id: Purpose.Cleanup, label: "Cleanup", section: "processing" },
   { id: Purpose.Speech, label: "Text to speech", section: "speech" },
 ];
-export function managedConnectionSupports(
-  instance: Instance | undefined,
-  providers: ProviderDescriptor[],
-  purpose: Purpose,
-): boolean {
-  const role =
-    purpose === Purpose.Cleanup
-      ? Role.PostProcessing
-      : purpose === Purpose.Speech
-        ? Role.Speech
-        : Role.Transcription;
-  const model = providers
-    .find((p) => p.id === instance?.provider)
-    ?.models?.find((m) => m.id === runtimeModelFor(instance, role));
-  return !!model?.contracts?.some(
-    (contract) =>
-      contract.role === role ||
-      (purpose === Purpose.Voice && contract.role === Role.Realtime),
-  );
-}
 export function connectionProvider(
   connection: Connection | undefined,
   instances: InstanceStatus[] = [],

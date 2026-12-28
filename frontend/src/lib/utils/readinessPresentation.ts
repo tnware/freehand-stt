@@ -1,7 +1,7 @@
 import type { Readiness, ReadinessStep } from "./readiness";
 import type { SettingsSectionID } from "$lib/navigation";
 
-export type ReadinessAction =
+type ReadinessAction =
   | {
       kind: "settings";
       label: string;

@@ -12,7 +12,6 @@
     error = "",
     errorClass = "text-destructive",
     discardLabel = "Discard",
-    discardVariant = "ghost",
     saveLabel = "Save",
     onKeepEditing,
     onDiscard,
@@ -25,7 +24,6 @@
     error?: string;
     errorClass?: string;
     discardLabel?: string;
-    discardVariant?: "ghost" | "secondary";
     saveLabel?: string;
     onKeepEditing: () => void;
     onDiscard: () => void;
@@ -52,7 +50,7 @@
       onclick={onKeepEditing}>Keep editing</Button
     >
     <Button
-      variant={onSave ? discardVariant : "default"}
+      variant={onSave ? "ghost" : "default"}
       disabled={busy}
       onclick={onDiscard}>{discardLabel}</Button
     >

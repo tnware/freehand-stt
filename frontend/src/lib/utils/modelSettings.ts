@@ -132,7 +132,7 @@ export function applyModel(
   return true;
 }
 /** Keeps the wanted mode if this model has it, otherwise its only mode. */
-export function voiceRealtime(
+function voiceRealtime(
   settings: Settings,
   profile: ID,
   wanted: boolean,

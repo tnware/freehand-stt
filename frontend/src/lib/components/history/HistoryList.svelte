@@ -37,7 +37,6 @@
 
   let {
     entries,
-    scrollable = true,
     reader = false,
     live,
     onCopy,
@@ -53,7 +52,6 @@
   }: {
     entries: HistoryEntry[];
     /** Home owns an independent history scroller; settings scrolls as one page. */
-    scrollable?: boolean;
     /** A selected transcript stays expanded in the full History reader. */
     reader?: boolean;
     /** Ephemeral presentation of an active file run; retained history remains owned by Go. */
@@ -215,7 +213,6 @@
   $effect(() => {
     const newestID = entries[0]?.id;
     if (
-      scrollable &&
       newestID !== undefined &&
       previousNewestID !== undefined &&
       newestID > previousNewestID
@@ -228,10 +225,7 @@
 
 <div
   bind:this={scrollContainer}
-  class={cn(
-    "min-h-0 flex-1",
-    scrollable && "overflow-y-auto overscroll-contain",
-  )}
+  class="min-h-0 flex-1 overflow-y-auto overscroll-contain"
 >
   {#if entries.length === 0 && !live}
     <div class="flex min-h-full flex-col">

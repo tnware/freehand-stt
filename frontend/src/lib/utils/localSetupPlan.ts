@@ -34,7 +34,7 @@ const taskRoles: Record<LocalSetupTask, readonly Role[]> = {
   speech: [Role.Speech],
 };
 
-export type LocalSetupOption = {
+type LocalSetupOption = {
   id: string;
   provider: ProviderDescriptor;
   model: Model;

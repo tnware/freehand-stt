@@ -6,8 +6,7 @@ import {
   type RuntimeMetadataSource,
 } from "$lib/utils/managedServerState";
 
-export type ServerCheckStatus =
-  "idle" | "loading" | "ready" | "empty" | "failed";
+type ServerCheckStatus = "idle" | "loading" | "ready" | "empty" | "failed";
 
 interface Check {
   /** What was checked. A server that has changed since has no result. */

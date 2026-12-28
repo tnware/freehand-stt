@@ -6,7 +6,7 @@ import type {
 import type { FileTranscriptionStateService } from "./files.svelte";
 import type { SessionMessages } from "./messages.svelte";
 
-export type SpeakerView = "words" | "activity" | "combined";
+type SpeakerView = "words" | "activity" | "combined";
 
 /** One file generation. Go owns speakers, corrections and copy formatting. */
 export class FileSpeakers {

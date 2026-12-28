@@ -1,6 +1,6 @@
 import { hasTranscriptSelection } from "./transcriptReader";
 
-export interface TranscriptScrollOptions {
+interface TranscriptScrollOptions {
   key: string;
   content: string;
   streaming: boolean;

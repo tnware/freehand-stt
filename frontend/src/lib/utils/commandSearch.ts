@@ -1,5 +1,5 @@
 /** What a palette entry can be found by, most telling first. */
-export interface Searchable {
+interface Searchable {
   label: string;
   /** Words people type for this that its label does not contain. */
   keywords?: string;

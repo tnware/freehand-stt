@@ -15,7 +15,7 @@ import {
   type LocalSetupTask,
 } from "$lib/utils/localSetupPlan";
 
-export type LocalSetupStep = {
+type LocalSetupStep = {
   id: "engine" | "model" | "start" | "use";
   label: string;
   /** Model being acquired, for steps that repeat. */

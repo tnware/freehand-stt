@@ -44,7 +44,6 @@ type PreferencesSetting struct {
 	ShowShortcut            string
 	HoldShortcut            string
 	MicrophoneID            string
-	MaxDurationSeconds      int64
 	AutoInsert              int64
 	StartWithWindows        int64
 	ShowWindowOnLaunch      int64
@@ -77,6 +76,7 @@ type PreferencesSetting struct {
 	SegmentSilenceMs        int64
 	LiveInsert              int64
 	CopyShortcut            string
+	MaxDurationSeconds      int64
 }
 
 type RememberedModel struct {

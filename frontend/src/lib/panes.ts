@@ -29,7 +29,7 @@ export function isWorkflowPane(value: string): value is WorkflowPane {
   return (WORKFLOW_PANES as readonly string[]).includes(value);
 }
 
-export type Pane = {
+type Pane = {
   id: PaneID;
   /** The accessible name and the tooltip. */
   label: string;

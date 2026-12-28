@@ -15,7 +15,7 @@ export type FailureCause =
   | "vocabulary"
   | "other";
 
-export interface Failure {
+interface Failure {
   cause: FailureCause;
   /** One line for deciding what to do next. */
   text: string;

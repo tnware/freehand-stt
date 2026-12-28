@@ -110,7 +110,7 @@ export function connectionCanServe(
   );
 }
 
-export type ReusableConnection = {
+type ReusableConnection = {
   connection: Connection;
   /** The model the other workflow uses there; empty when it cannot carry over. */
   model: string;
