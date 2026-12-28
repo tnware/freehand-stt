@@ -14,7 +14,7 @@
   const presentation = $derived.by(() => {
     switch (outcome) {
       case HistoryOutcome.HistoryCopyRequired:
-        return { tone: "warning", label: "Copy required" } as const;
+        return { tone: "neutral", label: "Not typed" } as const;
       case HistoryOutcome.HistoryFailed:
         return { tone: "danger", label: "Delivery failed" } as const;
       case HistoryOutcome.HistoryTranscribed:
@@ -22,7 +22,7 @@
       case HistoryOutcome.HistoryCancelled:
         return { tone: "neutral", label: "Cancelled" } as const;
       case HistoryOutcome.HistoryInserted:
-        return { tone: "success", label: "Inserted" } as const;
+        return { tone: "success", label: "Typed" } as const;
       default:
         return { tone: "neutral", label: "Unknown outcome" } as const;
     }

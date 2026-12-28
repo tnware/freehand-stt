@@ -96,21 +96,21 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 				ConnectionCatalog() savedconnection.Catalog
 			})
 			if !ok {
-				return SettingsDTO{}, errors.New("saved connections are unavailable")
+				return SettingsDTO{}, errors.New("saved servers are unavailable")
 			}
 			selected := store.ConnectionCatalog().Selected
 			if len(request.ExpectedConnections) != len(selected) {
-				return SettingsDTO{}, errors.New("connections changed; reload settings before saving")
+				return SettingsDTO{}, errors.New("your servers changed while saving; try again")
 			}
 			for p, id := range selected {
 				if request.ExpectedConnections[p] != id {
-					return SettingsDTO{}, errors.New("connections changed; reload settings before saving")
+					return SettingsDTO{}, errors.New("your servers changed while saving; try again")
 				}
 			}
 		}
 
 		if request.ForgetModel != nil && request.ConnectionChange != nil {
-			return SettingsDTO{}, errors.New("model and connection changes must be separate")
+			return SettingsDTO{}, errors.New("change the model and the server one at a time")
 		}
 		if change := request.ConnectionChange; change != nil {
 			managedAlias := change.Action == savedconnection.Create && change.Details != nil && change.Details.ManagedInstanceID != ""
@@ -132,7 +132,7 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 				}
 			}
 			if managedAlias {
-				return SettingsDTO{}, errors.New("managed runtimes provide built-in connections automatically; select the runtime connection instead")
+				return SettingsDTO{}, errors.New("a local engine adds its own server; choose that one instead")
 			}
 			store, ok := s.store.(interface {
 				BeginConnectionChange(savedconnection.Change, config.Settings) (config.Settings, error)
@@ -140,7 +140,7 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 				DiscardCredentialChanges()
 			})
 			if !ok {
-				return SettingsDTO{}, errors.New("saved connections are unavailable")
+				return SettingsDTO{}, errors.New("saved servers are unavailable")
 			}
 			if err := validateCredentialDraft(request.ConnectionCredentialDraft, request.ClearConnectionCredential); err != nil {
 				return SettingsDTO{}, err
@@ -156,11 +156,11 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 					return SettingsDTO{}, err
 				}
 			} else if request.ConnectionCredentialDraft != "" || request.ClearConnectionCredential {
-				return SettingsDTO{}, errors.New("credentials require an explicit connection edit")
+				return SettingsDTO{}, errors.New("change the key by editing its server")
 			}
 		} else {
 			if request.ConnectionCredentialDraft != "" || request.ClearConnectionCredential {
-				return SettingsDTO{}, errors.New("credentials require an explicit connection edit")
+				return SettingsDTO{}, errors.New("change the key by editing its server")
 			}
 			if store, ok := s.store.(interface {
 				ApplySelectedConnections(config.Settings) config.Settings
@@ -192,7 +192,7 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 		}
 		if len(request.ModelEdits) > 0 {
 			if request.ConnectionChange != nil || request.ForgetModel != nil {
-				return SettingsDTO{}, errors.New("model edits must be saved separately from connection changes")
+				return SettingsDTO{}, errors.New("change the model and the server one at a time")
 			}
 			store, ok := s.store.(interface {
 				BeginModelEdits([]modelsettings.Edit) error

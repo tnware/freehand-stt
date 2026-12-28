@@ -75,7 +75,7 @@
     </div>
   </div>
   {#if managed}<p class="form-note">
-      Managed runtimes do not install normalization grammars or a profanity word
+      Engines installed by Freehand do not include normalization grammars or a profanity word
       list. These requests have no effect without those assets.
     </p>{/if}
   {#if realtime}

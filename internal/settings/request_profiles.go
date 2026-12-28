@@ -202,7 +202,7 @@ func (s *Service) captureTextToSpeechProfile(draft *TextToSpeechPreview) (TextTo
 			ConnectionCatalog() savedconnection.Catalog
 		})
 		if !ok || draft.ConnectionID == "" || draft.ConnectionID != store.ConnectionCatalog().Selected[savedconnection.Speech] {
-			return TextToSpeechProfile{}, errors.New("speech connection changed; reopen settings before previewing")
+			return TextToSpeechProfile{}, errors.New("the speech server changed; try the preview again")
 		}
 		if math.IsNaN(draft.Speed) || math.IsInf(draft.Speed, 0) {
 			return TextToSpeechProfile{}, errors.New("speech preview speed must be finite")

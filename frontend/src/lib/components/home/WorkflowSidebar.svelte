@@ -203,7 +203,7 @@
           onclick={() => onOpenSection(optionsSection)}
         >
           <span class="page-label"
-            >{workflow === "tts" ? "Voice and speed" : "Transcription"}</span
+            >{workflow === "tts" ? "Voice" : "Transcription"}</span
           >
           <span id={`${uid}-model`} class="page-model-detail">
             <span class="page-model-name">

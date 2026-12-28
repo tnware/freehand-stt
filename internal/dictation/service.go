@@ -150,7 +150,7 @@ func (s *Service) StartRecording(mode RecordingMode) error {
 		return s.recorder.rejectStart(attempt, err, "Complete setup before starting a recording.")
 	}
 	if err := config.ValidateVoiceRecording(s.settings.Current().VoiceTranscription); err != nil {
-		return s.recorder.rejectStart(attempt, err, "Cannot start recording. Check the Voice connection, model, and settings.")
+		return s.recorder.rejectStart(attempt, err, "Cannot start recording. Check the dictation server and model.")
 	}
 	release, err := s.activity.BeginRecording()
 	if err != nil {

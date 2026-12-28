@@ -303,6 +303,7 @@
             connectionCheckDisabled={quickSettingsDisabled}
             microphone={microphoneLabel}
             toggleShortcut={runtimeSettings?.toggleShortcut ?? ""}
+            maxSeconds={runtimeSettings?.maxDurationSeconds}
             onToggle={() => session.dictation.toggleRecording()}
             onCancel={() => session.dictation.cancel()}
             onOpenOptions={() => onOpenSettingsSection("voice-transcription")}
@@ -357,15 +358,6 @@
           submitting={session.speech.submitting ||
             session.speech.listening !== null}
           onSpeak={(text) => session.speech.speakText(text)}
-          onPause={() => session.speech.pauseTTS()}
-          onResume={() => session.speech.resumeTTS()}
-          onRestart={() => session.speech.restartTTS()}
-          onSeek={(request) => session.speech.seekTTS(request)}
-          seeking={session.speech.seeking}
-          saving={session.speech.saving}
-          onStop={() => session.speech.stopTTS()}
-          onSave={() => session.speech.saveTTSAudio()}
-          onClear={() => session.speech.clearTTSAudio()}
           onOpenSettings={onOpenSpeechSettings}
           onTurnOn={() =>
             void session.editor.updateQuickSettings(

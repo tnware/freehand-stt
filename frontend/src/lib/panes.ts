@@ -103,7 +103,6 @@ export function workflowBlockedReason(
   id: PaneID,
   voiceActive: boolean,
   fileWorking: boolean,
-  ttsWorking = false,
 ): string {
   if (id === "voice" && fileWorking) return "Finish the audio file first";
   if (id === "file" && voiceActive) return "Finish the recording first";
@@ -111,6 +110,5 @@ export function workflowBlockedReason(
     return voiceActive
       ? "Finish the recording first"
       : "Finish the audio file first";
-  if (id === "voice" && ttsWorking) return "";
   return "";
 }

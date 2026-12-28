@@ -113,7 +113,12 @@ export function taskConnectionStatus(
   now: number,
 ): TaskConnectionStatus {
   const task = taskConnectionDetails(mode, source);
-  const scope = mode === "tts" ? "Text to speech" : "Transcription";
+  const scope =
+    mode === "tts"
+      ? "Text to speech"
+      : mode === "file"
+        ? "Audio files"
+        : "Dictation";
   const { result, host } = task;
   const summary = (
     label: string,

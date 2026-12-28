@@ -89,7 +89,7 @@
     if (isCopyRequired(dictation) && dictation.copyExpected)
       return { label: "Ready to copy", live: false, tone: "idle" };
     if (isCopyRequired(dictation))
-      return { label: "Copy required", live: false, tone: "warn" };
+      return { label: "Waiting for copy", live: false, tone: "warn" };
     switch (dictation.state) {
       case State.Recording:
         return { label: "Recording", live: true, tone: "record" };
@@ -164,6 +164,10 @@
           class="size-2 shrink-0 rounded-full {connectionState.dot}"
           aria-hidden="true"
         ></span>
+        <!-- Each task can use another server, so the light says whose it is. -->
+        <span class="hidden shrink-0 text-ink-quiet min-[640px]:inline"
+          >{connectionState.scope}</span
+        >
         <span class="truncate text-secondary-foreground"
           >{healthy
             ? connectionDetails.selected?.name

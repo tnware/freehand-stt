@@ -40,6 +40,7 @@
     connectionCheckDisabled = false,
     microphone = "System default",
     toggleShortcut = "",
+    maxSeconds = 0,
     onToggle,
     onCancel,
     onOpenSettings,
@@ -58,6 +59,8 @@
     connectionCheckDisabled?: boolean;
     microphone?: string;
     toggleShortcut?: string;
+    /** Recording stops by itself after this long. */
+    maxSeconds?: number;
     onToggle: () => Promise<void>;
     onCancel: () => Promise<void>;
     onOpenSettings: () => void;
@@ -144,7 +147,10 @@
         {#if recording || (!inactive && captureClock.seconds > 0)}<span
             class="transport-clock"
             aria-label="Capture duration">{clock}</span
-          >{/if}
+          >{#if recording && maxSeconds}<span
+              title="The longest recording you allow, under Microphone"
+              >of {clockLabel(maxSeconds)}</span
+            >{/if}{/if}
         {#if recording && status.autoStopState === AutoStopState.AutoStopCountdown}
           <span>Silence detected. Speak again to keep recording.</span>
         {:else if recording && checkpoint}<span>{checkpoint}</span>
@@ -176,7 +182,7 @@
               type="button"
               class="text-accent-text hover:underline disabled:opacity-50"
               disabled={connectionCheckDisabled || availability.busy}
-              onclick={onCheckConnection}>Check connection</button
+              onclick={onCheckConnection}>Check server</button
             >{:else if availability?.action === "runtime"}<button
               type="button"
               class="text-accent-text hover:underline"

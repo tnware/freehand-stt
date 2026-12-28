@@ -355,7 +355,7 @@
           />
           <span class="min-w-0 flex-1 text-left"
             ><span class="block text-[13px] font-medium break-words"
-              >{connection?.name || "No Voice connection"}</span
+              >{connection?.name || "No dictation server"}</span
             ><span
               class="mt-0.5 block truncate text-xs text-muted-foreground"
               title={model}>{model}</span

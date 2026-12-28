@@ -464,7 +464,6 @@ html:root {
   .result-toolbar {
     width: 100%;
     max-width: calc(76ch + var(--l-inset) * 2);
-    margin-inline: auto;
   }
   .model-catalog {
     border-radius: 8px;

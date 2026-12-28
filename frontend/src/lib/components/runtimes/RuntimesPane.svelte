@@ -266,7 +266,7 @@
           >
             <p class="text-[12px] text-secondary-foreground" role="status">
               Multiple saved installations need review. Reassign their
-              Connections and remove unwanted files before deleting duplicate
+              servers and remove unwanted files before deleting duplicate
               entries. Nothing is removed automatically.
             </p>
             <div class="flex flex-wrap gap-1.5">

@@ -2,6 +2,8 @@
   import PaletteIcon from "@lucide/svelte/icons/palette";
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
   import DownloadIcon from "@lucide/svelte/icons/download";
+  import BookOpenIcon from "@lucide/svelte/icons/book-open";
+  import BugIcon from "@lucide/svelte/icons/bug";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import SquareIcon from "@lucide/svelte/icons/square";
   import MicIcon from "@lucide/svelte/icons/mic";
@@ -14,7 +16,7 @@
   import { Purpose } from "$bindings/savedconnection";
   import { windowMaterial } from "$lib/platform";
   import { onMount, setContext, tick, untrack } from "svelte";
-  import { Application, Events, Window } from "@wailsio/runtime";
+  import { Application, Browser, Events, Window } from "@wailsio/runtime";
   import { ModeWatcher, setMode } from "mode-watcher";
   import * as WindowingService from "$bindings/windowing/service";
   import ActivityRail from "$lib/components/shell/ActivityRail.svelte";
@@ -69,7 +71,6 @@
     FileTranscriptionPhase,
     State,
     TTSPhase,
-    TTSSource,
     AppearanceMode,
   } from "$lib/state";
   import { levels } from "$lib/stores/levels.svelte";
@@ -197,7 +198,6 @@
       layout.bottomAvailable.current &&
       !layout.bottomSuppressed,
   );
-  const composerVisible = $derived(auxPane === null && inputMode === "tts");
   const primaryAvailable = $derived(
     Boolean(layout.sidebars[auxPane ?? "workflow"]),
   );
@@ -451,6 +451,23 @@
       run: () => layout.toggleBottom(),
     },
     {
+      id: "help:docs",
+      icon: BookOpenIcon,
+      group: "Help",
+      label: "Documentation",
+      keywords: "guide manual how to website",
+      run: () => openWebsite("https://tnware.github.io/freehand-stt/docs/"),
+    },
+    {
+      id: "help:problem",
+      icon: BugIcon,
+      group: "Help",
+      label: "Report a problem",
+      keywords: "bug issue feedback github support",
+      run: () =>
+        openWebsite("https://github.com/tnware/freehand-stt/issues/new/choose"),
+    },
+    {
       id: "app:about",
       icon: InfoIcon,
       group: "Freehand",
@@ -541,7 +558,10 @@
     {
       id: "help",
       label: "Help",
-      groups: [[{ id: "help:about", label: "About Freehand", run: openAbout }]],
+      groups: [
+        commands.filter((command) => command.group === "Help"),
+        [{ id: "help:about", label: "About Freehand", run: openAbout }],
+      ],
     },
   ]);
 
@@ -843,6 +863,12 @@
     }
   }
 
+  function openWebsite(url: string) {
+    void Browser.OpenURL(url).catch(() =>
+      session.messages.reportFailure("Your browser could not be opened."),
+    );
+  }
+
   function openAbout() {
     session.messages.clear();
     void WindowingService.OpenAbout().catch((cause) => {
@@ -974,7 +1000,7 @@
             }}
           />
         {/if}
-        {#if (session.speech.status.source !== TTSSource.SourceCompose || !composerVisible) && session.speech.status.phase !== TTSPhase.Idle && session.speech.status.phase !== TTSPhase.Cancelled}
+        {#if session.speech.status.phase !== TTSPhase.Idle && session.speech.status.phase !== TTSPhase.Cancelled}
           <PlaybackBar
             status={session.speech.status}
             onPause={() => session.speech.pauseTTS()}

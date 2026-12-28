@@ -72,17 +72,17 @@ func readConnections(ctx context.Context, q *dbgen.Queries, v config.Settings, r
 		return state, err
 	}
 	if len(rows) > savedconnection.MaxPerPurpose*4+managedruntime.MaxInstances {
-		return state, errors.New("too many saved connections")
+		return state, errors.New("too many saved servers")
 	}
 	for _, row := range rows {
 		if savedconnection.ValidateName(row.Name) != nil || (row.CredentialAccount != "" && !connectionAccount(row.CredentialAccount)) {
-			return state, errors.New("invalid saved connection")
+			return state, errors.New("invalid saved server")
 		}
 		builtIn := row.ManagedInstanceID.String != "" && row.ID == savedconnection.BuiltInID(row.ManagedInstanceID.String)
 		state.entries[row.ID] = storedConnection{Connection: savedconnection.Connection{BuiltIn: builtIn, ID: row.ID, Name: row.Name, Uses: []savedconnection.Purpose{}, Details: savedconnection.Details{ManagedInstanceID: row.ManagedInstanceID.String, CompatibilityProfile: compatibility.ID(row.CompatibilityProfile), BaseURL: row.BaseUrl, AllowInsecureHTTP: row.AllowInsecureHttp != 0, AuthenticationMode: config.AuthenticationMode(row.AuthenticationMode), HealthPath: row.HealthPath, Headers: map[string]string{}}}, account: row.CredentialAccount}
 	}
 	if state.manualCount() > savedconnection.MaxPerPurpose*4 {
-		return state, errors.New("too many saved connections")
+		return state, errors.New("too many saved servers")
 	}
 	uses, err := q.ListConnectionUses(ctx)
 	if err != nil {
@@ -164,17 +164,17 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 		return v, errors.New("invalid connection purpose")
 	}
 	if change.ActivateFor != "" && (change.Action != savedconnection.Create || !savedconnection.ValidPurpose(change.ActivateFor)) {
-		return v, errors.New("activation requires a new connection and a valid purpose")
+		return v, errors.New("only a new server can be put to use while it is added")
 	}
 	state := s.connections.clone()
 	state.instances = append([]managedruntime.Instance{}, v.ManagedRuntimes...)
 	p := change.Purpose
 	current, ok := state.entries[change.ID]
 	if current.BuiltIn && change.Action != savedconnection.Select {
-		return v, errors.New("built-in connections are owned by their runtime; change the runtime instead")
+		return v, errors.New("this server belongs to a local engine; change the engine instead")
 	}
 	if change.Action != savedconnection.Create && !(change.Action == savedconnection.Select && change.ID == "") && (!ok || (change.Action == savedconnection.Select && !current.Supports(p))) {
-		return v, errors.New("saved connection is unavailable; reload settings")
+		return v, errors.New("that server is no longer available; choose another")
 	}
 	name := strings.TrimSpace(change.Name)
 	if change.Action == savedconnection.Create || change.Action == savedconnection.Duplicate || change.Action == savedconnection.Rename || change.Action == savedconnection.Update {
@@ -183,7 +183,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 		}
 		for id, c := range state.entries {
 			if !c.BuiltIn && strings.EqualFold(c.Name, name) && ((change.Action != savedconnection.Rename && change.Action != savedconnection.Update) || id != change.ID) {
-				return v, errors.New("a connection with that name already exists")
+				return v, errors.New("a server with that name already exists")
 			}
 		}
 	}
@@ -192,7 +192,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 	switch change.Action {
 	case savedconnection.Create, savedconnection.Duplicate:
 		if state.manualCount() >= savedconnection.MaxPerPurpose*4 {
-			return v, errors.New("connection limit reached")
+			return v, errors.New("you have reached the limit of saved servers")
 		}
 		var id [16]byte
 		if _, err := rand.Read(id[:]); err != nil {
@@ -205,7 +205,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 			c.account = current.account
 		} else {
 			if change.Details == nil {
-				return v, errors.New("connection details are required")
+				return v, errors.New("server details are required")
 			}
 			c.Details = savedconnection.CloneDetails(*change.Details)
 			if err := savedconnection.ValidateUsesForSettings(v, c.Uses, c.Details); err != nil {
@@ -216,7 +216,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 		state.entries[c.ID] = c
 		if role := change.ActivateFor; role != "" {
 			if !c.Supports(role) {
-				return v, errors.New("connection must support the task using it")
+				return v, errors.New("this server cannot do everything it is used for")
 			}
 			state.selected[role] = c.ID
 			v = savedconnection.Apply(savedconnection.ClearModel(v, role), role, c.Details)
@@ -224,7 +224,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 		}
 	case savedconnection.Update:
 		if change.Details == nil {
-			return v, errors.New("connection details are required")
+			return v, errors.New("server details are required")
 		}
 		if err := savedconnection.ValidateUsesForSettings(v, change.Uses, *change.Details); err != nil {
 			return v, err
@@ -291,7 +291,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 	case savedconnection.Delete:
 		for _, id := range state.selected {
 			if id == current.ID {
-				return v, errors.New("choose another connection or None in every active feature before deleting this connection")
+				return v, errors.New("choose another server, or none, everywhere this one is used before deleting it")
 			}
 		}
 		delete(state.entries, current.ID)
@@ -488,7 +488,7 @@ func (s *Store) StageConnectionCredential(value string, clear bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.pendingConnections == nil || s.pendingConnectionTarget == "" {
-		return errors.New("credentials require an explicit connection edit")
+		return errors.New("change the key by editing its server")
 	}
 	c := s.pendingConnections.entries[s.pendingConnectionTarget]
 	if c.Details.ManagedInstanceID != "" && value != "" {
@@ -522,7 +522,7 @@ func (s *Store) ResolveSavedConnection(id string) (savedconnection.Connection, s
 	defer s.mu.Unlock()
 	c, ok := s.connections.entries[id]
 	if !ok || s.closed || s.uncertain {
-		return savedconnection.Connection{}, "", errors.New("saved connection is unavailable")
+		return savedconnection.Connection{}, "", errors.New("that server is no longer available")
 	}
 	c.Details = savedconnection.CloneDetails(c.Details)
 	if c.Details.ManagedInstanceID != "" {

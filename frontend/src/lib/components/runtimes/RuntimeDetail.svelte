@@ -712,7 +712,7 @@
                   <p class="content-meta">
                     {#if running}Stop to change binary.
                     {/if}Switching downloads the selected binary and keeps
-                    models and saved Connections.
+                    models and saved servers.
                   </p>{/if}
                 <p class="content-meta">
                   Workflows that use it keep it selected.

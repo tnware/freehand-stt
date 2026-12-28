@@ -71,7 +71,7 @@
       {
         "voice-transcription": "Transcription",
         server: "Transcription",
-        speech: "Voice and speed",
+        speech: "Voice",
       } as Partial<Record<SettingsSectionID, string>>
     )[id] ?? sectionByID(id).label;
   }

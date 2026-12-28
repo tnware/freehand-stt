@@ -32,7 +32,7 @@ func (state *connectionState) projectBuiltIns(v config.Settings) error {
 		}
 		for _, selected := range state.selected {
 			if selected == id {
-				return errors.New("deselect the built-in connection before removing its runtime")
+				return errors.New("choose another server where this one is used before removing it")
 			}
 		}
 		delete(state.entries, id)
@@ -41,7 +41,7 @@ func (state *connectionState) projectBuiltIns(v config.Settings) error {
 		c := savedconnection.BuiltIn(instance)
 		if old, exists := state.entries[c.ID]; exists {
 			if old.Details.ManagedInstanceID != instance.ID || old.account != "" || savedconnection.ValidateUses(old.Uses, old.Details) != nil {
-				return errors.New("built-in connection identity conflicts with a saved connection")
+				return errors.New("this engine's server conflicts with a saved server")
 			}
 		}
 		state.entries[c.ID] = storedConnection{Connection: c}

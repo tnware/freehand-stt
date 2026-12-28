@@ -107,7 +107,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   {
     id: "speech",
     label: "Text to speech",
-    blurb: "The server or local model, voice and speed.",
+    blurb: "The server or local model and the voice.",
     icon: Volume2Icon,
     group: "workflows",
   },

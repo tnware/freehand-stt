@@ -192,9 +192,9 @@ export class ManagedRuntimeState {
       if (!this.#disposed) {
         this.#errors[id] =
           label === "Delete instance"
-            ? "Could not delete runtime. Remove or reassign its Connections, finish active work, and try again."
+            ? "Could not delete it. Choose another server where it is used, let running work finish, then try again."
             : label === "Save instance"
-              ? "Could not save runtime changes. Review Connections and task settings, finish any active work, and try again."
+              ? "Could not save the changes. Let running work finish, then try again."
               : "The runtime operation did not finish. Review its status and try again.";
         if (retryable)
           this.#retries[id] = () =>
