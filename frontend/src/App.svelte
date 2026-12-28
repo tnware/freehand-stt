@@ -644,12 +644,6 @@
     const offSettings = Events.On("settings:open", () => {
       void takeSettingsRequest();
     });
-    const offTask = Events.On(
-      "workspace:select-task",
-      (event: { data: string }) => {
-        if (isWorkflowPane(event.data)) selectPane(event.data);
-      },
-    );
     // Workspace shortcuts are local to this window; native dictation shortcuts
     // remain owned by Go.
     function commandKey(event: KeyboardEvent) {
@@ -724,7 +718,6 @@
       offLevel();
       offSecondInstance();
       offSettings();
-      offTask();
       window.removeEventListener("keydown", commandKey);
       window.removeEventListener("focus", focused);
       offClose();

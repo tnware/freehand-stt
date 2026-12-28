@@ -227,6 +227,8 @@ export class ServerSetup {
     const applied = this.editor.applied;
     const use = this.use();
     const model = this.model.trim();
+    const type = this.type || null;
+    const answer = this.#answer;
     if (!this.complete || !applied) return false;
     const run = this.#run;
     this.phase = "saving";
@@ -236,8 +238,11 @@ export class ServerSetup {
     const known = new Set(
       applied.savedConnections.entries?.map((connection) => connection.id),
     );
+    // The first save already gives the page a server, which can take this card
+    // away and clear it. The rest still has to be saved as it was chosen.
+    let id = this.savedID;
     // A retry after the model step failed must not add the server twice.
-    if (!this.savedID) {
+    if (!id) {
       const created = await this.editor.changeConnection(
         {
           action: Action.Create,
@@ -263,20 +268,20 @@ export class ServerSetup {
         this.apiKey.trim(),
       );
       if (created)
-        this.savedID =
+        id =
           savedConnectionID(
             this.editor.applied?.savedConnections.entries ?? [],
             undefined,
             known,
           ) ?? "saved";
+      if (run === this.#run) this.savedID = id;
     }
     const saved =
-      !!this.savedID && (!use ||
-        (await this.editor.setUpModel(use, model, this.type || null)));
+      !!id && (!use || (await this.editor.setUpModel(use, model, type)));
     // The key belongs to the native credential store from here on.
-    if (this.savedID) this.apiKey = "";
-    if (run !== this.#run) return saved;
+    if (id && run === this.#run) this.apiKey = "";
     if (!saved) {
+      if (run !== this.#run) return false;
       this.error = "The server could not be saved. Try again.";
       this.phase = "model";
       return false;
@@ -286,10 +291,12 @@ export class ServerSetup {
       await this.editor.reuseConnection(Purpose.Transcription);
     else if (use === Purpose.Transcription)
       await this.editor.reuseConnection(Purpose.Voice);
-    const id = this.savedID;
-    if (this.#answer) this.editor.checks.record(id, this.#answer);
-    this.clear();
-    onSaved?.(id);
+    if (answer) this.editor.checks.record(id, answer);
+    // Someone who has left this page is not brought back to it.
+    if (run === this.#run) {
+      this.clear();
+      onSaved?.(id);
+    }
     return true;
   }
 

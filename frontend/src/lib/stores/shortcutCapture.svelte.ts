@@ -86,8 +86,10 @@ export class ShortcutCapture {
     this.preview = progress.shortcut;
   }
 
-  async record(settings: Settings, action: ShortcutAction) {
-    if (this.capturing) return;
+  /** The settings are asked for again at the end: a save may replace them. */
+  async record(current: () => Settings | null, action: ShortcutAction) {
+    const settings = current();
+    if (this.capturing || !settings) return;
     const generation = ++this.#captureGeneration;
     this.feedback[action] = null;
     this.preview = "";
@@ -100,7 +102,7 @@ export class ShortcutCapture {
       if (generation !== this.#captureGeneration) return;
       if (result.outcome === ShortcutCaptureOutcome.ShortcutCaptured) {
         if (!result.shortcut) throw new Error("Native shortcut capture returned no chord.");
-        setShortcutValue(settings, action, result.shortcut);
+        setShortcutValue(current() ?? settings, action, result.shortcut);
         this.feedback[action] = {
           state: "captured",
           message: result.message || "Captured.",

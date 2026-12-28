@@ -51,6 +51,27 @@ describe("settings saved while something else is being edited", () => {
     });
   });
 
+  it("tells an edit on its way from one made since", () => {
+    const base = copySettings(settings);
+    base.historyEnabled = false;
+    base.autoInsert = true;
+    const sent = copySettings(base);
+    sent.historyEnabled = true;
+    sent.overlaySizePercent = 130;
+    // History was turned off again before the save answered.
+    const draft = copySettings(sent);
+    draft.historyEnabled = false;
+    const kept = { historyEnabled: false, overlaySizePercent: 130 };
+    expect(mergeSettings(base, draft, sent, sent)).toMatchObject(kept);
+    // Another change can be announced before the save is part of it.
+    const other = copySettings(base);
+    other.autoInsert = false;
+    expect(mergeSettings(base, draft, other, sent)).toMatchObject({
+      ...kept,
+      autoInsert: false,
+    });
+  });
+
   it("drops a model edit meant for the server a feature has left", () => {
     const base = copySettings(settings);
     const draft = copySettings(base);

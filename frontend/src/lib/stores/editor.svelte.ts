@@ -152,6 +152,8 @@ export class SettingsEditor {
   readonly #messages: SessionMessages;
   readonly #refreshHistory: () => Promise<void>;
   #changes: Promise<unknown> = Promise.resolve();
+  /** The edits being saved right now. */
+  #sent: Settings | null = null;
   #disposed = false;
 
   constructor(
@@ -243,13 +245,17 @@ export class SettingsEditor {
    * Takes settings confirmed by Go, keeping edits made since `base`. Answers
    * and events can arrive out of order, so an older one is ignored.
    */
-  #adopt(saved: Settings, base = this.applied) {
+  #adopt(
+    saved: Settings,
+    base = this.applied,
+    sent = this.#sent ?? base ?? undefined,
+  ) {
     if (this.#disposed) return;
     if (this.applied && saved.revision < this.applied.revision) return;
     const next = copySettings(saved);
     this.draft =
       base && this.draft && !next.configuration.recoveryRequired
-        ? mergeSettings(base, copySettings(this.draft), next)
+        ? mergeSettings(base, copySettings(this.draft), next, sent)
         : copySettings(next);
     this.applied = next;
   }
@@ -291,10 +297,11 @@ export class SettingsEditor {
     const sentEdits = new Set(modelEdits.map((edit) => JSON.stringify(edit)));
     const previous = this.applied;
     this.savingDraft = true;
+    this.#sent = sent;
     try {
       const saved = await this.#send(sent, { modelEdits });
       if (this.#disposed) return false;
-      this.#adopt(saved, sent);
+      this.#adopt(saved, sent, sent);
       this.#modelDrafts = this.#modelDrafts.filter(
         (edit) => !sentEdits.has(JSON.stringify(edit)),
       );
@@ -316,6 +323,7 @@ export class SettingsEditor {
       }
       return false;
     } finally {
+      this.#sent = null;
       this.savingDraft = false;
     }
   }

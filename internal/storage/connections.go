@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -28,6 +29,39 @@ type connectionState struct {
 	models    []modelsettings.Entry
 	entries   map[string]storedConnection
 	selected  map[savedconnection.Purpose]string
+	// interrupted holds features that were on when their server or model went
+	// away. It lasts until Freehand closes; after that they stay off.
+	interrupted map[savedconnection.Purpose]bool
+}
+
+// noteInterrupted remembers whether a feature was on before a server change
+// clears its model. Without a model its switch says nothing, so an earlier
+// answer is kept.
+func (state *connectionState) noteInterrupted(v config.Settings, p savedconnection.Purpose) {
+	if modelsettings.Model(v, p) == "" {
+		return
+	}
+	on := map[savedconnection.Purpose]bool{}
+	for purpose, was := range state.interrupted {
+		on[purpose] = was
+	}
+	switch p {
+	case savedconnection.Cleanup:
+		on[p] = v.PostProcessing.Enabled
+	case savedconnection.Speech:
+		on[p] = v.TextToSpeech.Enabled
+	}
+	state.interrupted = on
+}
+
+// startsOn reports whether a feature that just got a model runs with it. One
+// that losing its server turned off comes back, and one that never had a model
+// is being set up. One that was switched off stays off.
+func (state connectionState) startsOn(p savedconnection.Purpose) bool {
+	if on, known := state.interrupted[p]; known {
+		return on
+	}
+	return !slices.ContainsFunc(state.models, func(e modelsettings.Entry) bool { return e.Purpose == p })
 }
 
 func (state connectionState) clone() connectionState {
@@ -42,6 +76,7 @@ func (state connectionState) clone() connectionState {
 	for p, id := range state.selected {
 		next.selected[p] = id
 	}
+	next.interrupted = state.interrupted
 	return next
 }
 func (s *Store) ConnectionCatalog() savedconnection.Catalog {
@@ -219,6 +254,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 				return v, errors.New("this server cannot do everything it is used for")
 			}
 			state.selected[role] = c.ID
+			state.noteInterrupted(v, role)
 			v = savedconnection.Apply(savedconnection.ClearModel(v, role), role, c.Details)
 			v = state.restoreModel(v, role, c.ID)
 		}
@@ -240,6 +276,9 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 		target = current.ID
 		for role, id := range state.selected {
 			if id == current.ID {
+				if modelIdentityChanged {
+					state.noteInterrupted(v, role)
+				}
 				if !current.Supports(role) {
 					if !modelIdentityChanged {
 						return v, errors.New("choose another server for this feature before turning it off here")
@@ -261,6 +300,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 		previous := v
 		selectionChanged := state.selected[p] != change.ID
 		if selectionChanged {
+			state.noteInterrupted(v, p)
 			v = savedconnection.ClearModel(v, p)
 		}
 		if change.ID == "" {
@@ -273,18 +313,15 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 		if selectionChanged {
 			v = state.restoreModel(v, p, change.ID)
 			if modelsettings.Model(v, p) != "" {
-				// A server without a model is what turned the feature off, so
-				// going back to one that has a model turns it on again.
-				first := modelsettings.Model(previous, p) == ""
 				switch p {
 				case savedconnection.Transcription:
 					v.SetupCompleted = previous.SetupCompleted
 				case savedconnection.Cleanup:
-					v.PostProcessing.Enabled = previous.PostProcessing.Enabled || first
+					v.PostProcessing.Enabled = state.startsOn(p)
 				case savedconnection.Voice:
 					v.VoiceTranscription.Realtime = config.VoiceRealtime(v.VoiceTranscription, previous.VoiceTranscription.Realtime)
 				case savedconnection.Speech:
-					v.TextToSpeech.Enabled = previous.TextToSpeech.Enabled || first
+					v.TextToSpeech.Enabled = state.startsOn(p)
 				}
 			}
 		}

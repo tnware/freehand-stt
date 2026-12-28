@@ -147,7 +147,7 @@
                 shortcutValue(settings, policy.action),
               )}
             feedback={capture.feedbackFor(policy.action)}
-            onRecord={() => capture.record(settings, policy.action)}
+            onRecord={() => capture.record(() => editor.draft, policy.action)}
             onCancel={() => capture.cancel()}
             onClear={!policy.required
               ? () => capture.clear(settings, policy.action)

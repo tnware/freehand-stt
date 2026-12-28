@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -73,5 +74,47 @@ func TestRememberedCleanupAndSpeechKeepTaskIntent(t *testing.T) {
 				t.Fatal("restored model overwrote task intent")
 			}
 		})
+	}
+}
+
+func TestReturningToAServerKeepsWhetherItsFeatureWasOn(t *testing.T) {
+	for _, purpose := range []savedconnection.Purpose{savedconnection.Cleanup, savedconnection.Speech} {
+		for _, on := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s on=%t", purpose, on), func(t *testing.T) {
+				s := testStore(t)
+				v := loadStore(t, s)
+				d := savedconnection.Extract(v, purpose)
+				d.BaseURL = "https://model.example.test/v1"
+				v = createSelectedConnection(t, s, v, "Models", purpose, d)
+				id := s.ConnectionCatalog().Selected[purpose]
+				v.PostProcessing.Model, v.PostProcessing.Enabled = "cleanup-model", on
+				v.TextToSpeech.Model, v.TextToSpeech.Voice, v.TextToSpeech.Enabled = "speech-model", "voice", on
+				if purpose == savedconnection.Cleanup {
+					v = savedconnection.ClearModel(v, savedconnection.Speech)
+				} else {
+					v = savedconnection.ClearModel(v, savedconnection.Cleanup)
+				}
+				if err := s.Save(v); err != nil {
+					t.Fatal(err)
+				}
+				for _, next := range []string{"", id} {
+					var err error
+					v, err = s.BeginConnectionChange(savedconnection.Change{Action: savedconnection.Select, Purpose: purpose, ID: next}, v)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := s.Save(v); err != nil {
+						t.Fatal(err)
+					}
+				}
+				got := v.PostProcessing.Enabled
+				if purpose == savedconnection.Speech {
+					got = v.TextToSpeech.Enabled
+				}
+				if modelsettings.Model(v, purpose) == "" || got != on {
+					t.Fatalf("feature is on=%t after returning to its server", got)
+				}
+			})
+		}
 	}
 }

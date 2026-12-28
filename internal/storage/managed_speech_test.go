@@ -73,9 +73,6 @@ func TestCombinedNeMoSelectionsAndSpeechPreferencesRoundTrip(t *testing.T) {
 	// Deselecting and reselecting preserves remembered speech options.
 	v = selectConnection(t, s, v, savedconnection.Speech, "")
 	v = selectConnection(t, s, v, savedconnection.Speech, id)
-	if !v.TextToSpeech.Enabled {
-		t.Fatal("going back to a server that was set up left speech off")
-	}
 	if v.TextToSpeech.Options.Language != "fr-FR" || v.TextToSpeech.Voice != "John" {
 		t.Fatal("reselecting the companion lost remembered Magpie options")
 	}

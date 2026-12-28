@@ -51,17 +51,34 @@ export const copySettings = (settings: Settings): Settings => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Takes `next`, except where `draft` was changed after `base` was copied. */
-function keepEdits(base: unknown, draft: unknown, next: unknown): unknown {
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Takes `next`, except where `draft` was changed after `base` was copied. While
+ * edits are being saved, `sent` tells a change made since from one on its way.
+ */
+function keepEdits(
+  base: unknown,
+  draft: unknown,
+  next: unknown,
+  sent: unknown,
+): unknown {
   if (isRecord(base) && isRecord(draft) && isRecord(next)) {
     const merged: Record<string, unknown> = {};
     for (const key of new Set([...Object.keys(next), ...Object.keys(draft)])) {
-      const value = keepEdits(base[key], draft[key], next[key]);
+      const value = keepEdits(
+        base[key],
+        draft[key],
+        next[key],
+        isRecord(sent) ? sent[key] : sent,
+      );
       if (value !== undefined) merged[key] = value;
     }
     return merged;
   }
-  return JSON.stringify(base) === JSON.stringify(draft) ? next : draft;
+  // Changed since, or still on its way: the answer to that save settles it.
+  return same(draft, sent) && same(sent, base) ? next : draft;
 }
 
 /**
@@ -73,8 +90,9 @@ export function mergeSettings(
   base: Settings,
   draft: Settings,
   next: Settings,
+  sent = base,
 ): Settings {
-  const merged = keepEdits(base, draft, next) as Settings;
+  const merged = keepEdits(base, draft, next, sent) as Settings;
   for (const purpose of [
     Purpose.Voice,
     Purpose.Transcription,

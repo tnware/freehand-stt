@@ -80,6 +80,31 @@ describe("connecting a server", () => {
     expect(setup.apiKey).toBe("");
   });
 
+  it("keeps every answer when its page goes away after the first save", async () => {
+    const { editor, setup } = prepare(Purpose.Voice, [
+      answer({ modelIDs: ["speech-model"] }),
+    ]);
+    editor.modelTypesFor.mockResolvedValue([
+      { id: ModelType.Generic },
+      { id: ModelType.Nemotron35 },
+    ]);
+    editor.changeConnection.mockImplementation(async () => {
+      setup.clear();
+      return true;
+    });
+    setup.address = "https://speech.example/v1";
+    await setup.connect();
+    setup.type = ModelType.Nemotron35;
+    expect(await setup.finish()).toBe(true);
+    expect(editor.setUpModel).toHaveBeenCalledWith(
+      Purpose.Voice,
+      "speech-model",
+      ModelType.Nemotron35,
+    );
+    expect(editor.reuseConnection).toHaveBeenCalledWith(Purpose.Transcription);
+    expect(editor.checks.record).toHaveBeenCalled();
+  });
+
   it("can save a server that nothing uses yet", async () => {
     const { editor } = prepare();
     editor.applied.compatibilityProfiles = {
