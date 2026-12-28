@@ -226,22 +226,23 @@ func (s *Service) managedCleanup(v config.Settings) (config.Settings, error) {
 	p.Preset = config.PostProcessingPreset(e.Contract.ModelProfile)
 	return v, nil
 }
-func (s *Service) managedSpeech(v config.Settings) (config.Settings, error) {
+// managedSpeech also returns the endpoint, whose Voice names what to send.
+func (s *Service) managedSpeech(v config.Settings) (config.Settings, managedruntime.ResolvedEndpoint, error) {
 	p := &v.TextToSpeech
 	if !p.Enabled || p.ManagedInstanceID == "" {
-		return v, nil
+		return v, managedruntime.ResolvedEndpoint{}, nil
 	}
 	e, err := s.resolveManaged(v, p.ManagedInstanceID, compatibility.Speech)
 	if err != nil {
 		p.BaseURL = ""
 		p.AuthenticationMode = config.AuthenticationModeNone
-		return v, err
+		return v, e, err
 	}
 	p.BaseURL, p.Model = e.BaseURL, e.Model
 	p.AllowInsecureHTTP = true
 	p.AuthenticationMode = config.AuthenticationModeNone
 	p.CompatibilityProfile, p.ModelProfile = e.Contract.CompatibilityProfile, e.Contract.ModelProfile
-	return v, nil
+	return v, e, nil
 }
 
 // CurrentSource is admission-only; never destroy another task's manual transport.
@@ -269,7 +270,7 @@ func (s *Service) effectiveCurrent() config.Settings {
 		}
 	}
 	v, _ = s.managedCleanup(v)
-	v, _ = s.managedSpeech(v)
+	v, _, _ = s.managedSpeech(v)
 	return v
 }
 

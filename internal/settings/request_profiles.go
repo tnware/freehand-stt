@@ -223,11 +223,13 @@ func (s *Service) captureTextToSpeechProfile(draft *TextToSpeechPreview) (TextTo
 		return TextToSpeechProfile{}, errors.New("speech playback is disabled")
 	}
 	current.TextToSpeech = profile.Settings
-	resolved, err := s.managedSpeech(current)
+	resolved, endpoint, err := s.managedSpeech(current)
 	if err != nil {
 		return TextToSpeechProfile{}, err
 	}
 	profile.Settings = resolved.TextToSpeech
+	// Only this request uses it; settings keep the name the user chose.
+	profile.Settings.Voice = endpoint.Voice(profile.Settings.Voice)
 	if draft != nil || profile.Settings.ManagedInstanceID != "" {
 		if err := config.ValidateTextToSpeech(profile.Settings, true); err != nil {
 			return TextToSpeechProfile{}, err
