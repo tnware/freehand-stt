@@ -550,6 +550,7 @@ func (a *App) publishSettings(settings settingsservice.SettingsDTO) {
 	if a.wails != nil {
 		a.wails.Event.Emit(settingsChangedEvent, settings)
 	}
+	dictation.ForgetRejection(a.dictation, nil)
 }
 
 // applyShortcuts gives the settings transaction an exact native rollback.

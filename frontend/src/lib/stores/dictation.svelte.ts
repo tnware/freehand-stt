@@ -44,24 +44,18 @@ export class DictationState {
     return true;
   }
 
-  /** Drops a refused start once what refused it may have been fixed. */
-  dismissRejection() {
-    if (!this.status.startRejected || this.status.canCopy) return;
-    this.status = {
-      ...this.status,
-      state: State.Idle,
-      startRejected: false,
-      message: "",
-    };
-  }
-
-  async toggleRecording() {
+  /** False when it did not work. The Voice page then says why. */
+  async toggleRecording(): Promise<boolean> {
     this.#messages.clear();
     try {
       if (this.status.state === State.Recording) await this.#service.StopRecording();
       else await this.#service.StartRecording(RecordingMode.RecordingToggle);
+      return true;
     } catch (cause) {
-      this.#messages.fail(cause);
+      await this.load().catch(() => {});
+      // The status explains it better than the error does; once is enough.
+      if (this.status.state !== State.Failed) this.#messages.fail(cause);
+      return false;
     }
   }
 

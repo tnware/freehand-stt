@@ -273,7 +273,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 				message = explanation
 			}
 		}
-		c.status = Status{State: Failed, Generation: gen, Message: message, CanCopy: true, CopyExpected: expected || noTarget, Attention: noTarget}
+		c.status = Status{State: Failed, Generation: gen, Message: message, CanCopy: true, CopyExpected: expected || noTarget, Attention: noTarget, PartlyTyped: liveResult.attempted}
 		if cleanupNote != "" {
 			// Say both things; a manual-copy result needs only this one.
 			c.status.Message = cleanupNote
@@ -283,6 +283,9 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 			c.status.Attention = true
 		}
 		outcome = history.HistoryCopyRequired
+		if liveResult.attempted {
+			outcome = history.HistoryPartlyTyped
+		}
 	} else if e != nil {
 		c.pending = text
 		c.status = Status{State: Failed, Generation: gen, Message: insertion.CopyRequiredMessage(e), CanCopy: true}

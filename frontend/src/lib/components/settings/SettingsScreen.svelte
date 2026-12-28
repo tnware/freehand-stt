@@ -358,11 +358,12 @@
           <Button variant="ghost" onclick={() => editor.discardSettingsDraft()}
             >Undo it</Button
           >
-          <Button
-            variant="outline"
-            disabled={editor.savingDraft}
-            onclick={() => void editor.save()}>Try again</Button
-          >
+          <!-- A value that is not allowed stays that way until it is changed. -->
+          {#if !editor.validationIssue}<Button
+              variant="outline"
+              disabled={editor.savingDraft}
+              onclick={() => void editor.save()}>Try again</Button
+            >{/if}
         {/if}
       {/if}
       <Button variant="outline" disabled={editor.saving} onclick={onClose}

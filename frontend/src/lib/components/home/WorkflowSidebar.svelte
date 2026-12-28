@@ -89,8 +89,10 @@
           modelID
       : modelID,
   );
+  // Text to speech always asks for a model by name.
   const serverLoaded = $derived(
-    !!backend?.capabilities.serverLoadedModel &&
+    workflow !== "tts" &&
+      !!backend?.capabilities.serverLoadedModel &&
       !(workflow === "voice" && backend?.capabilities.realtime),
   );
   const optionsSection = $derived<SettingsSectionID>(
@@ -108,7 +110,7 @@
     const { phrases: count, ...usable } = settings.vocabularyUse;
     if (count && !usable[workflow === "voice" ? "voice" : "files"])
       return "Model can’t use it";
-    return count === 1 ? "1 word" : count ? `${count} words` : "Empty";
+    return count === 1 ? "1 phrase" : count ? `${count} phrases` : "Empty";
   });
   /** Every page of this workflow, each with the choice it currently holds. */
   const pages = $derived.by(() => {
@@ -218,7 +220,7 @@
                   ? "Choose a model"
                   : modelName ||
                     (!managed && serverLoaded
-                      ? "Server-loaded model"
+                      ? "The server’s own model"
                       : "Choose a model")}</span
               >
             </span>

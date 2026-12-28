@@ -25,7 +25,13 @@
   import TextToSpeech from "$lib/components/home/TextToSpeech.svelte";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import type { Session } from "$lib/stores/session.svelte";
-  import { isFailure, outcomeNote, statusMessage } from "$lib/utils/status";
+  import { recordingLimit } from "$lib/utils/recordingLimit";
+  import {
+    isCopyRequired,
+    isFailure,
+    outcomeNote,
+    statusMessage,
+  } from "$lib/utils/status";
   import { reusableConnection } from "$lib/utils/connectionSetup";
   import { runtimeWorkflowTargets } from "$lib/utils/runtimeWorkflowUse";
   import { appReadiness, readinessVisible } from "$lib/utils/readiness";
@@ -303,12 +309,13 @@
             connectionCheckDisabled={quickSettingsDisabled}
             microphone={microphoneLabel}
             toggleShortcut={runtimeSettings?.toggleShortcut ?? ""}
-            maxSeconds={runtimeSettings?.maxDurationSeconds}
-            onToggle={() => session.dictation.toggleRecording()}
+            maxSeconds={runtimeSettings ? recordingLimit(runtimeSettings) : undefined}
+            onToggle={async () => void (await session.dictation.toggleRecording())}
             onCancel={() => session.dictation.cancel()}
             onOpenOptions={() => onOpenSettingsSection("voice-transcription")}
             optionsDisabled={session.editor.saving}
             onOpenMicrophone={onOpenAudioSettings}
+            onOpenVocabulary={() => onOpenSettingsSection("vocabulary")}
             onOpenSettings={() =>
               managed
                 ? openLocalRuntime()
@@ -426,7 +433,7 @@
                     ? session.files.status.canCopy
                     : Boolean(session.dictation.status.transcript)}
                   recovery={inputMode === "voice" &&
-                    session.dictation.status.canCopy}
+                    isCopyRequired(session.dictation.status)}
                   copyExpected={!!session.dictation.status.copyExpected}
                   onCopy={() =>
                     inputMode === "file"

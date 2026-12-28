@@ -724,7 +724,7 @@
         {/if}
         {#if entry.source}
           <DisclosureButton
-            title="Binary download source"
+            title="Download source"
             icon={PackageIcon}
             summary="official release · verified"
             open={sourceOpen}

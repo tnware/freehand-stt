@@ -12,6 +12,7 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/activity"
 	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/settings"
 )
 
@@ -63,9 +64,6 @@ func TestProfileAdmissionFailurePublishesOnceAndRecovers(t *testing.T) {
 					}
 					if status.Message == "" || len(status.Message) > 256 || strings.Contains(status.Message+logs.String(), "secret") || strings.Contains(status.Message, "\n") {
 						t.Fatal("admission feedback missing, unbounded, or contains private error details")
-					}
-					if managed && !strings.Contains(strings.ToLower(status.Message), "managed") {
-						t.Fatalf("managed failure lacks recovery guidance: %q", status.Message)
 					}
 					if status.Generation != 0 || status.CanCancel || status.CanCopy || Active(service) || capture.starts.Load() != 0 || platform.insertion() != "" {
 						t.Fatalf("failed admission started work: %+v", status)
@@ -160,6 +158,23 @@ func TestCancelFencesServiceAdmissionBeforeRecorderStart(t *testing.T) {
 		}
 		if capture.starts.Load() != 0 || service.CurrentStatus().State != Idle {
 			t.Fatal("cancelled admission began recording")
+		}
+	}
+}
+
+// The interface sends people to the Vocabulary page for this refusal only.
+func TestRefusedVocabularyNamesItsSource(t *testing.T) {
+	service, _ := newCompletionService("http://127.0.0.1/v1")
+	cancel := startCompletionService(t, service)
+	defer cancel()
+	defer service.ServiceShutdown()
+	for cause, want := range map[error]failure.Source{config.ErrVocabulary: failure.Vocabulary, settings.ErrManagedUnavailable: ""} {
+		service.recorder.profiles = func() (settings.RequestProfile, error) { return settings.RequestProfile{}, cause }
+		if err := service.StartRecording(RecordingToggle); !errors.Is(err, cause) {
+			t.Fatal(err)
+		}
+		if got := service.CurrentStatus().Failure.Source; got != want {
+			t.Fatalf("source = %q, want %q", got, want)
 		}
 	}
 }

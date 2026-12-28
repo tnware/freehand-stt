@@ -11,6 +11,7 @@
   import ValueInput from "$lib/components/settings/ValueInput.svelte";
   import ValueRow from "$lib/components/settings/ValueRow.svelte";
   import { VADMode } from "$lib/state";
+  import { longestRecording, recordingLimit } from "$lib/utils/recordingLimit";
   import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import {
     SYSTEM_DEFAULT_LABEL,
@@ -52,7 +53,7 @@
   const vadMode = $derived(
     VAD_MODES.find((mode) => mode.value === settings.vadMode),
   );
-  const maximumDuration = $derived(settings.silenceSplitting ? 3600 : 262);
+  const maximumDuration = $derived(longestRecording(settings));
 
   function toggleVAD(enabled: boolean) {
     settings.vadEnabled = enabled;
@@ -94,8 +95,6 @@
   function toggleSilenceSplitting(enabled: boolean) {
     if (enabled) settings.vadEnabled = true;
     settings.silenceSplitting = enabled;
-    if (!enabled && settings.maxDurationSeconds > 262)
-      settings.maxDurationSeconds = 262;
   }
 
   function chooseVADMode(value: string) {
@@ -160,9 +159,9 @@
     <SettingRow
       controlID="max-duration"
       title="Maximum duration"
-      description={settings.silenceSplitting
+      description={maximumDuration > 262
         ? "Recording stops after this many seconds, up to 3,600 (one hour)."
-        : "Recording stops after this many seconds, up to 262. Turn on silence splitting for longer recordings."}
+        : "Recording stops after this many seconds. One request can hold 262. For longer recordings, use live dictation or turn on splitting below."}
     >
       {#snippet control()}
           <ValueInput
@@ -171,7 +170,12 @@
             min="1"
             max={maximumDuration}
             class="w-20"
-            bind:value={settings.maxDurationSeconds}
+            bind:value={
+              () => recordingLimit(settings),
+              (seconds) =>
+                (settings.maxDurationSeconds =
+                  seconds > maximumDuration ? maximumDuration : seconds)
+            }
           />
           <span class="form-value">seconds</span>
       {/snippet}
@@ -180,10 +184,11 @@
   <SettingsCard title="Silence">
     {#if settings.voiceTranscription.realtime}
       <p class="form-note">
-        Not used while live dictation is on. These apply when Freehand
-        transcribes after you stop.
+        Live dictation sends everything you say, so nothing here is used.
+        Trimming, automatic stop and splitting come back when you turn live
+        dictation off.
       </p>
-    {/if}
+    {:else}
     <SettingRow
       controlID="vad-enabled"
       title="Notice when I am speaking"
@@ -267,8 +272,9 @@
         {/snippet}
       </SettingRow>
     {/if}
+    {/if}
   </SettingsCard>
-  {#if settings.vadEnabled}
+  {#if settings.vadEnabled && !settings.voiceTranscription.realtime}
     <SettingsDisclosure
       title="Speech detection tuning"
       description="Sensitivity, silence padding and pause timing"

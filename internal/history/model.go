@@ -32,9 +32,11 @@ type HistoryResponseMode string
 const (
 	HistoryInserted     HistoryOutcome = "inserted"
 	HistoryCopyRequired HistoryOutcome = "copy-required"
-	HistoryFailed       HistoryOutcome = "failed"
-	HistoryTranscribed  HistoryOutcome = "transcribed"
-	HistoryCancelled    HistoryOutcome = "cancelled"
+	// Live typing stopped part way, so some of the text is in the target.
+	HistoryPartlyTyped HistoryOutcome = "partly-typed"
+	HistoryFailed      HistoryOutcome = "failed"
+	HistoryTranscribed HistoryOutcome = "transcribed"
+	HistoryCancelled   HistoryOutcome = "cancelled"
 )
 
 const (

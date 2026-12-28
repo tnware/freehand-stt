@@ -9,6 +9,8 @@ export interface Searchable {
 
 const LABEL_START = 8;
 const LABEL_PART = 4;
+/** The first keyword is what an entry is best known for. */
+const KEYWORD_FIRST = 3.5;
 const KEYWORD_START = 3;
 const KEYWORD_PART = 2;
 const DESCRIPTION = 1;
@@ -28,13 +30,15 @@ export function searchScore(entry: Searchable, query: string): number {
       ? LABEL_START
       : label.includes(word)
         ? LABEL_PART
-        : startsWord(keywords, word)
-          ? KEYWORD_START
-          : keywords.includes(word)
-            ? KEYWORD_PART
-            : description.includes(word)
-              ? DESCRIPTION
-              : 0;
+        : keywords.startsWith(word)
+          ? KEYWORD_FIRST
+          : startsWord(keywords, word)
+            ? KEYWORD_START
+            : keywords.includes(word)
+              ? KEYWORD_PART
+              : description.includes(word)
+                ? DESCRIPTION
+                : 0;
     if (!score) return 0;
     total += score;
   }

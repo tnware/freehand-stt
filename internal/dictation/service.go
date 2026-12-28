@@ -180,6 +180,14 @@ func (s *Service) CopyPending() error { return s.recorder.copyPending() }
 // CopyLast copies the last finished dictation. Only the shortcut uses it.
 func CopyLast(service *Service) error { return service.recorder.copyLast() }
 
+// ForgetRejection clears a refused start after what refused it changed: any
+// setting for a nil cause, otherwise only a refusal for that cause.
+func ForgetRejection(service *Service, cause error) {
+	if service != nil && service.recorder != nil {
+		service.recorder.dropRejection(cause)
+	}
+}
+
 func (s *Service) CurrentStatus() Status { return s.recorder.currentStatus() }
 
 // Snapshot is for backend collaborators and the composition root. Keeping it a

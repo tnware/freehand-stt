@@ -145,6 +145,7 @@ func (c *recorder) captureInterrupted(gen uint64, source failure.Source, cause e
 		c.status.Transcript = typed.final
 		c.status.CanCopy = true
 		c.status.Message = liveRecoveryMessage(cause.Error())
+		c.status.PartlyTyped = typed.attempted
 	}
 	c.attachKeptLocked()
 	s := c.status

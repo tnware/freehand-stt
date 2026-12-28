@@ -268,6 +268,7 @@
   }
 
   let commandsOpen = $state(false);
+  let historyQuestion = $state<"off" | "clear" | null>(null);
   const macOS = $derived(session.editor.applied?.platform === "darwin");
 
   const fileRuntimeID = $derived(session.editor.applied?.managedInstanceID);
@@ -317,7 +318,10 @@
         session.editor.applied?.platform,
       ),
       disabled: !canToggleRecording(session.dictation.status, fileWorking),
-      run: () => void session.dictation.toggleRecording(),
+      run: () =>
+        void session.dictation.toggleRecording().then((done) => {
+          if (!done) selectPane("voice");
+        }),
     },
     {
       id: "dictation:copy",
@@ -372,6 +376,21 @@
         void session.files.saveFileTranscript().then((saved) => {
           if (saved) session.messages.announce("Saved.");
         }),
+    },
+    {
+      id: "history:clear",
+      icon: EraserIcon,
+      group: "History",
+      label: "Clear history…",
+      keywords: "transcripts remove delete all recent",
+      disabled: !session.history.entries.length,
+      run: () => {
+        navigationGeneration++;
+        leaveSettings(() => {
+          auxPane = "history";
+          historyQuestion = "clear";
+        });
+      },
     },
     ...(
       [
@@ -455,7 +474,7 @@
       icon: BookOpenIcon,
       group: "Help",
       label: "Documentation",
-      keywords: "guide manual how to website",
+      keywords: "help guide manual how to website",
       run: () => openWebsite("https://tnware.github.io/freehand-stt/docs/"),
     },
     {
@@ -463,7 +482,7 @@
       icon: BugIcon,
       group: "Help",
       label: "Report a problem",
-      keywords: "bug issue feedback github support",
+      keywords: "help bug issue feedback github support",
       run: () =>
         openWebsite("https://github.com/tnware/freehand-stt/issues/new/choose"),
     },
@@ -981,7 +1000,7 @@
             class="min-h-0 min-w-0 flex-1 flex-col"
             style:display={inspectorOpen ? "none" : "flex"}
           >
-            <HistoryPane {session} />
+            <HistoryPane {session} bind:asking={historyQuestion} />
           </div>
         {:else if auxPane !== null}
           <SettingsPane

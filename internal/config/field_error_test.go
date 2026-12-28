@@ -137,23 +137,11 @@ func TestValidateCleanupFieldErrors(t *testing.T) {
 }
 
 func TestValidateRecordingLimitErrorJSON(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		splitting bool
-		limit     int
-	}{
-		{"single request", false, 263},
-		{"split requests", true, 3601},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s := Default()
-			s.SilenceSplitting = tc.splitting
-			s.MaxDurationSeconds = tc.limit
-			assertFieldError(t, Validate(s), "maxDurationSeconds")
-			s.MaxDurationSeconds--
-			if err := Validate(s); err != nil {
-				t.Fatalf("the longest allowed recording was rejected: %v", err)
-			}
-		})
+	s := Default()
+	s.MaxDurationSeconds = 3601
+	assertFieldError(t, Validate(s), "maxDurationSeconds")
+	s.MaxDurationSeconds--
+	if err := Validate(s); err != nil {
+		t.Fatalf("the longest allowed recording was rejected: %v", err)
 	}
 }

@@ -20,13 +20,17 @@ type VocabularySettings struct {
 	Boost float64 `json:"boost"`
 }
 
+// ErrVocabulary means the saved list cannot be sent to the selected model. The
+// Vocabulary page shows which lines are the problem.
+var ErrVocabulary = errors.New("your vocabulary list cannot be used with this model. Open Vocabulary to see what to change, or turn it off there")
+
 func ValidateVocabulary(v VocabularySettings) error {
 	if !utf8.ValidString(v.Terms) || len(v.Terms) > 16384 {
-		return errors.New("vocabulary must be at most 16,384 UTF-8 bytes")
+		return errors.New("the vocabulary list is too long to save; shorten it")
 	}
 	for _, r := range v.Terms {
 		if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' {
-			return errors.New("vocabulary cannot contain control characters")
+			return errors.New("the vocabulary list contains characters that cannot be used; type it again instead of pasting")
 		}
 	}
 	if math.IsNaN(v.Boost) || math.IsInf(v.Boost, 0) || v.Boost < 0 || v.Boost > 5 {
@@ -103,7 +107,7 @@ func PreviewVocabulary(v VocabularySettings, s VocabularySelection) VocabularySu
 	mode := modelprofile.VocabularyMode(s.ModelProfile, s.Backend, s.Realtime)
 	result := VocabularySupport{Mode: mode}
 	if mode == "" {
-		result.Problem = "This model and backend do not support vocabulary hints."
+		result.Problem = "This model cannot use a vocabulary list."
 		return result
 	}
 	if err := ValidateVocabulary(v); err != nil {
@@ -114,15 +118,15 @@ func PreviewVocabulary(v VocabularySettings, s VocabularySelection) VocabularySu
 	switch mode {
 	case "speech-contexts":
 		if err := modelprofile.ValidateNemotron("auto", modelprofile.NemotronOptions{Vocabulary: terms, Boost: v.Boost}); err != nil {
-			result.Problem = err.Error()
+			result.Problem = "Some lines cannot be used with this model. Change the ones marked below."
 		}
 	case "hotwords":
 		if len(terms) > compatibility.MaxTranscriptionHotwordsBytes {
-			result.Problem = "This backend accepts at most 2,048 UTF-8 bytes of vocabulary."
+			result.Problem = "The list is too long for this model. Remove some words."
 		}
 	case "prompt":
 		if len(vocabularyPrompt(s.Context, terms)) > compatibility.MaxTranscriptionPromptBytes {
-			result.Problem = "Context and vocabulary together must fit within 8,192 UTF-8 bytes."
+			result.Problem = "The list and your context are too long together for this model. Shorten one of them."
 		}
 	}
 	return result
@@ -173,23 +177,23 @@ func vocabularyLineProblem(mode, context, phrase string, count, total int) strin
 	switch mode {
 	case "speech-contexts":
 		if len(phrase) > modelprofile.NemotronPhraseBytes {
-			problems = append(problems, fmt.Sprintf("Phrase is %d bytes; maximum %d", len(phrase), modelprofile.NemotronPhraseBytes))
+			problems = append(problems, "Too long for one phrase. Split it over several lines")
 		}
 		if count > modelprofile.NemotronPhraseCount {
-			problems = append(problems, fmt.Sprintf("Beyond the %d-phrase limit", modelprofile.NemotronPhraseCount))
+			problems = append(problems, fmt.Sprintf("Over the limit of %d phrases", modelprofile.NemotronPhraseCount))
 		}
 		if total > modelprofile.NemotronVocabularyBytes {
-			problems = append(problems, fmt.Sprintf("Exceeds the %d-byte vocabulary budget", modelprofile.NemotronVocabularyBytes))
+			problems = append(problems, "The list is too long from here on")
 		}
 		for _, r := range phrase {
 			if unicode.IsControl(r) {
-				problems = append(problems, "Remove control characters from this phrase")
+				problems = append(problems, "Contains characters that cannot be used. Type it again instead of pasting")
 				break
 			}
 		}
 	case "hotwords":
 		if total > compatibility.MaxTranscriptionHotwordsBytes {
-			problems = append(problems, "Exceeds the 2,048-byte vocabulary budget")
+			problems = append(problems, "The list is too long from here on")
 		}
 	case "prompt":
 		used := total
@@ -197,7 +201,7 @@ func vocabularyLineProblem(mode, context, phrase string, count, total int) strin
 			used += len(context) + 2
 		}
 		if used > compatibility.MaxTranscriptionPromptBytes {
-			problems = append(problems, "Context and vocabulary exceed the 8,192-byte budget")
+			problems = append(problems, "The list and your context are too long from here on")
 		}
 	}
 	return strings.Join(problems, "; ")
@@ -238,7 +242,7 @@ func WithVocabulary(v Settings, voice bool) (Settings, error) {
 		return v, nil
 	}
 	if support.Problem != "" {
-		return v, errors.New("Vocabulary: " + support.Problem)
+		return v, ErrVocabulary
 	}
 	terms := VocabularyTerms(v.Vocabulary.Terms)
 	switch support.Mode {

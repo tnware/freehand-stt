@@ -143,6 +143,8 @@ func outcomeDetail(status dictation.Status) string {
 			return "Recording did not start. Open Freehand to see why"
 		case status.CanCopy && status.CopyExpected:
 			return "Your text is in Freehand, ready to copy"
+		case status.PartlyTyped:
+			return "Typing stopped part way. Copy the full text in Freehand"
 		case status.CanCopy:
 			return "Your text could not be typed. Copy it in Freehand"
 		case status.Failure.Source == failure.Microphone:

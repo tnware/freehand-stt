@@ -270,7 +270,7 @@
                   {#if !supports(role.id)}<p
                       class="text-xs text-muted-foreground"
                     >
-                      Unavailable with this backend.
+                      This server type cannot do this.
                     </p>{/if}
                   {#if catalog?.selected?.[role.id] === form.id}<p
                       class="text-xs text-muted-foreground"

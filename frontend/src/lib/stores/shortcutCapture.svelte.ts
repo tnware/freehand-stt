@@ -108,7 +108,7 @@ export class ShortcutCapture {
       } else if (result.outcome === ShortcutCaptureOutcome.ShortcutCancelled) {
         this.feedback[action] = {
           state: "cancelled",
-          message: result.message || "Capture cancelled. The current shortcut was kept.",
+          message: "Nothing was changed.",
         };
       } else {
         this.feedback[action] = {

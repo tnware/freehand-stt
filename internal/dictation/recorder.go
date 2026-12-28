@@ -45,6 +45,7 @@ type recorder struct {
 	closed             atomic.Bool
 	targets            map[uint64]capturedTarget
 	pending            string
+	rejected           rejectedStart
 	kept               keptResult // The finished result a new run would otherwise discard.
 	runProfiles        map[uint64]settings.RequestProfile
 	runDetails         map[uint64]history.HistoryRunDetails
@@ -71,6 +72,7 @@ type keptResult struct {
 
 // keepFinishedLocked sets the current transcript aside for the run starting now.
 func (c *recorder) keepFinishedLocked() {
+	c.dropRejectionLocked()
 	c.kept = keptResult{}
 	if c.status.Transcript != "" {
 		c.kept = keptResult{status: c.status, pending: c.pending}
@@ -93,8 +95,8 @@ func (c *recorder) restoreKeptLocked() {
 		c.status.CanCopy = true
 		c.status.CopyExpected = kept.CopyExpected
 	}
-	// A failure or refused start belongs to its own run, not to this text.
-	if !kept.StartRejected && (kept.CanCopy || kept.State == Idle) {
+	// A failure belongs to its own run, not to this text.
+	if kept.CanCopy || kept.State == Idle {
 		c.status.Message = kept.Message
 		c.status.Attention = kept.Attention
 	}
@@ -225,7 +227,9 @@ func (c *recorder) cancelRecording() error {
 		c.pending = typed.final
 		c.status.Transcript = typed.final
 		c.status.CanCopy = typed.final != ""
-		c.status.Message = liveRecoveryMessage("Recording cancelled.")
+		// Cancelling is what the user asked for, not text that failed to arrive.
+		c.status.Message = "Recording cancelled. Text already typed has not been removed."
+		c.status.Attention = true
 		c.attachKeptLocked()
 	} else {
 		c.restoreKeptLocked()
@@ -270,6 +274,7 @@ func (c *recorder) fail(gen uint64, source failure.Source, cause error) {
 			c.status.Transcript = typed.final
 			c.status.CanCopy = true
 			c.status.Message = liveRecoveryMessage(cause.Error())
+			c.status.PartlyTyped = typed.attempted
 		}
 		c.attachKeptLocked()
 		s := c.status

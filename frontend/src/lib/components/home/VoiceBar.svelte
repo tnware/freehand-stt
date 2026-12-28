@@ -46,6 +46,7 @@
     onOpenSettings,
     onOpenOptions,
     onOpenMicrophone = onOpenSettings,
+    onOpenVocabulary = onOpenSettings,
     optionsDisabled = false,
     showSettings = true,
     stage = false,
@@ -66,6 +67,7 @@
     onOpenSettings: () => void;
     onOpenOptions: () => void;
     onOpenMicrophone?: () => void;
+    onOpenVocabulary?: () => void;
     optionsDisabled?: boolean;
     showSettings?: boolean;
     /** Fill the page as its one focal area while there is no transcript. */
@@ -77,6 +79,14 @@
   const failed = $derived(isFailure(status));
   const failure = $derived(
     explainFailure(status, "The recording could not be transcribed."),
+  );
+  /** Where the failure can be put right. */
+  const fix = $derived(
+    failure.cause === "microphone"
+      ? { label: "Microphone settings", open: onOpenMicrophone }
+      : failure.cause === "vocabulary"
+        ? { label: "Open Vocabulary", open: onOpenVocabulary }
+        : { label: "Transcription settings", open: onOpenSettings },
   );
   const note = $derived(emptyOutcomeNote(status));
   const inactive = $derived(
@@ -103,10 +113,10 @@
   const checkpoint = $derived(
     status.segmentNumber &&
       status.segmentPhase === SegmentPhase.SegmentTranscribing
-      ? `Transcribing segment ${status.segmentNumber}`
+      ? `Transcribing part ${status.segmentNumber}`
       : status.segmentNumber &&
           status.segmentPhase === SegmentPhase.SegmentCompleted
-        ? `Segment ${status.segmentNumber} transcribed`
+        ? `Part ${status.segmentNumber} transcribed`
         : "",
   );
   async function run(action: () => Promise<void>) {
@@ -222,14 +232,10 @@
               title={label}
               label="Dictation error details"
               message={failure.detail}
-              actionLabel={failure.cause === "microphone"
-                ? "Microphone settings"
-                : "Transcription settings"}
-              onAction={failure.cause === "microphone"
-                ? onOpenMicrophone
-                : onOpenSettings}
-            />{:else}<Button variant="ghost" size="sm" onclick={onOpenSettings}
-              >Transcription settings</Button
+              actionLabel={fix.label}
+              onAction={fix.open}
+            />{:else}<Button variant="ghost" size="sm" onclick={fix.open}
+              >{fix.label}</Button
             >{/if}
         {/if}
         {#if status.canCancel}

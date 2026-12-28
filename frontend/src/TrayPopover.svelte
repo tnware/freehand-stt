@@ -93,7 +93,7 @@
           runtime?.instance.model ||
           "No local model selected"
       : settings?.voiceTranscription.model ||
-          (serverLoaded ? "Server-loaded model" : "No model selected"),
+          (serverLoaded ? "The server’s own model" : "No model selected"),
   );
   // This window never checks a server itself, so only what is missing, or a
   // local model that is not running, counts against dictation here.

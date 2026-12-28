@@ -12,6 +12,7 @@ export type FailureCause =
   | "timeout"
   | "unreadable"
   | "microphone"
+  | "vocabulary"
   | "other";
 
 export interface Failure {
@@ -152,6 +153,8 @@ export function explainFailure(
       text: "The microphone stopped or is unavailable. Check that it is connected.",
       detail,
     };
+  if (failure?.source === Source.Vocabulary)
+    return { cause: "vocabulary", text: detail || fallback, detail: "" };
   const kind = failure?.kind ?? "";
   const live = failure?.source === Source.Live;
   const known = failure?.httpStatus

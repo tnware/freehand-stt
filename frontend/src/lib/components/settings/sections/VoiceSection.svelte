@@ -185,9 +185,9 @@
   {#if cfg.realtime}
     <p class="form-note">
       Microphone audio is sent while you record.
-      {#if liveOnly}Silence trimming, checkpoints, automatic stop, and
-        vocabulary do not apply to this model.{:else}Silence trimming,
-        checkpoints, and automatic stop apply only with live dictation off.{/if}
+      {#if liveOnly}The silence settings and your vocabulary are not used with
+        this model.{:else}The silence settings under Microphone are used only
+        with live dictation off.{/if}
       {#if maxLiveMinutes}A recording stops after {maxLiveMinutes} minutes.{/if}
     </p>
   {/if}
@@ -220,7 +220,7 @@
       <ValueRow
         id="voice-timeout"
         label="Request timeout"
-        hint="Longest wait for each completed recording or checkpoint."
+        hint="Longest wait for each recording, or each part of a split one."
       >
         {#snippet control()}
           <ValueInput

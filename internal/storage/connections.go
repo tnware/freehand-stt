@@ -273,15 +273,18 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 		if selectionChanged {
 			v = state.restoreModel(v, p, change.ID)
 			if modelsettings.Model(v, p) != "" {
+				// A server without a model is what turned the feature off, so
+				// going back to one that has a model turns it on again.
+				first := modelsettings.Model(previous, p) == ""
 				switch p {
 				case savedconnection.Transcription:
 					v.SetupCompleted = previous.SetupCompleted
 				case savedconnection.Cleanup:
-					v.PostProcessing.Enabled = previous.PostProcessing.Enabled
+					v.PostProcessing.Enabled = previous.PostProcessing.Enabled || first
 				case savedconnection.Voice:
 					v.VoiceTranscription.Realtime = config.VoiceRealtime(v.VoiceTranscription, previous.VoiceTranscription.Realtime)
 				case savedconnection.Speech:
-					v.TextToSpeech.Enabled = previous.TextToSpeech.Enabled
+					v.TextToSpeech.Enabled = previous.TextToSpeech.Enabled || first
 				}
 			}
 		}

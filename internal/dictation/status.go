@@ -80,6 +80,7 @@ type Status struct {
 	CanCancel                    bool            `json:"canCancel"`
 	CanCopy                      bool            `json:"canCopy"`
 	CopyExpected                 bool            `json:"copyExpected,omitempty"` // Manual copy was chosen, or there was nowhere to type, so waiting for Copy is not a problem.
+	PartlyTyped                  bool            `json:"-"`                      // Live typing put some of the text in the target before it stopped.
 	SegmentNumber                int             `json:"segmentNumber,omitempty"`
 	SegmentPhase                 SegmentPhase    `json:"segmentPhase,omitempty"`
 	VADState                     VADState        `json:"vadState,omitempty"`

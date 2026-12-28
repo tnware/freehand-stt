@@ -16,6 +16,8 @@ const (
 	Request    Source = "request"
 	Live       Source = "live"
 	Microphone Source = "microphone"
+	// Vocabulary means the saved word list cannot be used with the model.
+	Vocabulary Source = "vocabulary"
 )
 
 // Failure is empty when the operation's own message already says enough.

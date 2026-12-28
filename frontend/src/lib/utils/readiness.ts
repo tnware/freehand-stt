@@ -88,7 +88,7 @@ export function appReadiness(
   // A picked name still says more than how the server loads it.
   const modelLabel =
     serverLoadedModel && !endpoint.model.trim()
-      ? "Server-loaded model"
+      ? "The server’s own model"
       : compactModel(endpoint.model);
   const credentialConfigured =
     endpoint.authenticationMode === AuthenticationMode.AuthenticationModeNone ||

@@ -45,6 +45,15 @@ describe("failure explanations", () => {
     });
   });
 
+  it("knows a refused word list from a refused model", () => {
+    const refused = { failure: { source: Source.Vocabulary }, message: "Too long." };
+    expect(explainFailure(refused)).toEqual({
+      cause: "vocabulary",
+      text: "Too long.",
+      detail: "",
+    });
+  });
+
   it("falls back when the backend gave no reason", () => {
     expect(explainFailure({}, "Nothing arrived.").text).toBe(
       "Nothing arrived.",

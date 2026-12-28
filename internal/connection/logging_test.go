@@ -169,6 +169,10 @@ func TestServerCheckLogOutcomes(t *testing.T) {
 					}
 					result = service.TestServer(request)
 				}
+				if operation == "server test" && tc.name == "invalid" {
+					// The address is what is wrong with this one.
+					tc.resultKind, tc.logKind = "invalid_url", "invalid_url"
+				}
 				if string(result.ErrorKind) != tc.resultKind {
 					t.Fatalf("result error_kind = %q, want %q", result.ErrorKind, tc.resultKind)
 				}

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/tnware/freehand-stt/internal/activity"
+	"github.com/tnware/freehand-stt/internal/dictation"
 	settingsservice "github.com/tnware/freehand-stt/internal/settings"
 	"go.tnw.sh/freehand/managedruntime"
 )
@@ -29,6 +30,9 @@ func (a *App) managedRuntimeOptions(directory string, admission *activity.Coordi
 			return nil
 		},
 		Changed: func(status managedruntime.InstanceStatus) {
+			if status.Status.State == "running" {
+				dictation.ForgetRejection(a.dictation, settingsservice.ErrManagedUnavailable)
+			}
 			if a.wails != nil {
 				a.wails.Event.Emit(managedRuntimeStatusEvent, status)
 			}

@@ -41,7 +41,8 @@ export function plainHTTPReach(baseURL: string): "computer" | "network" | null {
 
 /** Completes an address typed without a scheme, as people read it off a server. */
 export function completeServerURL(value: string): string {
-  const typed = value.trim();
+  // "http:/host" would otherwise be read as a host named "http".
+  const typed = value.trim().replace(/^(https?):\/*(?=[^/])/i, "$1://");
   if (!typed || typed.includes("://") || /\s/.test(typed)) return typed;
   const url = parse(`http://${typed}`);
   if (!url?.hostname) return typed;

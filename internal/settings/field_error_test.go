@@ -15,8 +15,7 @@ func TestSaveSettingsFieldErrorPreservesAppliedSettings(t *testing.T) {
 		name, field string
 		mutate      func(*config.Settings)
 	}{
-		{"single recording limit", "maxDurationSeconds", func(s *config.Settings) { s.MaxDurationSeconds = 263 }},
-		{"split recording limit", "maxDurationSeconds", func(s *config.Settings) { s.SilenceSplitting = true; s.MaxDurationSeconds = 3601 }},
+		{"recording limit", "maxDurationSeconds", func(s *config.Settings) { s.MaxDurationSeconds = 3601 }},
 		{"transcription timeout", "transcriptionTimeoutSeconds", func(s *config.Settings) { s.TranscriptionTimeoutSeconds = 0 }},
 		{"cleanup timeout", "postProcessing.timeoutSeconds", func(s *config.Settings) { s.PostProcessing.TimeoutSeconds = 3601 }},
 		{"speech speed", "textToSpeech.speed", func(s *config.Settings) { s.TextToSpeech.Speed = 5 }},

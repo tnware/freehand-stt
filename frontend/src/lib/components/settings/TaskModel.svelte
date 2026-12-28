@@ -268,7 +268,8 @@
     </p>
   {:else if status === "empty" && !serverLoaded}
     <p id={`${id}-status`} role="status">
-      The server lists no models for this. You can type the model’s name.
+      This server lists no models for this. Choose another server, or type the
+      model’s name.
     </p>
   {:else if value && !serverLoaded}
     <p>{modelSources(value, models, savedModels)}</p>

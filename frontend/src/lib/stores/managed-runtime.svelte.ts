@@ -226,7 +226,7 @@ export class ManagedRuntimeState {
       await open({ instanceID: id });
       return true;
     } catch {
-      this.#errors[id] = "Could not open runtime output. Try again.";
+      this.#errors[id] = "Could not open the local model’s output. Try again.";
       return false;
     }
   }

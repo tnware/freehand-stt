@@ -86,10 +86,12 @@
    * Settings or Text to speech never hides whether the recorder is live.
    */
   const capture = $derived.by(() => {
-    if (isCopyRequired(dictation) && dictation.copyExpected)
-      return { label: "Ready to copy", live: false, tone: "idle" };
     if (isCopyRequired(dictation))
-      return { label: "Waiting for copy", live: false, tone: "warn" };
+      return {
+        label: "Ready to copy",
+        live: false,
+        tone: dictation.copyExpected ? "idle" : "warn",
+      };
     switch (dictation.state) {
       case State.Recording:
         return { label: "Recording", live: true, tone: "record" };
@@ -102,7 +104,11 @@
       case State.Cancelling:
         return { label: "Cancelling", live: true, tone: "busy" };
       case State.Failed:
-        return { label: "Dictation failed", live: false, tone: "bad" };
+        return {
+          label: dictation.startRejected ? "Did not start" : "Dictation failed",
+          live: false,
+          tone: "bad",
+        };
       default:
         return {
           label: setupCompleted ? unavailable || "Ready" : "Not set up yet",

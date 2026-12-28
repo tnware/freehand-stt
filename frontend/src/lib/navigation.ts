@@ -44,7 +44,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   {
     id: "general",
     label: "General",
-    blurb: "Startup, updates and appearance.",
+    blurb: "Startup, updates, light or dark mode.",
     icon: SettingsIcon,
     group: "application",
   },
@@ -161,7 +161,7 @@ export const SETTINGS_KEYWORDS: Record<SettingsSectionID, string> = {
   connections:
     "backend provider endpoint url address api key authentication headers server openai groq cloud connection",
   vocabulary:
-    "names phrases terminology hotwords boosting spelling misspelled dictionary custom words jargon wrong word",
+    "words names phrases terminology hotwords boosting spelling misspelled dictionary custom jargon wrong word",
   shortcuts:
     "hotkey hot key keyboard keys binding hold push to talk toggle cancel record",
   audio:

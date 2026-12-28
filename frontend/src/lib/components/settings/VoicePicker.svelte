@@ -171,7 +171,7 @@
         placeholder={allowedVoices.length
           ? "Search preset voices…"
           : supported
-            ? "Search or enter a voice ID…"
+            ? "Search voices…"
             : "Enter a voice ID…"}
         class={pickerControl}
         spellcheck={false}

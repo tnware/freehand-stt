@@ -90,7 +90,11 @@
 
   const outcomeDot = (outcome: HistoryOutcome): string => {
     if (outcome === HistoryOutcome.HistoryFailed) return "bg-destructive";
-    if (outcome === HistoryOutcome.HistoryCopyRequired) return "bg-warning";
+    if (
+      outcome === HistoryOutcome.HistoryCopyRequired ||
+      outcome === HistoryOutcome.HistoryPartlyTyped
+    )
+      return "bg-warning";
     if (outcome === HistoryOutcome.HistoryCancelled)
       return "bg-muted-foreground/50";
     return "bg-success";
@@ -116,7 +120,7 @@
     }
     const checkpoints = entry.details.segmentCount ?? 0;
     return checkpoints > 0
-      ? `${checkpoints.toLocaleString()} ${checkpoints === 1 ? "checkpoint" : "checkpoints"}`
+      ? `${checkpoints.toLocaleString()} ${checkpoints === 1 ? "part" : "parts"}`
       : "voice";
   };
 

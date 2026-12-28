@@ -77,7 +77,8 @@
   // The selected row uses the same accent wash as workspace navigation.
   const itemClass = (id: SettingsSectionID) =>
     cn(
-      "flex min-h-8 w-full items-center justify-start gap-2 border-l-2 pr-3 pl-2.5 text-[13px] transition-colors",
+      "flex min-h-8 w-full items-center justify-start gap-2 border-l-2 pr-3 pl-2.5 text-left text-[13px] transition-colors",
+      query.trim() && "py-1.5",
       "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
       id === active
         ? "border-primary bg-accent-wash-strong font-medium text-foreground"
@@ -185,8 +186,13 @@
               onkeydown={(event) => moveSelection(event, section.id)}
             >
               <section.icon class="size-4 shrink-0" />
-              <span
-                class="truncate">{section.label}</span
+              <span class="min-w-0"
+                ><span class="block truncate">{section.label}</span>
+                <!-- Says why a page matched a word its name does not contain. -->
+                {#if query.trim()}<span
+                    class="block text-xs font-normal text-muted-foreground"
+                    >{section.blurb}</span
+                  >{/if}</span
               >
               {#if !sections.includes(section.id)}<ArrowUpRightIcon
                   class="ml-auto size-3 text-muted-foreground"

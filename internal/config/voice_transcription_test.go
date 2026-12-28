@@ -51,11 +51,14 @@ func TestLiveOnlyModelIsRecordableOnlyInRealtime(t *testing.T) {
 	if err := ValidateVoiceRecording(v); err != nil {
 		t.Fatal(err)
 	}
-	if VoiceRecordingLimit(v, 3600) != 600 || VoiceRecordingLimit(v, 60) != 60 {
+	limit := func(seconds int) int {
+		return RecordingLimit(Settings{VoiceTranscription: v, MaxDurationSeconds: seconds})
+	}
+	if limit(3600) != 600 || limit(60) != 60 {
 		t.Fatal("live recording can outlast the model's context")
 	}
 	v.CompatibilityProfile = compatibility.VLLM
-	if VoiceRecordingLimit(v, 3600) != 3600 {
+	if limit(3600) != 3600 {
 		t.Fatal("limit applied to another server")
 	}
 }

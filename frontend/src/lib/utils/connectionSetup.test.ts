@@ -30,6 +30,7 @@ describe("server addresses", () => {
     ["192.168.1.20:8000/v1", "http://192.168.1.20:8000/v1"],
     ["speech.example.com/v1", "https://speech.example.com/v1"],
     [" https://speech.example.com/v1 ", "https://speech.example.com/v1"],
+    ["http:/127.0.0.1:8000/v1", "http://127.0.0.1:8000/v1"],
     ["", ""],
     ["two words", "two words"],
   ])("completes %s", (typed, url) => {

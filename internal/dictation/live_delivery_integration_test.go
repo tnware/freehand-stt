@@ -12,12 +12,14 @@ import (
 	"github.com/coder/websocket"
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/history"
+	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/realtime"
 )
 
 func TestRecorderLiveTypingLifecycle(t *testing.T) {
-	for _, mode := range []string{"stop", "cancel", "disconnect", "server-error", "conflict", "legacy", "manual", "disabled", "queued-disconnect", "queued-conflict", "stop-disconnect", "stop-conflict", "words", "words-disconnect"} {
+	for _, mode := range []string{"stop", "cancel", "disconnect", "server-error", "conflict", "legacy", "manual", "disabled", "queued-disconnect", "queued-conflict", "stop-disconnect", "stop-conflict", "words", "words-disconnect", "away"} {
 		t.Run(mode, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				conn, err := websocket.Accept(w, r, nil)
@@ -79,6 +81,7 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 			}))
 			defer server.Close()
 			cfg := config.Default()
+			cfg.HistoryEnabled = true
 			cfg.LiveInsert = mode != "disabled"
 			cfg.AutoInsert = mode != "manual"
 			cfg.PostProcessing.Enabled = false
@@ -183,12 +186,23 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 				if strings.Contains(s.Message, failure.Kind+": ") {
 					t.Fatal("copy recovery exposed the stop error classification")
 				}
+			case "away":
+				p.away.Store(true)
+				if err := c.Stop(); !errors.Is(err, insertion.ErrCopyRequired) {
+					t.Fatal(err)
+				}
+				if s := c.Status(); s.Transcript != "First. Second." || !s.CanCopy {
+					t.Fatalf("%+v", s)
+				}
+				if entries := c.History(); len(entries) != 1 || entries[0].Outcome != history.HistoryPartlyTyped {
+					t.Fatalf("history does not say the text was partly typed: %+v", entries)
+				}
 			case "cancel":
 				if err := c.Cancel(); err != nil {
 					t.Fatal(err)
 				}
 				s := c.Status()
-				if s.Transcript != "First." || !s.CanCopy || !strings.Contains(s.Message, "has not been removed") {
+				if s.State != Idle || !s.Attention || s.Transcript != "First." || !s.CanCopy {
 					t.Fatalf("%+v", s)
 				}
 			case "disconnect", "server-error", "conflict", "queued-disconnect", "queued-conflict":

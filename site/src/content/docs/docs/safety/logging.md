@@ -107,7 +107,7 @@ Classify errors with `diagnostics.ErrorKind`; do not attach `err`, `err.Error()`
 
 | Viewer | Admission |
 | --- | --- |
-| Embedded **Runtime output** tab | Displays bounded child output immediately when opened |
+| Embedded **Local model output** tab | Displays bounded child output immediately when opened |
 | Standalone **Process output** window | Requires **Show output** consent for each opening or runtime switch |
 
 :::caution[Process output can contain sensitive text]

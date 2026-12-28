@@ -21,16 +21,17 @@
 
   let {
     session,
+    asking = $bindable(null),
   }: {
     session: Session;
+    /** Both throw away text that cannot be brought back. */
+    asking?: "off" | "clear" | null;
   } = $props();
 
   const layout = getWorkbenchLayout();
   let query = $state("");
   let source = $state<HistorySourceFilter>("all");
   let selectedID = $state<number | null>(null);
-  /** Both throw away text that cannot be brought back. */
-  let asking = $state<"off" | "clear" | null>(null);
   let clearing = $state(false);
   const settings = $derived(session.editor.applied);
   const enabled = $derived(settings?.historyEnabled ?? false);

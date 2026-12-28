@@ -76,6 +76,10 @@ func (s *Service) check(operation string, target func() (savedconnection.Connect
 		result.ErrorKind = failure
 		return result
 	}
+	if config.ValidateSTTConnection(c.Details.BaseURL, true, config.AuthenticationModeNone, "", "", nil) != nil {
+		result.ErrorKind = ConnectionErrorInvalidURL
+		return result
+	}
 	if savedconnection.ValidateUses(c.Uses, c.Details) != nil {
 		result.ErrorKind = ConnectionErrorInvalidSettings
 		return result

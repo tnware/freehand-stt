@@ -15,6 +15,8 @@
     switch (outcome) {
       case HistoryOutcome.HistoryCopyRequired:
         return { tone: "neutral", label: "Not typed" } as const;
+      case HistoryOutcome.HistoryPartlyTyped:
+        return { tone: "warning", label: "Partly typed" } as const;
       case HistoryOutcome.HistoryFailed:
         return { tone: "danger", label: "Delivery failed" } as const;
       case HistoryOutcome.HistoryTranscribed:

@@ -203,12 +203,8 @@ func validate(s Settings, stored bool) error {
 	if err := validateTranscription(s.ModelProfile, s.CompatibilityProfile, s.Language, s.TranscriptionOptions.Inference()); err != nil {
 		return fieldError("modelProfile", "Choose a compatible transcription model profile, language, and options.", err)
 	}
-	maximumDuration := 262
-	if s.SilenceSplitting {
-		maximumDuration = 3600
-	}
-	if s.MaxDurationSeconds < 1 || s.MaxDurationSeconds > maximumDuration {
-		return fieldError("maxDurationSeconds", fmt.Sprintf("Enter a recording limit from 1 to %d seconds.", maximumDuration), fmt.Errorf("maximum duration must be between 1 and %d seconds", maximumDuration))
+	if s.MaxDurationSeconds < 1 || s.MaxDurationSeconds > maxRecordingSeconds {
+		return fieldError("maxDurationSeconds", fmt.Sprintf("Enter a recording limit from 1 to %d seconds.", maxRecordingSeconds), fmt.Errorf("maximum duration must be between 1 and %d seconds", maxRecordingSeconds))
 	}
 	if err := ValidateOverlayPreferences(s.OverlayPreferences()); err != nil {
 		return fieldError("overlayEnabled", "Check the overlay layout, placement, appearance, and size.", err)

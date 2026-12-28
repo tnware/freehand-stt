@@ -24,7 +24,7 @@
         ? `Recent · ${session.history.entries.length}`
         : "Recent",
     },
-    { id: "output", label: "Runtime output" },
+    { id: "output", label: "Local model output" },
   ]);
   const instances = $derived(
     [...session.runtime.instances].sort(
@@ -104,7 +104,7 @@
         <div
           id={outputPanelID}
           role="tabpanel"
-          aria-label={outputRow?.instance.name ?? "Runtime output selection"}
+          aria-label={outputRow?.instance.name ?? "Local model"}
           class="flex min-h-0 min-w-0 flex-1 flex-col"
         >
           {#if outputRow}

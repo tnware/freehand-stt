@@ -171,18 +171,16 @@
       >
         {#each rows as row (row.entry.id)}
           {const on = $derived(row.entry.id === active)}
-          <div
-            class="border-l-2 transition-colors {on
-              ? 'border-primary bg-accent-wash-strong'
-              : 'border-transparent hover:bg-subtle-fill-hover'}"
-          >
+          <div>
           <button
             type="button"
-            aria-pressed={on}
+            aria-current={on}
             aria-describedby={row.problem
               ? `${uid}-${row.entry.id}-error`
               : undefined}
-            class="flex min-h-11 w-full items-center gap-2.5 py-1.5 pl-2.5 pr-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            class="flex min-h-11 w-full items-start gap-2.5 border-l-2 py-1.5 pl-2.5 pr-3 text-left transition-colors {on
+              ? 'border-primary bg-accent-wash-strong'
+              : 'border-transparent hover:bg-subtle-fill-hover'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             onclick={() => {
                     selected = row.entry.id;
               recoveryID = "";

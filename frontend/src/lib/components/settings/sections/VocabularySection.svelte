@@ -179,6 +179,7 @@
           ? "Checking line feedback…"
           : `${preview.issues.length} ${preview.issues.length === 1 ? "line" : "lines"} to review${preview.duplicateCount ? ` · ${preview.duplicateCount} ${preview.duplicateCount === 1 ? "duplicate" : "duplicates"}` : ""}`}
         tone={!checking && lineProblems ? "warning" : "default"}
+        open={!!lineProblems}
         label="Vocabulary line feedback"
         busy={checking}
         compact
@@ -241,6 +242,9 @@
                 ? "The chosen model cannot use a word list, so these words are ignored."
                 : "Choose a model first."}
             {:else if tooMuch(use)}{use.support.problem}
+              {#if settings.vocabulary[use.key]}{use.key === "voice"
+                  ? "Dictation will not start until then."
+                  : "Audio files will not be transcribed until then."}{/if}
             {:else}{use.model || "The server’s own model"}{/if}
           </p>
         </div>
