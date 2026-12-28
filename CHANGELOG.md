@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/tnware/freehand-stt/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* save settings as you go and clean up the app ([#139](https://github.com/tnware/freehand-stt/issues/139)) ([bb02f27](https://github.com/tnware/freehand-stt/commit/bb02f276fab2396093968c7068bd921ef1b0e2ce))
+* turn on live dictation with one switch ([#136](https://github.com/tnware/freehand-stt/issues/136)) ([a48ac5c](https://github.com/tnware/freehand-stt/commit/a48ac5c343a215397ea5ba5c91e69231e90c9c7b))
+
+
+### Bug Fixes
+
+* preserve local installation limits and use Freehand v0.6.0 for managed speech ([#143](https://github.com/tnware/freehand-stt/issues/143)) ([f96264b](https://github.com/tnware/freehand-stt/commit/f96264bde3dc3040ae6d0ac30bab692a4ba380a2))
+* speak with the chosen Magpie voice ([#138](https://github.com/tnware/freehand-stt/issues/138)) ([08bca4f](https://github.com/tnware/freehand-stt/commit/08bca4f7300c339b74818b05e4ae0d2437478bf9))
+* stop update pop-ups, reuse downloaded models in setup, and explain text that wasn't typed ([#141](https://github.com/tnware/freehand-stt/issues/141)) ([d58de4a](https://github.com/tnware/freehand-stt/commit/d58de4a102d1a4edaec99a8e54869511cf6ae7c3))
+* switch between servers without getting stuck or losing choices ([#140](https://github.com/tnware/freehand-stt/issues/140)) ([b0af88c](https://github.com/tnware/freehand-stt/commit/b0af88c84344eec12e2f935dad20306bd731d8a4))
+* track local setup results and check live speech capabilities with Freehand v0.5.0 ([#142](https://github.com/tnware/freehand-stt/issues/142)) ([22a9b73](https://github.com/tnware/freehand-stt/commit/22a9b737a79e3092b80dca9ecf11d88521bde9b0))
+
 ## [0.3.0](https://github.com/tnware/freehand-stt/compare/v0.2.0...v0.3.0) (2026-12-27)
 
 
