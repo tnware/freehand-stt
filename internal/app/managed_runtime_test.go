@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,6 +25,24 @@ func TestDesktopRestrictsNewInstallations(t *testing.T) {
 	second.ID = "two"
 	if err := m.ApplyInstances([]managedruntime.Instance{first, second}); err == nil {
 		t.Fatal("desktop admitted two installations for one provider")
+	}
+
+	// An existing inventory can contain legacy copies. Adding a different
+	// provider must still respect the desktop limit.
+	legacy := make([]managedruntime.Instance, 8)
+	for i := range legacy {
+		legacy[i] = first
+		legacy[i].ID = fmt.Sprintf("legacy-%d", i)
+	}
+	a.settings.ManagedRuntimes = legacy
+	full := managedruntime.NewManager(a.managedRuntimeOptions(t.TempDir(), gate))
+	defer full.Close()
+	if err := full.ApplyInstances(legacy); err != nil {
+		t.Fatal(err)
+	}
+	other := managedruntime.Instance{ID: "other", Name: "Whisper", Provider: managedruntime.WhisperCPP, Model: "tiny.en"}
+	if err := full.ApplyInstances(append(legacy, other)); err == nil {
+		t.Fatal("desktop admitted a ninth installation")
 	}
 }
 
