@@ -10,6 +10,16 @@ import (
 	"go.tnw.sh/freehand/modelprofile"
 )
 
+// MaxManagedRuntimes includes legacy copies that may still need recovery.
+const MaxManagedRuntimes = 8
+
+func ValidateManagedRuntimes(instances []managedruntime.Instance) error {
+	if len(instances) > MaxManagedRuntimes {
+		return errors.New("too many managed runtime instances")
+	}
+	return managedruntime.ValidateInstances(instances)
+}
+
 func ManagedContract(s Settings, id string, role compatibility.Role) (managedruntime.Instance, managedruntime.Contract, error) {
 	for _, i := range s.ManagedRuntimes {
 		if i.ID == id {

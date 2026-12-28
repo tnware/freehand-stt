@@ -158,7 +158,7 @@ func ValidateStored(s Settings) error {
 }
 
 func validate(s Settings, stored bool) error {
-	if err := managedruntime.ValidateInstances(s.ManagedRuntimes); err != nil {
+	if err := ValidateManagedRuntimes(s.ManagedRuntimes); err != nil {
 		return err
 	}
 	if err := validateManagedReferences(s); err != nil {

@@ -112,7 +112,7 @@ func readConnections(ctx context.Context, q *dbgen.Queries, v config.Settings, r
 	if err != nil {
 		return state, err
 	}
-	if len(rows) > savedconnection.MaxPerPurpose*4+managedruntime.MaxInstances {
+	if len(rows) > savedconnection.MaxPerPurpose*4+config.MaxManagedRuntimes {
 		return state, errors.New("too many saved servers")
 	}
 	for _, row := range rows {

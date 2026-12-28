@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"go.tnw.sh/freehand/managedruntime"
 )
@@ -78,14 +79,18 @@ func TestBuiltInsDoNotConsumeManualConnectionCapacity(t *testing.T) {
 	}
 	// Duplicate providers remain valid durable inventory so older installations
 	// can be recovered explicitly, even though new duplicates are not admitted.
-	for n := range managedruntime.MaxInstances {
+	for n := range config.MaxManagedRuntimes {
 		v.ManagedRuntimes = append(v.ManagedRuntimes, managedruntime.Instance{ID: fmt.Sprintf("local-%d", n), Name: fmt.Sprintf("Local %d", n), Provider: managedruntime.NeMoSpeechCPP, Model: "nemotron-3.5"})
 	}
 	if err := s.Save(v); err != nil {
 		t.Fatal(err)
 	}
+	overflow := append(v.ManagedRuntimes, managedruntime.Instance{ID: "overflow", Name: "Extra", Provider: managedruntime.NeMoSpeechCPP, Model: "nemotron-3.5"})
+	if config.ValidateManagedRuntimes(overflow) == nil {
+		t.Fatal("accepted more local engines than the desktop can store")
+	}
 	before := s.ConnectionCatalog()
-	if want := savedconnection.MaxPerPurpose*4 + managedruntime.MaxInstances; len(before.Entries) != want {
+	if want := savedconnection.MaxPerPurpose*4 + config.MaxManagedRuntimes; len(before.Entries) != want {
 		t.Fatalf("catalog has %d entries, want %d", len(before.Entries), want)
 	}
 	s = reopen(t, s)

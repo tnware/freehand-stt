@@ -1,13 +1,31 @@
 package app
 
 import (
-	"github.com/tnware/freehand-stt/internal/activity"
-	"github.com/tnware/freehand-stt/internal/config"
 	"os"
 	"path/filepath"
-
 	"testing"
+
+	"github.com/tnware/freehand-stt/internal/activity"
+	"github.com/tnware/freehand-stt/internal/config"
+	"go.tnw.sh/freehand/managedruntime"
 )
+
+func TestDesktopRestrictsNewInstallations(t *testing.T) {
+	a := &App{settings: config.Default()}
+	gate := activity.New(activity.Sources{})
+	defer gate.Close()
+	m := managedruntime.NewManager(a.managedRuntimeOptions(t.TempDir(), gate))
+	defer m.Close()
+	first := managedruntime.Instance{ID: "one", Name: "Speech", Provider: managedruntime.NeMoSpeechCPP, Model: "nemotron-3.5"}
+	if err := m.ApplyInstances([]managedruntime.Instance{first}); err != nil {
+		t.Fatal(err)
+	}
+	second := first
+	second.ID = "two"
+	if err := m.ApplyInstances([]managedruntime.Instance{first, second}); err == nil {
+		t.Fatal("desktop admitted two installations for one provider")
+	}
+}
 
 func TestManagedRuntimeOptionsRemainInertAndGuardActiveWork(t *testing.T) {
 	for _, active := range []bool{false, true} {

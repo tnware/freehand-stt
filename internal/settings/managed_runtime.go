@@ -36,7 +36,7 @@ func (s *Service) reserveManaged(instances []managedruntime.Instance) (*managedr
 // Publication is serialized with all other settings commits, outside saveMu.
 func SaveManagedInstances(s *Service, instances []managedruntime.Instance) error {
 	instances = slices.Clone(instances)
-	if err := managedruntime.ValidateInstances(instances); err != nil {
+	if err := config.ValidateManagedRuntimes(instances); err != nil {
 		return err
 	}
 	reservation, err := s.reserveManaged(instances)
