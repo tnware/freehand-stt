@@ -226,6 +226,7 @@
         >
           {#snippet child({ props })}<input
               {...props}
+              title={value}
               value={open ? query : value}
             />{/snippet}
         </Combobox.Input>

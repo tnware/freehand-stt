@@ -22,7 +22,13 @@ import {
   modelFor,
   modelOptions,
   savedModelOptions,
+  knownFirst,
+  modelTypes,
 } from "$lib/utils/modelSettings";
+import {
+  liveDictationBlocked,
+  liveDictationPatch,
+} from "$lib/utils/liveDictation";
 import {
   defaultConnectionUses,
   manualConnectionNames,
@@ -32,7 +38,7 @@ import {
 } from "$lib/utils/connectionSetup";
 import { AuthenticationMode } from "$lib/state";
 import { ID } from "$bindings/compatibility";
-import type { ID as ModelProfile, Profile } from "$bindings/modelprofile";
+import { ID as ModelProfile, type Profile } from "$bindings/modelprofile";
 import type {
   Settings,
   ConnectionResult,
@@ -632,18 +638,27 @@ export class SettingsEditor {
       }))
     )
       return false;
-    if (!model || !this.applied || !this.draft) return true;
+    if (!this.applied || !this.draft) return true;
     if (modelFor(this.applied, purpose)) return true;
     const options = modelOptions(this.applied, from);
-    applyModelOptions(this.draft, purpose, model, options);
+    // A live model also reads recordings when this server knows it for both.
+    const shared =
+      model ||
+      (modelTypes(this.applied, purpose).some(
+        ({ id }) => id === options.profile && id !== ModelProfile.Generic,
+      )
+        ? modelFor(this.applied, from)
+        : "");
+    if (!shared) return true;
+    applyModelOptions(this.draft, purpose, shared, options);
     if (await this.save()) return true;
     this.discardSettingsDraft();
     return false;
   }
   /** The kinds of model Freehand knows on a server that is not saved yet. */
   async modelTypesFor(backend: ID, purpose: Purpose): Promise<Profile[]> {
-    return (
-      (await this.#service.settings.ModelProfilesFor(backend, purpose)) ?? []
+    return knownFirst(
+      (await this.#service.settings.ModelProfilesFor(backend, purpose)) ?? [],
     );
   }
 
@@ -661,6 +676,17 @@ export class SettingsEditor {
       )
         throw new Error("The settings changed. Try again.");
       if (purpose === Purpose.Cleanup) next.postProcessing.enabled = true;
+      // Someone choosing a live model expects words while they speak, as local
+      // setup already gives them, unless they asked to have text at the end.
+      if (
+        purpose === Purpose.Voice &&
+        next.liveInsert &&
+        !liveDictationBlocked(next)
+      )
+        Object.assign(
+          next.voiceTranscription,
+          liveDictationPatch(true).voiceTranscription,
+        );
       if (purpose === Purpose.Speech) {
         next.textToSpeech.enabled = true;
         next.textToSpeech.speed ||= 1;

@@ -298,7 +298,6 @@
 
 <style>
   /* Keep the reading measure and make room for the speaker and time columns. */
-  .speaker-result > .result-toolbar,
   .speaker-result :global(.speaker-transcript) {
     max-width: calc(76ch + 15rem + var(--l-inset) * 2);
   }

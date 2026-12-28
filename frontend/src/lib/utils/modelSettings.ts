@@ -209,16 +209,22 @@ export function applyModelOptions(
 /** The kinds of model Freehand knows on the server this feature uses. */
 export function modelTypes(settings: Settings, purpose: Purpose): Profile[] {
   const catalog = settings.modelProfiles;
-  return (
+  return knownFirst(
     (purpose === Purpose.Voice
       ? catalog.voiceTranscription
       : purpose === Purpose.Transcription
         ? catalog.transcription
         : purpose === Purpose.Cleanup
           ? catalog.postProcessing
-          : catalog.speech) ?? []
+          : catalog.speech) ?? [],
   );
 }
+
+/** "Other model" reads as the way out, so it closes the list. */
+export const knownFirst = (types: Profile[]): Profile[] => [
+  ...types.filter((type) => type.id !== ID.Generic),
+  ...types.filter((type) => type.id === ID.Generic),
+];
 
 /** The library calls the one without special support "Generic". */
 export const modelTypeName = (type: Profile): string =>

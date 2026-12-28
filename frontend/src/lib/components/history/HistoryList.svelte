@@ -7,7 +7,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
-  import ClipboardIcon from "@lucide/svelte/icons/clipboard";
+  import CopyIcon from "@lucide/svelte/icons/copy";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import * as Menu from "$lib/components/ui/dropdown-menu";
   import InfoIcon from "@lucide/svelte/icons/info";
@@ -331,7 +331,7 @@
                 {#if feedback.key === "live"}
                   <CheckIcon class="text-success" />
                 {:else}
-                  <ClipboardIcon />
+                  <CopyIcon />
                 {/if}
               </TooltipButton>
             </div>
@@ -508,7 +508,7 @@
                         {#if feedback.key === `${entry.id}:${HistoryTextVersion.HistoryTextRaw}`}
                           <CheckIcon class="text-success" />
                         {:else}
-                          <ClipboardIcon />
+                          <CopyIcon />
                         {/if}
                       </TooltipButton>
                     </div>
@@ -559,7 +559,7 @@
                         {#if feedback.key === `${entry.id}:${HistoryTextVersion.HistoryTextProcessed}`}
                           <CheckIcon class="text-success" />
                         {:else}
-                          <ClipboardIcon />
+                          <CopyIcon />
                         {/if}
                       </TooltipButton>
                     </div>
@@ -663,7 +663,7 @@
                       class="min-w-20"
                       onclick={() => void copyText(entry, finalVersion)}
                       >{#if feedback.key === `${entry.id}:${finalVersion}`}<CheckIcon
-                        />Copied{:else}<ClipboardIcon />Copy{/if}</Button
+                        />Copied{:else}<CopyIcon />Copy{/if}</Button
                     >
                   {:else}<TooltipButton
                       variant="ghost"
@@ -679,7 +679,7 @@
                       {#if feedback.key === `${entry.id}:${finalVersion}`}
                         <CheckIcon class="text-success" />
                       {:else}
-                        <ClipboardIcon />
+                        <CopyIcon />
                       {/if}
                     </TooltipButton>{/if}
                   <Menu.Root>

@@ -45,7 +45,7 @@
       <label for={id} class="form-label">Model type</label>
       <p id={`${id}-help`} class="form-help">
         {selected && selected.id !== ID.Generic
-          ? selected.description
+          ? "Decides which options you see. Change it if you switch models."
           : "If your model is listed, choose it to get its own options."}
       </p>
       {#if !selected}<p id={`${id}-unavailable`} class="text-xs text-warning">
@@ -86,22 +86,15 @@
               <Select.Item
                 value={type.id}
                 label={modelTypeName(type)}
-                class="items-start gap-2.5 py-2.5 pl-3 pr-8 [&>span:last-child]:min-w-0 [&>span:last-child]:shrink [&>span:last-child]:items-start"
+                class="gap-2.5 py-2 pl-3 pr-8"
               >
-                <span class="grid w-[18px] shrink-0 place-items-center pt-0.5">
+                <span class="grid w-[18px] shrink-0 place-items-center">
                   {#if type.id !== ID.Generic}<ProviderIcon
                       profile={type.id}
                       size={18}
                     />{/if}
                 </span>
-                <span class="min-w-0">
-                  <span class="block font-medium">{modelTypeName(type)}</span>
-                  <span
-                    class="mt-0.5 block text-xs leading-relaxed text-muted-foreground whitespace-normal"
-                  >
-                    {type.description}
-                  </span>
-                </span>
+                <span class="min-w-0 truncate">{modelTypeName(type)}</span>
               </Select.Item>
             {/each}
           </Select.Content>

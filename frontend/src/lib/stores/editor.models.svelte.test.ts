@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CancellablePromise } from "@wailsio/runtime";
 import { Purpose } from "$bindings/savedconnection";
+import { ID as Backend } from "$bindings/compatibility";
 import { ID, type Profile } from "$bindings/modelprofile";
 import type { SaveSettingsRequest } from "$bindings/settings";
 import { PostProcessingPreset, type Settings } from "$lib/state";
@@ -289,3 +290,29 @@ it("turns a feature on together with its model, keeping unfinished edits", async
   });
   expect(editor.dirty).toBe(false);
 });
+
+it.each([true, false])(
+  "a live model starts live dictation unless text was wanted at the end (%s)",
+  async (liveInsert) => {
+    const SaveSettings = vi.fn(({ settings }: SaveSettingsRequest) =>
+      CancellablePromise.resolve({ ...settings, revision: 2 } as Settings),
+    );
+    const { editor } = createEditor(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        settings: { SaveSettings },
+      }),
+    );
+    const start = configured();
+    const live = { id: ID.Nemotron35, capabilities: { realtime: true } };
+    start.modelProfiles.voiceTranscription = [live] as Profile[];
+    start.liveInsert = liveInsert;
+    start.voiceTranscription.compatibilityProfile = Backend.NeMoSpeechV1;
+    start.compatibilityProfiles.transcription = [
+      { id: Backend.NeMoSpeechV1, capabilities: { realtime: true } },
+    ] as Settings["compatibilityProfiles"]["transcription"];
+    start.savedConnections.selected!.voice = "shared";
+    editor.applySettingsSnapshot(start);
+    await editor.setUpModel(Purpose.Voice, "nemotron", ID.Nemotron35);
+    expect(editor.applied!.voiceTranscription.realtime).toBe(liveInsert);
+  },
+);

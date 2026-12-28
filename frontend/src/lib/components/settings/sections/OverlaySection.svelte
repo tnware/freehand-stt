@@ -98,7 +98,7 @@
     <SettingRow
       controlID="overlay-enabled"
       title="Show status overlay"
-      description="Status above other apps. Preview unsaved changes without recording."
+      description="What a dictation is doing, shown above other apps."
     >
       {#snippet control()}
         <div class="flex items-center gap-3">

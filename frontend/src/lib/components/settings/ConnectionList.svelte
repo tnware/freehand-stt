@@ -140,8 +140,7 @@
     class="shrink-0 border-t border-hairline px-3 py-2 text-xs text-muted-foreground"
     role="status"
   >
-    {#if query}{entries.length} of
-    {/if}{servers.length}
+    {query ? `${entries.length} of ` : ""}{servers.length}
     {servers.length === 1 ? "server" : "servers"}
   </p>
 </div>

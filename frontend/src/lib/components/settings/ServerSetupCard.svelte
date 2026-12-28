@@ -273,7 +273,11 @@
                 disabled={locked}
                 bind:group={setup.type}
               />
-              <span class="min-w-0">{modelTypeName(type)}</span>
+              <span class="min-w-0"
+                >{modelTypeName(type)}{#if purpose === Purpose.Voice && type.capabilities.realtime}<span
+                    class="content-meta block">Words appear while you speak.</span
+                  >{/if}</span
+              >
             </label>
           {/each}
         </div>

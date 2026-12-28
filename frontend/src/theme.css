@@ -460,8 +460,7 @@ html:root {
     box-shadow: 0 0 0 10px var(--record-wash);
   }
   .result-body,
-  .result-note,
-  .result-toolbar {
+  .result-note {
     width: 100%;
     max-width: calc(76ch + var(--l-inset) * 2);
   }

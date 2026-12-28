@@ -87,17 +87,6 @@
       characterCount > 0 &&
       characterCount <= maximumCharacters,
   );
-  const stateLabel = $derived.by(() => {
-    if (!configured) return "Setup needed";
-    if (!isOwnSession) return "Ready to generate";
-    if (status.phase === TTSPhase.Generating) return "Generating";
-    if (status.phase === TTSPhase.Playing) return "Speaking";
-    if (status.phase === TTSPhase.Paused) return "Paused";
-    if (status.phase === TTSPhase.Completed) return "Complete";
-    if (status.phase === TTSPhase.Failed) return "Failed";
-    return "Ready to generate";
-  });
-
   function composerKey(event: KeyboardEvent) {
     if (
       event.key !== "Enter" ||
@@ -189,12 +178,6 @@
           · Shorten text to speak</span
         >{/if}
     </span>
-    {#if configured && (working || failed || (isOwnSession && status.phase === TTSPhase.Completed))}
-      <span
-        class="text-xs {failed ? 'text-destructive' : 'text-muted-foreground'}"
-        role="status">{stateLabel}</span
-      >
-    {/if}
     <div class="ml-auto flex shrink-0 items-center gap-2">
       <Button
         variant="ghost"
