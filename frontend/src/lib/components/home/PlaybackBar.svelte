@@ -61,7 +61,7 @@
   const generating = $derived(status.phase === TTSPhase.Generating);
   const failed = $derived(status.phase === TTSPhase.Failed);
   const failure = $derived(
-    explainFailure(status.message, "Speech could not be generated or played.")
+    explainFailure(status, "Speech could not be generated or played.")
       .text,
   );
   const percent = $derived(

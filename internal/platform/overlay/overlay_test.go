@@ -23,7 +23,7 @@ func TestNativeOverlayExtendedStyleIsNonActivatingAndHiddenFromShell(t *testing.
 var overlayVisibleKinds = []OverlayKind{
 	OverlayRecording, OverlayRecordingSpeech, OverlayRecordingSilence, OverlayRecordingCountdown,
 	OverlayTranscribing, OverlayPostProcessing, OverlayReady,
-	OverlayCopyRequired, OverlayFailed, OverlayCancelling,
+	OverlayCopyRequired, OverlayFailed, OverlayCancelling, OverlayNotice,
 }
 
 func viewForKind(kind OverlayKind) overlayView {
@@ -293,5 +293,22 @@ func TestColourHelpers(t *testing.T) {
 	}
 	if got := argbColor(0x336699, -2); got != 0x00336699 {
 		t.Fatalf("argbColor did not clamp a negative alpha: %#x", got)
+	}
+}
+
+func TestOverlayNamesEveryPhase(t *testing.T) {
+	seen := map[string]OverlayKind{}
+	for _, kind := range overlayVisibleKinds {
+		phase, _ := overlayPhaseText(viewForKind(kind))
+		// Recording is listening whether or not speech detection is on.
+		if other, exists := seen[phase]; phase == "" || (exists && kind != OverlayRecordingSpeech) {
+			t.Errorf("kind %d shows %q, also used by kind %d", kind, phase, other)
+		}
+		seen[phase] = kind
+	}
+	_, hold := overlayPhaseText(overlayView{Kind: OverlayRecording, RecordingMode: OverlayRecordingHold})
+	_, toggle := overlayPhaseText(overlayView{Kind: OverlayRecording, RecordingMode: OverlayRecordingToggle})
+	if hold == toggle {
+		t.Error("hold and toggle recordings give the same instruction")
 	}
 }

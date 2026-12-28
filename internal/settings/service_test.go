@@ -513,7 +513,7 @@ func TestGetSettingsWaitsForTheCompleteSaveTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot := <-snapshotResult
-	if snapshot.ToggleShortcut != "Ctrl+Alt+A" || !snapshot.CredentialConfigured || !snapshot.PostProcessingCredentialConfigured {
+	if snapshot.ToggleShortcut != "Ctrl+Alt+A" || !snapshot.CredentialConfigured {
 		t.Fatalf("snapshot = %#v", snapshot)
 	}
 }

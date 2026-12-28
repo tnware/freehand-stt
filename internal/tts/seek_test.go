@@ -6,6 +6,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/failure"
 )
 
 type seekPlayer struct {
@@ -64,7 +66,7 @@ func TestSeekReusesAudioAndPreservesPlaybackIntent(t *testing.T) {
 			if client.calls != 0 || player.seeks != 1 {
 				t.Fatal("seek must only reposition retained audio")
 			}
-			service.finish(6, Completed, "stale completion", "")
+			service.finish(6, Completed, "stale completion", failure.Failure{})
 			if service.CurrentStatus().Phase != want {
 				t.Fatal("stale completion replaced seek")
 			}

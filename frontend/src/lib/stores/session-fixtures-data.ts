@@ -35,6 +35,7 @@ import type { SessionServices } from "$lib/stores/session.svelte";
 
 const settings: Settings = {
   revision: 1,
+  vocabularyUse: { phrases: 0, voice: false, files: false },
   managedRuntimes: [],
   vocabulary: { terms: "", voice: false, files: false, boost: 1 },
   modelProfile: ModelProfileID.Generic,
@@ -67,7 +68,6 @@ const settings: Settings = {
     realtime: [],
   },
   transcriptionLanguages: [],
-  realtimeLanguages: [],
   voiceTranscription: {
     realtime: false,
     healthPath: "",
@@ -171,8 +171,6 @@ const settings: Settings = {
     recoveryRequired: false,
   },
   credentialConfigured: false,
-  postProcessingCredentialConfigured: false,
-  textToSpeechCredentialConfigured: false,
   holdAvailable: true,
   holdAvailabilityReason: "",
   micaActive: false,
@@ -189,7 +187,6 @@ const processingProfiles: ProfileDescriptor[] = [
     id: PostProcessingPreset.PostProcessingPresetGeneric,
     name: "Custom instruction",
     description: "Use any OpenAI-compatible chat model.",
-    instructionEditable: true,
     recommendedInstruction: "Clean the transcript.",
     maximumInstructionBytes: 8192,
   },
@@ -197,7 +194,6 @@ const processingProfiles: ProfileDescriptor[] = [
     id: PostProcessingPreset.PostProcessingPresetS1Mini,
     name: "S1-mini by Superwhisper",
     description: "Use the fixed S1-mini normalization contract.",
-    instructionEditable: false,
     systemInstruction: "Built-in S1-mini instruction.",
     controls: {
       styling: ["casual", "semi-casual", "semi-formal", "formal"],

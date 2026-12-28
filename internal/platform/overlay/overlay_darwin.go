@@ -278,7 +278,7 @@ func projectDarwinOverlay(status OverlayStatus, options OverlayOptions, now time
 	if options.Layout == OverlayLayoutDetailed && !status.StartedAt.IsZero() && status.FinishedAt.IsZero() && frame.TimerMS == 0 {
 		frame.TimerMS = 1000
 	}
-	frame.Phase, frame.Instruction = darwinOverlayPhase(view)
+	frame.Phase, frame.Instruction = overlayPhaseText(view)
 	return frame
 }
 
@@ -320,35 +320,6 @@ func (o *StatusOverlay) snapshot(now time.Time, reducedMotion, highContrast bool
 		}
 	}
 	return frame
-}
-
-func darwinOverlayPhase(view overlayView) (string, string) {
-	instruction := "Use the shortcut again to finish"
-	if view.RecordingMode == OverlayRecordingHold {
-		instruction = "Release the shortcut to finish"
-	}
-	switch view.Kind {
-	case OverlayRecordingSpeech, OverlayRecording:
-		return "Listening", instruction
-	case OverlayRecordingSilence:
-		return "Silence detected", instruction
-	case OverlayRecordingCountdown:
-		return "Silence countdown", "Speak to keep recording"
-	case OverlayTranscribing:
-		return "Transcribing", "Turning speech into text"
-	case OverlayPostProcessing:
-		return "Cleaning up", "Applying your processing profile"
-	case OverlayReady:
-		return "Ready", "Transcript delivered"
-	case OverlayCopyRequired:
-		return "Copy required", "Open Freehand to copy the transcript"
-	case OverlayFailed:
-		return "Something went wrong", "Open Freehand for details"
-	case OverlayCancelling:
-		return "Cancelling", "Discarding this dictation"
-	default:
-		return "", ""
-	}
 }
 
 func darwinOverlayCopy(dst []C.char, text string) {

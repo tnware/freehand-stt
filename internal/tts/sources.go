@@ -15,7 +15,7 @@ func (s *Service) PlayHistoryEntry(id uint64, version history.HistoryTextVersion
 	if err != nil {
 		return err
 	}
-	return s.start(text, SourceHistory, id, version)
+	return s.start(text, SourceHistory, id)
 }
 
 func (s *Service) PlayFileTranscript() error {
@@ -26,7 +26,7 @@ func (s *Service) PlayFileTranscript() error {
 	if err != nil {
 		return err
 	}
-	return s.start(text, SourceFile, 0, history.HistoryTextFinal)
+	return s.start(text, SourceFile, 0)
 }
 
 // PlayVoiceTranscript plays the completed result the user selected, never a newer recording.
@@ -38,15 +38,15 @@ func (s *Service) PlayVoiceTranscript(generation uint64) error {
 	if err != nil {
 		return err
 	}
-	return s.start(text, SourceVoice, 0, history.HistoryTextFinal)
+	return s.start(text, SourceVoice, 0)
 }
 
 func (s *Service) PreviewVoice(draft *settings.TextToSpeechPreview) error {
-	return s.startWithPreview("This is Freehand's speech playback preview.", SourcePreview, 0, history.HistoryTextFinal, draft)
+	return s.startWithPreview("This is Freehand's speech playback preview.", SourcePreview, 0, draft)
 }
 
 // SpeakText generates speech for bounded user-authored text from the
 // first-class Text to speech workspace. It never writes to transcript history.
 func (s *Service) SpeakText(text string) error {
-	return s.start(text, SourceCompose, 0, history.HistoryTextFinal)
+	return s.start(text, SourceCompose, 0)
 }

@@ -105,11 +105,11 @@
   // Details keeps the exact error; this line is for deciding what to do next.
   const failure = $derived.by(() => {
     const explained = explainFailure(
-      status.message,
+      status,
       "The server did not return a transcript.",
     );
     // Servers refuse an overlong or unreadable file with 400.
-    if (/^http \(400\)/.test(status.message ?? ""))
+    if (status.failure?.httpStatus === 400)
       return status.diarizationRequested
         ? "The server refused this file (400). It may be too long, or no speaker model is loaded."
         : "The server refused this file (400). It may be too long or in a format the server can't read.";

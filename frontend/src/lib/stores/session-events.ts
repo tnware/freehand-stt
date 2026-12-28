@@ -8,7 +8,7 @@ import {
   type Status,
   type TTSStatus,
 } from "$lib/state";
-import { explainFailure } from "$lib/utils/failure";
+import { Source } from "$bindings/failure";
 import { fileWorking } from "./files.svelte";
 import type { Session } from "./session.svelte";
 
@@ -57,7 +57,7 @@ export function subscribeSessionEvents(
       if (data.state === State.Idle || data.state === State.Failed) {
         void session.history.refresh();
         void session.editor.recheckDevices(
-          explainFailure(data.message).cause === "microphone",
+          data.failure?.source === Source.Microphone,
         );
       }
       dictationChanged(data, previous);

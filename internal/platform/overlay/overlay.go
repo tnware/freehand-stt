@@ -23,14 +23,18 @@ const (
 	OverlayRecordingSpeech
 	OverlayRecordingSilence
 	OverlayRecordingCountdown
+	// OverlayNotice is a run that ended on its own terms but not as expected.
+	OverlayNotice
 )
 
 // OverlayStatus carries presentation state only. Countdown timing is supplied
 // by the coordinator so the native overlay and renderer describe the same VAD
 // deadline without either becoming a second recording authority.
 type OverlayStatus struct {
-	CaptionEnabled    bool
-	Caption           string
+	CaptionEnabled bool
+	Caption        string
+	// Detail is fixed text saying why a run ended. Detailed has a line for it.
+	Detail            string
 	Kind              OverlayKind
 	CountdownDeadline time.Time
 	CountdownDuration time.Duration
@@ -230,6 +234,7 @@ func overlayNeedsContinuousFrames(view overlayView, animationsEnabled bool) bool
 type overlayView struct {
 	CaptionEnabled    bool
 	Caption           string
+	Detail            string
 	Kind              OverlayKind
 	Visible           bool
 	Background        uint32
@@ -279,6 +284,7 @@ func resolveOverlayView(status OverlayStatus) overlayView {
 	view := overlayView{
 		CaptionEnabled:    status.CaptionEnabled,
 		Caption:           BoundedOverlayCaption(status.Caption),
+		Detail:            status.Detail,
 		Kind:              status.Kind,
 		Visible:           true,
 		CountdownDeadline: status.CountdownDeadline,
@@ -361,6 +367,13 @@ func resolveOverlayView(status OverlayStatus) overlayView {
 		view.Accent = overlayBad
 		view.AccentSoft = overlayInk
 		view.Icon = overlayIconWarning
+		view.Stage = overlayStageFlatline
+		view.Glow = 0.55
+	case OverlayNotice:
+		view.Background = overlayGround
+		view.Accent = overlayWarn
+		view.AccentSoft = overlayInk
+		view.Icon = overlayIconMicrophone
 		view.Stage = overlayStageFlatline
 		view.Glow = 0.55
 	case OverlayCancelling:
@@ -545,4 +558,50 @@ func BoundedOverlayCaption(text string) string {
 		runes = runes[len(runes)-180:]
 	}
 	return strings.TrimSpace(string(runes))
+}
+
+// overlayPhaseText names a state and what to do about it.
+func overlayPhaseText(view overlayView) (phase, instruction string) {
+	instruction = "Use the shortcut again to finish"
+	if view.RecordingMode == OverlayRecordingHold {
+		instruction = "Release the shortcut to finish"
+	}
+	switch view.Kind {
+	case OverlayRecordingSilence:
+		return "Silence detected", instruction
+	case OverlayRecordingCountdown:
+		return "Silence countdown", "Speak to keep recording"
+	case OverlayTranscribing:
+		return "Transcribing", "Turning speech into text"
+	case OverlayPostProcessing:
+		return "Cleaning up", "Tidying the text"
+	case OverlayReady:
+		return "Ready", "Transcript delivered"
+	case OverlayCopyRequired:
+		return "Ready to copy", view.Detail
+	case OverlayFailed:
+		return "Something went wrong", view.Detail
+	case OverlayNotice:
+		return "Finished", view.Detail
+	case OverlayCancelling:
+		return "Cancelling", "Discarding this dictation"
+	default:
+		return "Listening", instruction
+	}
+}
+
+// overlayCaptionLabel says what a line of text on the overlay is.
+func overlayCaptionLabel(kind OverlayKind) string {
+	switch kind {
+	case OverlayTranscribing:
+		return "Finishing"
+	case OverlayCopyRequired:
+		return "Copy"
+	case OverlayFailed:
+		return "Problem"
+	case OverlayNotice:
+		return "Note"
+	default:
+		return "Live"
+	}
 }

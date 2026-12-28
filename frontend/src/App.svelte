@@ -127,16 +127,16 @@
     if (inputMode === "voice") {
       const status = session.dictation.status;
       return isFailure(status) && !status.startRejected
-        ? (status.message ?? null)
+        ? status
         : null;
     }
     if (inputMode === "file")
       return session.files.status.phase ===
         FileTranscriptionPhase.FileTranscriptionFailed
-        ? (session.files.status.message ?? null)
+        ? session.files.status
         : null;
     return session.speech.status.phase === TTSPhase.Failed
-      ? (session.speech.status.message ?? null)
+      ? session.speech.status
       : null;
   });
   const footerStatus = $derived(

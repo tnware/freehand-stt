@@ -8,6 +8,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/settings"
@@ -182,7 +183,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 	var segmented *segmentedRun
 	var live *realtime.Session
 	var e error
-	failureSource := ""
+	failureSource := failure.Request
 	captureStarted := time.Now()
 	if cfg.VoiceTranscription.Realtime {
 		streamCapture, ok := c.capture.(audio.StreamCapture)
@@ -193,9 +194,9 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 				func(update realtime.Update) { c.publishLive(gen, update) },
 				func() { c.abortLiveTyping(gen) },
 			)
-			failureSource = liveFailure
+			failureSource = failure.Live
 			if e == nil {
-				failureSource = microphoneFailure
+				failureSource = failure.Microphone
 				c.mu.Lock()
 				c.realtime = live
 				c.mu.Unlock()
@@ -219,7 +220,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 				})
 			}
 			if e == nil {
-				failureSource = microphoneFailure
+				failureSource = failure.Microphone
 				c.mu.Lock()
 				c.segmented = segmented
 				c.mu.Unlock()
@@ -227,7 +228,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 			}
 		}
 	} else {
-		failureSource = microphoneFailure
+		failureSource = failure.Microphone
 		interruptions, e = c.capture.Start(c.ctx, cfg.MicrophoneID, cfg.MaxDurationSeconds)
 	}
 	if e != nil {

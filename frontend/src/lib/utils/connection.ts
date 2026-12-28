@@ -27,11 +27,11 @@ export interface TaskConnectionStatus {
 export function withRequestFailure(
   status: TaskConnectionStatus,
   details: Pick<TaskConnectionDetails, "busy" | "runtime">,
-  message: string | null,
+  request: Parameters<typeof explainFailure>[0] | null,
 ): TaskConnectionStatus {
-  if (message === null || details.busy || details.runtime?.ready === false)
+  if (!request || details.busy || details.runtime?.ready === false)
     return status;
-  const failure = explainFailure(message);
+  const failure = explainFailure(request);
   if (!isServerFailure(failure)) return status;
   return {
     ...status,

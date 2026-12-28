@@ -8,7 +8,6 @@ import (
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"go.tnw.sh/freehand/compatibility"
-	"go.tnw.sh/freehand/modelprofile"
 	"go.tnw.sh/freehand/speechlanguage"
 )
 
@@ -21,17 +20,15 @@ type SettingsDTO struct {
 	RememberedModels       modelsettings.Catalog   `json:"rememberedModels"`
 	ModelProfiles          ModelProfileCatalog     `json:"modelProfiles"`
 	SavedConnections       savedconnection.Catalog `json:"savedConnections"`
-	RealtimeLanguages      []speechlanguage.Option `json:"realtimeLanguages"`
 	TranscriptionLanguages []speechlanguage.Option `json:"transcriptionLanguages"`
 	CompatibilityProfiles  compatibility.Catalog   `json:"compatibilityProfiles"`
+	VocabularyUse          config.VocabularyUse    `json:"vocabularyUse"`
 	config.Settings
-	Configuration                      ConfigurationStatus `json:"configuration"`
-	CredentialConfigured               bool                `json:"credentialConfigured"`
-	PostProcessingCredentialConfigured bool                `json:"postProcessingCredentialConfigured"`
-	TextToSpeechCredentialConfigured   bool                `json:"textToSpeechCredentialConfigured"`
-	HoldAvailable                      bool                `json:"holdAvailable"`
-	HoldAvailabilityReason             string              `json:"holdAvailabilityReason"`
-	MicaActive                         bool                `json:"micaActive"`
+	Configuration          ConfigurationStatus `json:"configuration"`
+	CredentialConfigured   bool                `json:"credentialConfigured"`
+	HoldAvailable          bool                `json:"holdAvailable"`
+	HoldAvailabilityReason string              `json:"holdAvailabilityReason"`
+	MicaActive             bool                `json:"micaActive"`
 }
 
 // ConfigurationStatus describes whether the durable settings database is
@@ -53,8 +50,6 @@ func (s *Service) settingsSnapshotLocked() SettingsDTO {
 	v := s.current()
 	s.revision++
 	ok, reason := s.hold()
-	processingCredentialConfigured := s.processKeys != nil && s.processKeys.Configured()
-	ttsCredentialConfigured := s.ttsKeys != nil && s.ttsKeys.Configured()
 	catalog := savedconnection.Catalog{Entries: []savedconnection.Connection{}, Selected: map[savedconnection.Purpose]string{}}
 	if store, ok := s.store.(interface {
 		ConnectionCatalog() savedconnection.Catalog
@@ -66,22 +61,20 @@ func (s *Service) settingsSnapshotLocked() SettingsDTO {
 		models = store.RememberedModels()
 	}
 	return SettingsDTO{
-		Revision:                           s.revision,
-		Platform:                           runtime.GOOS,
-		RememberedModels:                   models,
-		SavedConnections:                   catalog,
-		CompatibilityProfiles:              compatibility.Profiles(),
-		RealtimeLanguages:                  modelprofile.NemotronLanguages(),
-		ModelProfiles:                      modelCatalog(v),
-		TranscriptionLanguages:             speechlanguage.Options(),
-		Settings:                           v,
-		Configuration:                      s.configuration,
-		CredentialConfigured:               s.keys.Configured(),
-		PostProcessingCredentialConfigured: processingCredentialConfigured,
-		TextToSpeechCredentialConfigured:   ttsCredentialConfigured,
-		HoldAvailable:                      ok,
-		HoldAvailabilityReason:             reason,
-		MicaActive:                         s.micaActive,
+		Revision:               s.revision,
+		Platform:               runtime.GOOS,
+		RememberedModels:       models,
+		SavedConnections:       catalog,
+		CompatibilityProfiles:  compatibility.Profiles(),
+		ModelProfiles:          modelCatalog(v),
+		TranscriptionLanguages: speechlanguage.Options(),
+		VocabularyUse:          config.VocabularyUseFor(v),
+		Settings:               v,
+		Configuration:          s.configuration,
+		CredentialConfigured:   s.keys.Configured(),
+		HoldAvailable:          ok,
+		HoldAvailabilityReason: reason,
+		MicaActive:             s.micaActive,
 	}
 }
 

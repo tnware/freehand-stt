@@ -2,6 +2,8 @@ package dictation
 
 import (
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/failure"
 )
 
 type State string
@@ -45,30 +47,42 @@ const (
 	RecordingHold   RecordingMode = "hold"
 )
 
+// Outcome is something worth knowing about a run that ended without a failure.
+type Outcome string
+
+const (
+	NothingHeard   Outcome = "nothing-heard"
+	TimeLimit      Outcome = "time-limit"
+	CleanupEmpty   Outcome = "cleanup-empty"
+	CleanupSkipped Outcome = "cleanup-skipped"
+)
+
 type Status struct {
-	Live                         bool          `json:"live"`
-	LiveCaptions                 bool          `json:"liveCaptions"`
-	LiveTyping                   bool          `json:"liveTyping,omitempty"` // Message describes typing while recording.
-	LiveFinal                    string        `json:"liveFinal,omitempty"`
-	LivePartial                  string        `json:"livePartial,omitempty"`
-	Transcript                   string        `json:"transcript,omitempty"`     // Latest finished result only; replaced by the next one, Clear, or shutdown.
-	TranscriptKept               bool          `json:"transcriptKept,omitempty"` // The latest run produced no text; Transcript is from the one before it.
-	State                        State         `json:"state"`
-	RecordingMode                RecordingMode `json:"recordingMode,omitempty"`
-	Generation                   uint64        `json:"generation"`
-	StartedAt                    time.Time     `json:"startedAt,omitempty"`
-	Message                      string        `json:"message,omitempty"`
-	Attention                    bool          `json:"attention,omitempty"`     // The run finished, but Message says something the user should know.
-	StartRejected                bool          `json:"startRejected,omitempty"` // Admission feedback; the retained result generation is unchanged.
-	CanCancel                    bool          `json:"canCancel"`
-	CanCopy                      bool          `json:"canCopy"`
-	CopyExpected                 bool          `json:"copyExpected,omitempty"` // Manual copy was chosen, or there was nowhere to type, so waiting for Copy is not a problem.
-	SegmentNumber                int           `json:"segmentNumber,omitempty"`
-	SegmentPhase                 SegmentPhase  `json:"segmentPhase,omitempty"`
-	VADState                     VADState      `json:"vadState,omitempty"`
-	AutoStopState                AutoStopState `json:"autoStopState,omitempty"`
-	AutoStopDeadline             time.Time     `json:"autoStopDeadline,omitempty"`
-	AutoStopDurationMilliseconds int           `json:"autoStopDurationMilliseconds,omitempty"`
+	Live                         bool            `json:"live"`
+	LiveCaptions                 bool            `json:"liveCaptions"`
+	LiveTyping                   bool            `json:"liveTyping,omitempty"` // Message describes typing while recording.
+	LiveFinal                    string          `json:"liveFinal,omitempty"`
+	LivePartial                  string          `json:"livePartial,omitempty"`
+	Transcript                   string          `json:"transcript,omitempty"`     // Latest finished result only; replaced by the next one, Clear, or shutdown.
+	TranscriptKept               bool            `json:"transcriptKept,omitempty"` // The latest run produced no text; Transcript is from the one before it.
+	State                        State           `json:"state"`
+	RecordingMode                RecordingMode   `json:"recordingMode,omitempty"`
+	Generation                   uint64          `json:"generation"`
+	StartedAt                    time.Time       `json:"startedAt,omitempty"`
+	Message                      string          `json:"message,omitempty"`
+	Failure                      failure.Failure `json:"failure,omitzero"` // Why the run failed, when Message is not written for people.
+	Outcome                      Outcome         `json:"outcome,omitempty"`
+	Attention                    bool            `json:"attention,omitempty"`     // The run finished, but Message says something the user should know.
+	StartRejected                bool            `json:"startRejected,omitempty"` // Admission feedback; the retained result generation is unchanged.
+	CanCancel                    bool            `json:"canCancel"`
+	CanCopy                      bool            `json:"canCopy"`
+	CopyExpected                 bool            `json:"copyExpected,omitempty"` // Manual copy was chosen, or there was nowhere to type, so waiting for Copy is not a problem.
+	SegmentNumber                int             `json:"segmentNumber,omitempty"`
+	SegmentPhase                 SegmentPhase    `json:"segmentPhase,omitempty"`
+	VADState                     VADState        `json:"vadState,omitempty"`
+	AutoStopState                AutoStopState   `json:"autoStopState,omitempty"`
+	AutoStopDeadline             time.Time       `json:"autoStopDeadline,omitempty"`
+	AutoStopDurationMilliseconds int             `json:"autoStopDurationMilliseconds,omitempty"`
 }
 
 func (c *recorder) publish(s Status) {

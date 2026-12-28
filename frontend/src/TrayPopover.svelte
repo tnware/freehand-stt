@@ -174,7 +174,7 @@
               "Copy the result below. Check your destination for any text already inserted before pasting."
           : failed
             ? explainFailure(
-                status.message,
+                status,
                 "The recording could not be transcribed.",
               ).text
           : !configured

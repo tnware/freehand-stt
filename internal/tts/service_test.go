@@ -12,6 +12,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/activity"
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"github.com/tnware/freehand-stt/internal/testwait"
@@ -317,7 +318,7 @@ func TestStaleCompletionCannotPauseReplacement(t *testing.T) {
 	service := NewService(nil, nil, player, nil, nil, nil, nil, nil, nil)
 	service.generation = 2
 	service.status = Status{Generation: 2, Phase: Playing}
-	service.finish(1, Completed, "old completion", "")
+	service.finish(1, Completed, "old completion", failure.Failure{})
 	player.mu.Lock()
 	playing := player.playing
 	player.mu.Unlock()

@@ -13,6 +13,7 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/inference"
@@ -334,7 +335,7 @@ func TestDeviceInterruptionFailsPromptlyDiscardsAndAllowsRetry(t *testing.T) {
 
 		synctest.Wait()
 		status := recorder.Status()
-		if status.State != Failed || status.Generation != firstGeneration || status.Message != "Microphone: "+audio.ErrDeviceInterrupted.Error() {
+		if status.State != Failed || status.Generation != firstGeneration || status.Failure.Source != failure.Microphone {
 			t.Fatalf("interruption status = %+v", status)
 		}
 		recorder.mu.Lock()

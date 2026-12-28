@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/compatibility"
 	"go.tnw.sh/freehand/modelprofile"
@@ -161,11 +162,11 @@ func TestRealtimeRefusalIsNotAMicrophoneFailure(t *testing.T) {
 	cfg.VoiceTranscription.Model = "fixture"
 	c := New(&liveCaptureFixture{}, &platFake{}, nil, nil, liveSettingsFixture{cfg}, nil)
 	defer c.Cancel()
-	failure, ok := errors.AsType[*realtime.Error](c.Start())
-	if !ok || failure.Kind != realtime.KindHTTP || failure.Status != http.StatusNotFound {
+	refused, ok := errors.AsType[*realtime.Error](c.Start())
+	if !ok || refused.Kind != realtime.KindHTTP || refused.Status != http.StatusNotFound {
 		t.Fatal("recording did not return the server's HTTP refusal")
 	}
-	if s := c.Status(); s.State != Failed || !strings.HasPrefix(s.Message, liveFailure+realtime.KindHTTP+" (404): ") {
+	if s := c.Status(); s.State != Failed || s.Failure != (failure.Failure{Source: failure.Live, Kind: realtime.KindHTTP, HTTPStatus: http.StatusNotFound}) {
 		t.Fatalf("status = %+v", s)
 	}
 }

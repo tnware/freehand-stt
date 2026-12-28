@@ -1,4 +1,5 @@
 import { CancellablePromise } from "@wailsio/runtime";
+import { Source } from "$bindings/failure";
 import { describe, expect, it, vi } from "vitest";
 import {
   FileTranscriptionPhase,
@@ -189,7 +190,8 @@ describe("shared session event composition", () => {
       ...idle,
       generation: 3,
       state: State.Failed,
-      message: "Microphone: device was removed",
+      failure: { source: Source.Microphone },
+      message: "device was removed",
     });
     await vi.waitFor(() => expect(session.editor.devices).toEqual([]));
     off();

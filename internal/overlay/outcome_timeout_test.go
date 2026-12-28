@@ -51,6 +51,7 @@ func lastOverlayKind(fake *timeoutOverlayFake) nativeoverlay.OverlayKind {
 func TestOutcomeOverlayExpiresWithoutClearingResult(t *testing.T) {
 	for _, outcome := range []dictation.Status{
 		{State: dictation.Failed, Generation: 1, Message: "Transcription failed"},
+		{State: dictation.Idle, Generation: 1, Outcome: dictation.TimeLimit, Transcript: "Delivered result", Message: "Time limit"},
 		{State: dictation.Failed, Generation: 1, CanCopy: true, Transcript: "Retained result", Message: "Transcript ready to copy"},
 		{State: dictation.Failed, Generation: 1, CanCopy: true, Transcript: "Retained result", StartRejected: true, Message: "Runtime unavailable"},
 	} {

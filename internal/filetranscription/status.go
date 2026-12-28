@@ -6,6 +6,8 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"go.tnw.sh/freehand/diarization"
+
+	"github.com/tnware/freehand-stt/internal/failure"
 )
 
 // FileTranscriptionPhase identifies the current stored-audio operation stage.
@@ -42,6 +44,7 @@ type FileTranscriptionStatus struct {
 	TranscriptRevision          uint64                 `json:"transcriptRevision"`
 	TranscriptKept              bool                   `json:"transcriptKept,omitzero"`
 	Message                     string                 `json:"message,omitempty"`
+	Failure                     failure.Failure        `json:"failure,omitzero"` // Why it failed, when Message is not written for people.
 	CanStart                    bool                   `json:"canStart"`
 	CanCancel                   bool                   `json:"canCancel"`
 	CanCopy                     bool                   `json:"canCopy"`

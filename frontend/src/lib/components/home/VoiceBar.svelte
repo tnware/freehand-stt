@@ -73,7 +73,7 @@
   const recording = $derived(status.state === State.Recording);
   const failed = $derived(isFailure(status));
   const failure = $derived(
-    explainFailure(status.message, "The recording could not be transcribed."),
+    explainFailure(status, "The recording could not be transcribed."),
   );
   const note = $derived(emptyOutcomeNote(status));
   const inactive = $derived(

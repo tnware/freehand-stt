@@ -11,6 +11,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
@@ -245,7 +246,7 @@ func (c *recorder) cancelRecording() error {
 	return nil
 }
 
-func (c *recorder) fail(gen uint64, source string, cause error) {
+func (c *recorder) fail(gen uint64, source failure.Source, cause error) {
 	c.mu.Lock()
 	if c.closed.Load() || c.status.Generation != gen {
 		c.mu.Unlock()
@@ -263,12 +264,12 @@ func (c *recorder) fail(gen uint64, source string, cause error) {
 		delete(c.targets, gen)
 		delete(c.runProfiles, gen)
 		delete(c.runDetails, gen)
-		c.status = Status{State: Failed, Generation: gen, Message: captureFailureMessage(source, cause)}
+		c.status = Status{State: Failed, Generation: gen, Message: cause.Error(), Failure: failure.Of(source, cause)}
 		if typed.final != "" {
 			c.pending = typed.final
 			c.status.Transcript = typed.final
 			c.status.CanCopy = true
-			c.status.Message = liveRecoveryMessage(source + cause.Error())
+			c.status.Message = liveRecoveryMessage(cause.Error())
 		}
 		c.attachKeptLocked()
 		s := c.status

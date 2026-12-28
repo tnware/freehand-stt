@@ -49,6 +49,24 @@ func VocabularyTerms(text string) string {
 	return strings.Join(phrases, "\n")
 }
 
+// VocabularyUse says what the saved list is worth to the models in use.
+type VocabularyUse struct {
+	Phrases int  `json:"phrases"`
+	Voice   bool `json:"voice"` // The Voice model can use a list.
+	Files   bool `json:"files"` // The audio-file model can use a list.
+}
+
+func VocabularyUseFor(v Settings) VocabularyUse {
+	use := VocabularyUse{
+		Voice: modelprofile.VocabularyMode(v.VoiceTranscription.ModelProfile, v.VoiceTranscription.CompatibilityProfile, v.VoiceTranscription.Realtime) != "",
+		Files: modelprofile.VocabularyMode(v.ModelProfile, v.CompatibilityProfile, false) != "",
+	}
+	if terms := VocabularyTerms(v.Vocabulary.Terms); terms != "" {
+		use.Phrases = strings.Count(terms, "\n") + 1
+	}
+	return use
+}
+
 type VocabularySelection struct {
 	Backend      compatibility.ID `json:"backend"`
 	ModelProfile modelprofile.ID  `json:"modelProfile"`

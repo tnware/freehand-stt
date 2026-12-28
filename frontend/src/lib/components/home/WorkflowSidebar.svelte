@@ -1,7 +1,6 @@
 <script lang="ts">
   import { textDelivery } from "$lib/utils/liveDictation";
   import type { SettingsSectionID } from "$lib/navigation";
-  import { vocabularyTerms } from "$lib/utils/vocabulary";
   import SidebarHeader from "$lib/components/shell/SidebarHeader.svelte";
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
   import { microphoneChoiceFor, microphoneLabel } from "$lib/utils/microphone";
@@ -106,7 +105,9 @@
     if (!vocabulary) return "";
     if (!(workflow === "voice" ? vocabulary.voice : vocabulary.files))
       return "Off";
-    const count = vocabularyTerms(vocabulary.terms).length;
+    const { phrases: count, ...usable } = settings.vocabularyUse;
+    if (count && !usable[workflow === "voice" ? "voice" : "files"])
+      return "Model can’t use it";
     return count === 1 ? "1 word" : count ? `${count} words` : "Empty";
   });
   /** Every page of this workflow, each with the choice it currently holds. */

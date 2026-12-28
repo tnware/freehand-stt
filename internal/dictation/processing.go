@@ -9,6 +9,7 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
@@ -117,9 +118,9 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 	}
 	if e != nil {
 		c.logger.Error("dictation transcription failed", "generation", gen, "error_kind", diagnostics.ErrorKind(e))
-		source := ""
+		source := failure.Request
 		if work.realtime != nil {
-			source = liveFailure
+			source = failure.Live
 		}
 		c.fail(gen, source, e)
 		return e
@@ -132,7 +133,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 			}
 			delete(c.targets, gen)
 			c.cancelWorkLocked()
-			c.status = Status{State: Idle, Generation: gen, Message: "No speech detected", Attention: true}
+			c.status = Status{State: Idle, Generation: gen, Message: "No speech detected", Attention: true, Outcome: NothingHeard}
 			c.attachKeptLocked()
 			s = c.status
 			c.mu.Unlock()
@@ -202,7 +203,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 				if c.status.Generation == gen && c.status.State == PostProcessing {
 					delete(c.targets, gen)
 					c.cancelWorkLocked()
-					c.status = Status{State: Idle, Generation: gen, Message: CleanupEmptyMessage, Attention: true}
+					c.status = Status{State: Idle, Generation: gen, Message: CleanupEmptyMessage, Attention: true, Outcome: CleanupEmpty}
 					c.attachKeptLocked()
 					s = c.status
 					c.mu.Unlock()
@@ -287,11 +288,11 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 		c.status = Status{State: Failed, Generation: gen, Message: insertion.CopyRequiredMessage(e), CanCopy: true}
 		outcome = history.HistoryFailed
 	} else if processingFallback {
-		c.status = Status{State: Idle, Generation: gen, Message: cleanupNote, Attention: true}
+		c.status = Status{State: Idle, Generation: gen, Message: cleanupNote, Attention: true, Outcome: CleanupSkipped}
 	} else if automatic {
 		c.status = Status{State: Idle, Generation: gen, Message: "Silence detected; dictation completed"}
 	} else if limit {
-		c.status = Status{State: Idle, Generation: gen, Message: "Maximum duration reached; dictation completed", Attention: true}
+		c.status = Status{State: Idle, Generation: gen, Message: "Maximum duration reached; dictation completed", Attention: true, Outcome: TimeLimit}
 	} else {
 		c.status = Status{State: Idle, Generation: gen}
 	}

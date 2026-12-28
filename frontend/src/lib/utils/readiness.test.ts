@@ -95,6 +95,7 @@ const devices: Device[] = [
 
 const settings = (overrides: Partial<Settings> = {}): Settings => ({
   revision: 1,
+  vocabularyUse: { phrases: 0, voice: false, files: false },
   managedRuntimes: [],
   vocabulary: { terms: "", voice: false, files: false, boost: 1 },
   savedConnections: {
@@ -147,7 +148,6 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
   },
   modelProfile: ModelProfileID.Generic,
   transcriptionLanguages: [],
-  realtimeLanguages: [],
   voiceTranscription: {
     realtime: false,
     healthPath: "",
@@ -252,8 +252,6 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
     recoveryRequired: false,
   },
   credentialConfigured: true,
-  postProcessingCredentialConfigured: false,
-  textToSpeechCredentialConfigured: false,
   holdAvailable: true,
   holdAvailabilityReason: "",
   micaActive: false,
