@@ -2,32 +2,23 @@
   import FeedbackDetails from "$lib/components/common/FeedbackDetails.svelte";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
-  import InfoIcon from "@lucide/svelte/icons/info";
   import XIcon from "@lucide/svelte/icons/x";
 
-  import {
-    orderMessages,
-    type Message,
-    type MessageTone,
-  } from "$lib/utils/messages";
+  import type { Message, MessageTone } from "$lib/utils/messages";
 
   let { messages }: { messages: Message[] } = $props();
-  const orderedMessages = $derived(orderMessages(messages));
 
   const icons = {
-    info: InfoIcon,
     error: CircleAlertIcon,
     success: CircleCheckIcon,
   };
 
   const tones: Record<MessageTone, string> = {
-    info: "border-accent-edge bg-accent-wash",
     error: "border-destructive/22 bg-destructive/8",
     success: "border-success/22 bg-success/8",
   };
 
   const marks: Record<MessageTone, string> = {
-    info: "text-accent-text",
     error: "text-destructive",
     success: "text-success",
   };
@@ -41,7 +32,7 @@
     <div
       class="pointer-events-auto max-h-[min(40vh,24rem)] space-y-2 overflow-y-auto overscroll-contain rounded-md"
     >
-      {#each orderedMessages as message (message.id)}
+      {#each messages as message (message.id)}
         {const Icon = $derived(icons[message.tone])}
         <div class="rounded-md bg-popover shadow-float">
           <div

@@ -24,6 +24,7 @@ type Actions struct {
 	CancelFile   func() error
 	CopyVoice    func() error
 	CopyFile     func() error
+	Update       func() error
 	Quit         func()
 }
 
@@ -41,6 +42,7 @@ type menuItems struct {
 	cancel *application.MenuItem
 	copy   *application.MenuItem
 	window *application.MenuItem
+	update *application.MenuItem
 }
 
 // Controller owns the native tray surface. It is not a Wails binding service:
@@ -100,6 +102,9 @@ func (c *Controller) installMenu(app *application.App) {
 	})
 	menu.Add("Settings…").OnClick(func(*application.Context) {
 		c.runAction("open_settings", c.actions.ShowSettings)
+	})
+	c.items.update = menu.Add("Update available…").SetHidden(true).OnClick(func(*application.Context) {
+		c.runErrorAction("update", c.actions.Update)
 	})
 	menu.Add("About Freehand…").OnClick(func(*application.Context) {
 		c.runAction("open_about", c.actions.ShowAbout)
@@ -190,6 +195,18 @@ func (c *Controller) SetMainWindowVisible(visible bool) {
 	c.mu.Unlock()
 }
 
+// SetUpdateAvailable offers a found update in the menu. The daily check never
+// opens a window by itself, so this and the status bar are how it is noticed.
+func (c *Controller) SetUpdateAvailable(available bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed || c.state.update == available {
+		return
+	}
+	c.state.update = available
+	c.refreshLocked()
+}
+
 func (c *Controller) refreshLocked() {
 	view := present(c.state)
 	if view == c.lastPresentation {
@@ -223,6 +240,7 @@ func (c *Controller) apply(view presentation) {
 	c.items.cancel.SetLabel(view.cancelLabel).SetHidden(view.cancel == sourceNone)
 	c.items.copy.SetHidden(view.copy == sourceNone)
 	c.items.window.SetLabel(view.windowLabel)
+	c.items.update.SetHidden(!view.update)
 }
 
 func (c *Controller) toggleMainWindow() {

@@ -18,10 +18,11 @@ it.each(["saved", "cancelled", "failed"])(
     try {
       const saving = speech.saveTTSAudio();
       expect(speech.saving).toBe(true);
-      messages.reportInfo("An unrelated action notice");
+      messages.announce("An unrelated action notice");
       await speech.saveTTSAudio();
       expect(SaveAudio).toHaveBeenCalledTimes(1);
-      expect(messages.info).toBe("An unrelated action notice");
+      expect(messages.notice).toBe("An unrelated action notice");
+      messages.dismissNotice();
       await speech.pauseTTS();
       expect(Pause).toHaveBeenCalledTimes(1);
       // The save guard belongs to the dialog/write, not the visible playback generation.

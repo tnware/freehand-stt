@@ -1,6 +1,6 @@
 // Package updates owns Freehand's application-update policy. Wails owns the
 // provider, download, verification, swap, and update window; this service adds
-// the persisted opt-in, quiet no-update checks, renderer status, and lifecycle.
+// the persisted opt-in, quiet background checks, renderer status, and lifecycle.
 package updates
 
 import (
@@ -293,28 +293,28 @@ func (s *Service) backgroundCheck(ctx context.Context) {
 		s.logger.Warn("automatic update check failed", "duration_ms", time.Since(started).Milliseconds(), "error_kind", diagnostics.ErrorKind(err))
 		return
 	}
+	// Only the status changes. Opening the updater here would take the keyboard
+	// from whatever the user is typing or dictating into and start a download.
 	outcome := "current"
 	if release != nil {
 		outcome = "available"
 	}
 	s.logger.Info("automatic update check completed", "duration_ms", time.Since(started).Milliseconds(), "outcome", outcome)
-	if release == nil || !s.enabled() || ctx.Err() != nil || s.closed.Load() {
-		return
-	}
+}
 
-	// Keep the routine check invisible when Freehand is current, but do not
-	// hide a discovered update in About. Wails owns the review, verified
-	// download, staging, and restart window. CheckAndInstall performs a fresh
-	// provider check so that Wails owns one coherent interactive session.
-	presented := time.Now()
-	s.logger.Info("automatic update presentation started")
-	err = checker.CheckAndInstall(ctx)
-	s.finishInteractive(err, checker.State())
-	if err != nil {
-		s.logger.Warn("automatic update presentation failed", "duration_ms", time.Since(presented).Milliseconds(), "error_kind", diagnostics.ErrorKind(err))
+// Skipped forgets a found update after the user chose to skip it in the
+// updater window, which stays silent about that version until the next launch.
+func Skipped(s *Service) {
+	s.mu.Lock()
+	if s.closed.Load() || s.status.State != StateAvailable {
+		s.mu.Unlock()
 		return
 	}
-	s.logger.Info("automatic update presentation completed", "duration_ms", time.Since(presented).Milliseconds(), "outcome", "presented")
+	s.status.State = StateIdle
+	s.status.LatestVersion = ""
+	status := s.status
+	s.mu.Unlock()
+	s.publishStatus(status)
 }
 
 func (s *Service) setChecking() {
@@ -324,7 +324,6 @@ func (s *Service) setChecking() {
 		return
 	}
 	s.status.State = StateChecking
-	s.status.LatestVersion = ""
 	s.status.ErrorKind = ""
 	status := s.status
 	s.mu.Unlock()
@@ -372,6 +371,7 @@ func (s *Service) finishInteractive(err error, state updater.State) {
 	s.status.ErrorKind = ""
 	if err != nil {
 		s.status.State = StateError
+		s.status.LatestVersion = ""
 		s.status.ErrorKind = diagnostics.ErrorKind(err)
 	} else {
 		// A nil error also means a newer version was staged. Only Wails'

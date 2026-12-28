@@ -2,6 +2,7 @@ package insertion
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 )
@@ -35,7 +36,7 @@ func TestDarwinOpaqueTargetIdentity(t *testing.T) {
 		t.Fatal("matching native identity was rejected", err)
 	}
 	field.SetUint(8)
-	if err := (Policy{f}).Deliver(context.Background(), want, "text", DirectInput); err != ErrCopyRequired || f.inserts != 1 {
+	if err := (Policy{f}).Deliver(context.Background(), want, "text", DirectInput); !errors.Is(err, ErrCopyRequired) || f.inserts != 1 {
 		t.Fatal("different native identity must fail closed")
 	}
 	want.HWND = 1

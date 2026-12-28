@@ -265,6 +265,13 @@
         {#if workflow === "file"}
           <div class="page-row">
             <span class="page-label">Show text as it arrives</span>
+            {#if session.files.status.streamingProfileUnavailable}
+              <span
+                class="page-value"
+                title="This model gives the whole transcript at once."
+                >Not available</span
+              >
+            {:else}
             <Switch
               class="ml-auto"
               checked={session.files.streamingEnabled}
@@ -276,8 +283,9 @@
                 session.fileWorking ||
                 session.files.labelSpeakers ||
                 session.files.status.streamingUnavailable}
-              aria-label="Stream partial results"
+              aria-label="Show text as it arrives"
             />
+            {/if}
           </div>
         {/if}
       </nav>

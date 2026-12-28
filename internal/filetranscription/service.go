@@ -38,7 +38,7 @@ type Service struct {
 	history                  *history.Store
 	input                    insertion.Platform
 	pickAudioFile            func() (string, error)
-	saveFile                 func(name string) (string, error)
+	saveFile                 func(folder, name string) (string, error)
 	saving                   atomic.Bool
 	fileChanged              func(FileTranscriptionStatus)
 	fileDelta                func(FileTranscriptionDelta)
@@ -68,7 +68,7 @@ type Service struct {
 	shutdownDone             chan struct{}
 }
 
-func NewService(source settings.Source, profiles settings.FileProfileSource, client *inference.Client, processor transcriptProcessor, transcripts *history.Store, input insertion.Platform, pickAudioFile func() (string, error), saveFile func(name string) (string, error), changed func(FileTranscriptionStatus), delta func(FileTranscriptionDelta), admission *activity.Coordinator, logger *slog.Logger) *Service {
+func NewService(source settings.Source, profiles settings.FileProfileSource, client *inference.Client, processor transcriptProcessor, transcripts *history.Store, input insertion.Platform, pickAudioFile func() (string, error), saveFile func(folder, name string) (string, error), changed func(FileTranscriptionStatus), delta func(FileTranscriptionDelta), admission *activity.Coordinator, logger *slog.Logger) *Service {
 	if admission == nil {
 		admission = activity.New(activity.Sources{})
 	}

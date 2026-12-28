@@ -52,7 +52,11 @@
   const setup = $derived(session.localSetup);
   const runtime = $derived(session.runtime);
   const starters = $derived(
-    localSetupOptions(entry ? [entry] : runtime.providers, task),
+    localSetupOptions(
+      entry ? [entry] : runtime.providers,
+      task,
+      runtime.instances,
+    ),
   );
   // The full list of one engine can add its own pick to the starting points.
   const options = $derived.by(() => {
@@ -76,7 +80,7 @@
     options.find((option) => option.id === chosen) ?? existing ?? options[0],
   );
   let backend = $state("");
-  let autoStart = $state(true);
+  let autoStart = $state<boolean>();
   onMount(() => void setup.checkComputer());
   const plan = $derived(
     selected
@@ -294,7 +298,12 @@
       <label for={`${uid}-autostart`} class="content-value"
         >Start it when Freehand opens</label
       >
-      <Switch id={`${uid}-autostart`} bind:checked={autoStart} {disabled} />
+      <Switch
+        id={`${uid}-autostart`}
+        checked={plan.autoStart}
+        onCheckedChange={(next) => (autoStart = next)}
+        {disabled}
+      />
     </div>
     <div class="setup-footer">
       <p class="content-meta mr-auto">

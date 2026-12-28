@@ -127,8 +127,11 @@ func waitForInsertion(ctx context.Context, target insertion.Target) (string, err
 			return "context", err
 		}
 		current, err := insertionForeground()
-		if err != nil || !current.Valid() || current != target {
-			return "focus", insertion.ErrCopyRequired
+		if err != nil || !current.Valid() {
+			return "focus", insertion.NewRejection(insertion.Send, "target_unavailable")
+		}
+		if current != target {
+			return "focus", insertion.NewRejection(insertion.Send, "target_changed")
 		}
 		if insertionModifiersReleased() {
 			return "context", ctx.Err()
@@ -205,6 +208,9 @@ func (i Input) insertUnicode(ctx context.Context, target insertion.Target, text 
 			events = append(events, keyboardEvent(v, 4), keyboardEvent(v, 4|2))
 		}
 		if stage, err := waitForInsertion(ctx, target); err != nil {
+			if batches == 0 && errors.Is(err, insertion.ErrCopyRequired) {
+				err = insertion.Unsent(err)
+			}
 			return i.insertionFailed(started, len(u), batches, strategy, stage, err)
 		}
 		batches++

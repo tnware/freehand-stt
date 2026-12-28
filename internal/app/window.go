@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -203,7 +205,7 @@ func (a *App) chooseAudioFile() (string, error) {
 
 // chooseTranscriptSaveFile returns a user-authorized destination for the
 // finished audio file transcript.
-func (a *App) chooseTranscriptSaveFile(name string) (string, error) {
+func (a *App) chooseTranscriptSaveFile(folder, name string) (string, error) {
 	if a.wails == nil || a.wails.Dialog == nil {
 		return "", nil
 	}
@@ -211,12 +213,13 @@ func (a *App) chooseTranscriptSaveFile(name string) (string, error) {
 		Title:                "Save transcript",
 		Message:              "Save this transcript as a text file.",
 		Filename:             name,
+		Directory:            a.saveFolder(folder),
 		ButtonText:           "Save",
 		CanCreateDirectories: true,
 		Filters:              []application.FileFilter{{DisplayName: "Text", Pattern: "*.txt"}},
 		Window:               a.mainWindow.current(),
 	}).PromptForSingleSelection()
-	return normalizeDialogSelection(selection, err)
+	return a.rememberSaveFolder(normalizeDialogSelection(selection, err))
 }
 
 // chooseSpeechSaveFile returns a user-authorized destination for the current
@@ -230,6 +233,7 @@ func (a *App) chooseSpeechSaveFile() (string, error) {
 		Title:                "Save generated speech",
 		Message:              "Save the current generated speech as a WAV file.",
 		Filename:             "freehand-speech-" + time.Now().Format("20060102-150405") + ".wav",
+		Directory:            a.saveFolder(""),
 		ButtonText:           "Save audio",
 		CanCreateDirectories: true,
 		AllowOtherFileTypes:  false,
@@ -239,7 +243,35 @@ func (a *App) chooseSpeechSaveFile() (string, error) {
 		}},
 		Window: a.mainWindow.current(),
 	}).PromptForSingleSelection()
-	return normalizeDialogSelection(selection, err)
+	return a.rememberSaveFolder(normalizeDialogSelection(selection, err))
+}
+
+// saveFolder picks where a save dialog opens: the folder last saved to in this
+// session, the one belonging to what is being saved, then Documents. Windows
+// would otherwise start in the program's own folder. The native dialog fails on
+// a folder that no longer exists, so those are passed over.
+func (a *App) saveFolder(preferred string) string {
+	a.saveMu.Lock()
+	last := a.savedIn
+	a.saveMu.Unlock()
+	for _, folder := range []string{last, preferred, documentsFolder()} {
+		if folder == "" {
+			continue
+		}
+		if info, err := os.Stat(folder); err == nil && info.IsDir() {
+			return folder
+		}
+	}
+	return ""
+}
+
+func (a *App) rememberSaveFolder(path string, err error) (string, error) {
+	if err == nil && path != "" {
+		a.saveMu.Lock()
+		a.savedIn = filepath.Dir(path)
+		a.saveMu.Unlock()
+	}
+	return path, err
 }
 
 // normalizeDialogSelection converts native user cancellation into the empty,
@@ -411,20 +443,20 @@ func (a *App) newMainWindow() {
 		a.persistMainWindowPlacement(window)
 	})
 	window.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) {
-		a.tray.SetMainWindowVisible(true)
+		a.setMainWindowVisible(true)
 	})
 	window.OnWindowEvent(events.Common.WindowHide, func(*application.WindowEvent) {
-		a.tray.SetMainWindowVisible(false)
+		a.setMainWindowVisible(false)
 		window.EmitEvent("shell:hidden")
 	})
 	window.OnWindowEvent(events.Common.WindowMinimise, func(*application.WindowEvent) {
-		a.tray.SetMainWindowVisible(false)
+		a.setMainWindowVisible(false)
 	})
 	window.OnWindowEvent(events.Common.WindowRestore, func(*application.WindowEvent) {
-		a.tray.SetMainWindowVisible(true)
+		a.setMainWindowVisible(true)
 	})
 	window.OnWindowEvent(events.Common.WindowUnMinimise, func(*application.WindowEvent) {
-		a.tray.SetMainWindowVisible(true)
+		a.setMainWindowVisible(true)
 	})
 	window.OnWindowEvent(events.Windows.WindowEndMove, func(*application.WindowEvent) {
 		a.persistMainWindowPlacement(window)
@@ -433,7 +465,12 @@ func (a *App) newMainWindow() {
 		a.persistMainWindowPlacement(window)
 	})
 	a.mainWindow.attach(window)
-	a.tray.SetMainWindowVisible(a.mainWindow.visible())
+	a.setMainWindowVisible(a.mainWindow.visible())
+}
+
+func (a *App) setMainWindowVisible(visible bool) {
+	a.mainVisible.Store(visible)
+	a.tray.SetMainWindowVisible(visible)
 }
 
 // showSettings is the tray's entry into configuration. Settings is a pane of

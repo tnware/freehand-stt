@@ -201,7 +201,7 @@ func TestSpeakerFileCorrectionsAndCopy(t *testing.T) {
 						t.Fatalf("copy = %q, err = %v", f.input.text, err)
 					}
 					saved := filepath.Join(t.TempDir(), "saved.txt")
-					service.saveFile = func(string) (string, error) { return saved, nil }
+					service.saveFile = func(_, _ string) (string, error) { return saved, nil }
 					if done, err := service.SaveFileSpeakers(format); err != nil || !done {
 						t.Fatalf("save = %v, %v", done, err)
 					}
@@ -210,9 +210,9 @@ func TestSpeakerFileCorrectionsAndCopy(t *testing.T) {
 					}
 				})
 			}
-			offered := ""
-			service.saveFile = func(name string) (string, error) { offered = name; return "", nil }
-			if done, err := service.SaveFileTranscript(); err != nil || done || offered != "private-name.txt" {
+			offered, offeredFolder := "", ""
+			service.saveFile = func(folder, name string) (string, error) { offeredFolder, offered = folder, name; return "", nil }
+			if done, err := service.SaveFileTranscript(); err != nil || done || offered != "private-name.txt" || offeredFolder != filepath.Dir(service.fileSelection.path) {
 				t.Fatalf("closing the save dialog = %v, %v, offered %q", done, err, offered)
 			}
 			entries := f.store.Entries()

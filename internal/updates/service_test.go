@@ -207,15 +207,27 @@ func TestAutomaticCheckPublishesAvailableRelease(t *testing.T) {
 			t.Fatalf("automatic check ran before its initial delay: %d", checks)
 		}
 		synctest.Sleep(time.Nanosecond)
-		if checks, interactive := checker.counts(); checks != 1 || interactive != 1 {
-			t.Fatalf("checks/interactive = %d/%d, want 1/1", checks, interactive)
+		if checks, interactive := checker.counts(); checks != 1 || interactive != 0 {
+			t.Fatalf("checks/interactive = %d/%d, want 1/0", checks, interactive)
 		}
-		for _, status := range statuses {
-			if status.State == StateAvailable && status.LatestVersion == "0.1.0-alpha.2" && status.LastCheckedAt != "" {
-				return
-			}
+		found := func(status Status) bool {
+			return status.State == StateAvailable && status.LatestVersion == "0.1.0-alpha.2" && status.LastCheckedAt != ""
 		}
-		t.Fatalf("available release was not published: %#v", statuses)
+		if len(statuses) == 0 || !found(statuses[len(statuses)-1]) {
+			t.Fatalf("available release was not published: %#v", statuses)
+		}
+		// Reviewing it keeps the offer until the user updates or skips it.
+		if err := service.CheckForUpdates(); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if _, interactive := checker.counts(); interactive != 1 || !found(service.Current()) {
+			t.Fatalf("reviewed release = %#v after %d windows", service.Current(), interactive)
+		}
+		Skipped(service)
+		if status := service.Current(); status.State != StateIdle || status.LatestVersion != "" {
+			t.Fatalf("skipped release is still offered: %#v", status)
+		}
 	})
 }
 

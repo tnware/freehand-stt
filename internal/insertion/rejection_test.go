@@ -8,20 +8,33 @@ import (
 	"testing"
 )
 
-func TestConfirmedFieldChangeGuidance(t *testing.T) {
-	want := "Focus moved away from the original target. Copy the transcript and paste it where you want it. Check the target for any text already inserted before pasting."
+// The explanation may differ, but what it claims must be true: a move only when
+// one was confirmed, and nothing typed only when nothing was sent.
+func TestExplanationClaimsOnlyWhatIsKnown(t *testing.T) {
+	moved := CopyRequiredMessage(NewRejection(Send, "target_changed"))
+	movedFirst := CopyRequiredMessage(Unsent(NewRejection(Send, "target_changed")))
+	if moved == movedFirst {
+		t.Fatal("a move during typing reads like one before it")
+	}
 	for _, stage := range []Stage{Validate, Send} {
-		err := NewRejection(stage, "focused_element_changed")
-		if got := CopyRequiredMessage(fmt.Errorf("private wrapper: %w", err)); got != want {
-			t.Fatalf("%s: message=%q", stage, got)
-		}
-		if !errors.Is(err, ErrCopyRequired) || !strings.Contains(err.Error(), "focused_element_changed") {
-			t.Fatal("lost bounded diagnostic or recovery sentinel")
+		for _, reason := range []string{"focused_element_changed", "focused_window_changed", "process_changed"} {
+			err := NewRejection(stage, reason)
+			if got := CopyRequiredMessage(fmt.Errorf("private wrapper: %w", err)); got != moved {
+				t.Fatalf("%s %s: message=%q", stage, reason, got)
+			}
+			if got := CopyRequiredMessage(fmt.Errorf("private wrapper: %w", Unsent(err))); got != movedFirst {
+				t.Fatalf("%s %s before typing: message=%q", stage, reason, got)
+			}
+			if !errors.Is(err, ErrCopyRequired) || !strings.Contains(err.Error(), reason) {
+				t.Fatal("lost bounded diagnostic or recovery sentinel")
+			}
 		}
 	}
-	for _, reason := range []string{"focused_element_unavailable", "focused_element__unsupported", "focused_element__no_value", "focused_element__cannot_complete", "unknown"} {
-		if got := CopyRequiredMessage(NewRejection(Validate, reason)); strings.Contains(got, "Focus moved") || strings.Contains(got, "field changed") || strings.Contains(got, "focus changed") {
-			t.Fatalf("unknown field identity was called a change: %q", got)
+	for _, reason := range []string{"focused_element_unavailable", "focused_element__unsupported", "focused_element__no_value", "focused_element__cannot_complete", "target_unavailable", "modifiers_held", "unknown"} {
+		for _, err := range []error{NewRejection(Validate, reason), Unsent(NewRejection(Validate, reason))} {
+			if got := CopyRequiredMessage(err); got == moved || got == movedFirst {
+				t.Fatalf("%s was called a move", reason)
+			}
 		}
 	}
 }
@@ -44,9 +57,9 @@ func TestBoundedRejectionSurvivesPolicy(t *testing.T) {
 		if !errors.Is(err, ErrCopyRequired) {
 			t.Fatal("lost sentinel")
 		}
-		expected := "Automatic insertion unavailable (" + string(stage) + ": value_not_settable). Copy the transcript and paste it where you want it."
-		if stage != Capture {
-			expected += " Check the target for any text already inserted before pasting."
+		expected := CopyRequiredMessage(err)
+		if !strings.Contains(expected, string(stage)+": value_not_settable") {
+			t.Fatalf("lost the bounded diagnostic: %q", expected)
 		}
 		if got := CopyRequiredMessage(fmt.Errorf("private wrapper: %w", err)); got != expected {
 			t.Fatalf("message=%q", got)
@@ -57,6 +70,7 @@ func TestBoundedRejectionSurvivesPolicy(t *testing.T) {
 		p := &rejectingPlatform{fake: fake{target: want}}
 		if stage == Validate {
 			p.foregroundErr = err
+			expected = CopyRequiredMessage(Unsent(err))
 		} else {
 			p.sendErr = err
 		}
@@ -84,7 +98,7 @@ func TestAttributeRejectionCategories(t *testing.T) {
 }
 
 func TestUnknownRejectionsNeverExposeRawData(t *testing.T) {
-	generic := "Automatic insertion unavailable. Copy the transcript and paste it where you want it. Check the target for any text already inserted before pasting."
+	generic := CopyRequiredMessage(ErrCopyRequired)
 	for _, err := range []error{nil, errors.New("private target text"), NewRejection(Stage("private"), "value_not_settable"), NewRejection(Capture, "private text"), ErrCopyRequired} {
 		if got := CopyRequiredMessage(err); got != generic {
 			t.Fatalf("unsafe message=%q", got)
@@ -99,7 +113,7 @@ func TestUnknownRejectionsNeverExposeRawData(t *testing.T) {
 			p.foregroundErr = errors.New("private AX error")
 		}
 		got := (Policy{p}).Deliver(context.Background(), want, "secret", DirectInput)
-		if got != ErrCopyRequired {
+		if !errors.Is(got, ErrCopyRequired) || strings.Contains(got.Error()+CopyRequiredMessage(got), "private") {
 			t.Fatalf("raw error retained: %v", got)
 		}
 	}

@@ -7,23 +7,14 @@ const NOTICE_MS = 6000;
 
 /** Shared presentation-only notices; no feature state. */
 export class SessionMessages {
-  info = $state("");
   notice = $state("");
   error = $state("");
   #speechFailureGeneration = $state<number | null>(null);
-  #infoTimer: ReturnType<typeof setTimeout> | undefined;
   #noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   clear() {
     this.dismissError();
-    this.dismissInfo();
     this.dismissNotice();
-  }
-
-  dismissInfo() {
-    clearTimeout(this.#infoTimer);
-    this.#infoTimer = undefined;
-    this.info = "";
   }
 
   dismissNotice() {
@@ -52,16 +43,6 @@ export class SessionMessages {
 
   isSpeechFailure(generation: number): boolean {
     return !!this.error && this.#speechFailureGeneration === generation;
-  }
-
-  /** Shows a transient explanation of system behaviour, separate from success. */
-  reportInfo(message: string) {
-    clearTimeout(this.#infoTimer);
-    this.info = message;
-    this.#infoTimer = setTimeout(() => {
-      this.info = "";
-      this.#infoTimer = undefined;
-    }, NOTICE_MS);
   }
 
   /** Shows a confirmation that takes itself down again. */

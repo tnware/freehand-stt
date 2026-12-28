@@ -38,9 +38,12 @@ func (s *Service) saveTranscript(read func() (string, error)) (bool, error) {
 		return false, errors.New("there is no transcript to save")
 	}
 	s.fileMu.Lock()
-	name := transcriptFileName(s.fileStatus.FileName)
+	name, folder := transcriptFileName(s.fileStatus.FileName), ""
+	if s.fileSelection != nil {
+		folder = filepath.Dir(s.fileSelection.path)
+	}
 	s.fileMu.Unlock()
-	path, err := s.saveFile(name)
+	path, err := s.saveFile(folder, name)
 	if err != nil {
 		return false, errors.New("the save dialog could not be opened")
 	}

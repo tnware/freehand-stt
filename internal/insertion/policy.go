@@ -60,8 +60,11 @@ func (p Policy) Deliver(ctx context.Context, want Target, text string, mode Mode
 		return ErrCopyRequired
 	}
 	got, e := p.Platform.Foreground()
-	if e != nil || !got.Valid() || got != want {
-		return CopyRequired(e)
+	if e != nil || !got.Valid() {
+		return Unsent(e)
+	}
+	if got != want {
+		return Unsent(NewRejection(Validate, "target_changed"))
 	}
 	if e = p.Platform.InsertUnicode(ctx, want, text); e != nil {
 		return CopyRequired(e)

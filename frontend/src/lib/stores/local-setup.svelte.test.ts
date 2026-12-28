@@ -723,4 +723,38 @@ describe("local model choices", () => {
     ).toEqual([]);
     expect(localSetupOptions([provider], "cleanup")).toEqual([]);
   });
+
+  it("leads with the model already set up, and keeps how it starts", () => {
+    const own = { ...provider.models![0], id: "own-choice", recommended: false };
+    const extended = { ...provider, models: [...provider.models!, own] };
+    const rowFor = (model: string) =>
+      ({
+        instance: {
+          id: provider.id,
+          name: provider.name,
+          provider: provider.id,
+          model,
+          autoStart: false,
+        },
+        status: { state: "installed", backend: "cpu", models: [] },
+      }) as unknown as InstanceStatus;
+    const row = rowFor(own.id);
+    const options = localSetupOptions([extended], "voice", [row]);
+    expect(options.map((option) => option.model.id)).toEqual([
+      "own-choice",
+      "base",
+      "large-v3-turbo",
+    ]);
+    expect(options.map((option) => option.recommended)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(localSetupPlan(options[0], [row], null).autoStart).toBe(false);
+    expect(localSetupPlan(options[1], [], null).autoStart).toBe(true);
+    // One that is already on the list is not repeated.
+    expect(
+      localSetupOptions([extended], "voice", [rowFor("base")]),
+    ).toHaveLength(2);
+  });
 });
