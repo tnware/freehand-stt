@@ -43,13 +43,15 @@ func New(capture audio.Capture, platform insertion.Platform, client *inference.C
 	}
 }
 
-func (r *testRecorder) Start() error                           { return r.start(RecordingToggle) }
-func (r *testRecorder) StartWithMode(mode RecordingMode) error { return r.start(mode) }
-func (r *testRecorder) Stop() error                            { return r.stopCurrent() }
-func (r *testRecorder) Cancel() error                          { return r.cancelRecording() }
-func (r *testRecorder) CopyPending() error                     { return r.copyPending() }
-func (r *testRecorder) Status() Status                         { return r.currentStatus() }
-func (r *testRecorder) History() []history.HistoryEntry        { return r.history.Entries() }
+func (r *testRecorder) Start() error { return r.StartWithMode(RecordingToggle) }
+func (r *testRecorder) StartWithMode(mode RecordingMode) error {
+	return r.startWithAttempt(mode, r.prepareStart())
+}
+func (r *testRecorder) Stop() error                     { return r.stopCurrent() }
+func (r *testRecorder) Cancel() error                   { return r.cancelRecording() }
+func (r *testRecorder) CopyPending() error              { return r.copyPending() }
+func (r *testRecorder) Status() Status                  { return r.currentStatus() }
+func (r *testRecorder) History() []history.HistoryEntry { return r.history.Entries() }
 
 func (r *testRecorder) SetLogger(logger *slog.Logger) { r.logger = logger }
 

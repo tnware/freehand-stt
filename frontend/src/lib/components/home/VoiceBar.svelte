@@ -194,7 +194,6 @@
         {#if recording}
           <div class="min-w-0 flex-1">
             <Waveform
-              active
               quiet={status.vadState === VADState.VADSilence}
               history={levels.history}
             />

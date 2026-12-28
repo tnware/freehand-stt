@@ -4,52 +4,34 @@
   import FileAudioIcon from "@lucide/svelte/icons/file-audio";
   import Volume2Icon from "@lucide/svelte/icons/volume-2";
   import PaneHeader from "./PaneHeader.svelte";
-  import { MediaQuery } from "svelte/reactivity";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import SidebarContribution from "$lib/components/shell/SidebarContribution.svelte";
   import { SETTINGS_NAVIGATION, type SettingsSectionID } from "$lib/navigation";
-  import { TASK_CONNECTION_NAVIGATION } from "$lib/shell-navigation.svelte";
-  import type { ConnectionManagerRequest } from "$bindings/windowing";
+  import {
+    SERVER_NAVIGATION,
+    type ConnectionManagerRequest,
+  } from "$lib/shell-navigation.svelte";
   import { Purpose } from "$bindings/savedconnection";
-  import PlaybackBar from "$lib/components/home/PlaybackBar.svelte";
   import CurrentResult from "$lib/components/home/CurrentResult.svelte";
-  import WorkspaceSplit from "./WorkspaceSplit.svelte";
   import VoiceBar from "./VoiceBar.svelte";
   import WorkflowSettingsButton from "./WorkflowSettingsButton.svelte";
-  import RuntimeOutputDrawer from "$lib/components/runtimes/RuntimeOutputDrawer.svelte";
-  import ConnectionDiagnostics from "$lib/components/settings/ConnectionDiagnostics.svelte";
-  import { Button } from "$lib/components/ui/button";
   import VoiceTranscriptionSettings from "./VoiceTranscriptionSettings.svelte";
-  import QuickSettings from "$lib/components/home/QuickSettings.svelte";
+  import FileSetupControls from "./FileSetupControls.svelte";
   import LocalSetup from "$lib/components/runtimes/LocalSetup.svelte";
   import ServerSetupCard from "$lib/components/settings/ServerSetupCard.svelte";
   import { localSetupOptions } from "$lib/utils/localSetupPlan";
   import ReadinessPanel from "$lib/components/home/ReadinessPanel.svelte";
   import FileBar from "./FileBar.svelte";
   import TurnOnHistory from "$lib/components/history/TurnOnHistory.svelte";
-  import HistoryPanel from "$lib/components/home/HistoryPanel.svelte";
-  import Notifications from "$lib/components/shell/Notifications.svelte";
   import WorkflowSidebar from "./WorkflowSidebar.svelte";
   import TextToSpeech from "$lib/components/home/TextToSpeech.svelte";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import type { Session } from "$lib/stores/session.svelte";
-  import type { Message } from "$lib/utils/messages";
   import { isFailure, outcomeNote, statusMessage } from "$lib/utils/status";
   import { reusableConnection } from "$lib/utils/connectionSetup";
   import { runtimeWorkflowTargets } from "$lib/utils/runtimeWorkflowUse";
   import { appReadiness, readinessVisible } from "$lib/utils/readiness";
-  import { runtimePresentation } from "$lib/utils/managedRuntime";
-  import { taskConnectionDetails } from "$lib/utils/connection";
-  import {
-    managedVoiceAvailability,
-    manualVoiceAvailability,
-  } from "$lib/utils/voiceCaptureAvailability";
-  import {
-    FileTranscriptionPhase,
-    State,
-    TTSPhase,
-    TTSSource,
-  } from "$lib/state";
+  import { FileTranscriptionPhase, TTSPhase, TTSSource } from "$lib/state";
 
   let {
     session,
@@ -60,12 +42,9 @@
     inputMode = $bindable("voice"),
     onOpenHistorySettings,
     onOpenServerSettings,
-    onOpenProcessingSettings,
     onOpenAudioSettings,
     onOpenShortcutSettings,
     onOpenSpeechSettings,
-    onOpenGeneralSettings,
-    onOpenDeliverySettings = onOpenGeneralSettings,
     onOpenSettingsSection,
     onOpenConnection,
     quickSettingsDisabled = false,
@@ -81,47 +60,28 @@
     inputMode: string;
     onOpenHistorySettings: () => void;
     onOpenServerSettings: () => void;
-    onOpenProcessingSettings: () => void;
     onOpenAudioSettings: () => void;
     onOpenShortcutSettings: () => void;
     onOpenSpeechSettings: () => void;
-    onOpenGeneralSettings: () => void;
-    onOpenDeliverySettings?: () => void;
     /** Navigates the shell to a settings section; there is no second window. */
     onOpenSettingsSection: (section: SettingsSectionID) => void;
     onOpenConnection: (request: ConnectionManagerRequest) => void;
     quickSettingsDisabled?: boolean;
   } = $props();
   const workbench = getWorkbenchLayout();
-  const compact = new MediaQuery("(max-width: 699px)");
-  let taskSettingsOpen = $state(false);
-  let taskSettingsTrigger = $state<HTMLButtonElement | null>(null);
 
   setContext(SETTINGS_NAVIGATION, (section: SettingsSectionID) =>
     onOpenSettingsSection(section),
   );
   setContext(
-    TASK_CONNECTION_NAVIGATION,
+    SERVER_NAVIGATION,
     (request: ConnectionManagerRequest) => {
       if (!quickSettingsDisabled) onOpenConnection(request);
     },
   );
 
-  const fileWorking = $derived(
-    session.files.starting ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionUploading ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionProcessing ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionStreaming ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionCancelling,
-  );
-  const voiceActive = $derived(
-    session.dictation.status.state !== State.Idle &&
-      session.dictation.status.state !== State.Failed,
-  );
+  const fileWorking = $derived(session.fileWorking);
+  const voiceActive = $derived(session.voiceActive);
   const ttsWorking = $derived(
     session.speech.status.phase === TTSPhase.Generating ||
       session.speech.status.phase === TTSPhase.Playing ||
@@ -139,33 +99,9 @@
   );
   const managed = $derived(!!instanceID);
   const runtime = $derived(session.runtime.statusFor(instanceID));
-  const local = $derived(runtimePresentation(runtime?.status));
-  const localModel = $derived(
-    local.selected?.name || runtime?.instance.model || "Local speech",
-  );
-  const voiceConnection = $derived(
-    taskConnectionDetails("voice", session.editor),
-  );
   let connectingServer = $state(false);
   const engineState = $derived(
-    managed
-      ? managedVoiceAvailability(runtime?.status, now, {
-          pending: session.runtime.pendingFor(instanceID),
-          busy: session.runtime.isBusy(instanceID),
-          checking:
-            session.runtime.loading || !session.runtime.providers.length,
-          error:
-            session.runtime.errorFor(instanceID) ||
-            (!runtime ? session.runtime.error : ""),
-        })
-      : null,
-  );
-  const recordingAvailability = $derived(
-    engineState ??
-      manualVoiceAvailability(
-        voiceConnection,
-        session.editor.voiceConnectionChecked,
-      ),
+    managed ? session.localAvailability(instanceID, now) : null,
   );
   function startRuntime() {
     if (instanceID) void session.runtime.run(instanceID, "Start");
@@ -263,8 +199,7 @@
   // With nothing to read yet, capture is the page. It docks above the
   // transcript as soon as there is text or a message to show.
   const stage = $derived(
-    !!workbench &&
-      !showReadiness &&
+    !showReadiness &&
       (inputMode === "voice"
         ? !session.dictation.status.transcript &&
           !session.dictation.previous &&
@@ -283,14 +218,9 @@
       Boolean(readiness?.initialSetup || !readiness?.connectionSelected),
   );
   $effect(() => {
-    if (active && initialSetupVisible && workbench?.tab === "recent")
+    if (active && initialSetupVisible && workbench.tab === "recent")
       return workbench.suppressBottomPanel();
   });
-  const hasHistory = $derived(
-    Boolean(
-      runtimeSettings?.historyEnabled && inputMode !== "tts" && !showReadiness,
-    ),
-  );
   const paneTitle = $derived(
     inputMode === "file"
       ? "Audio file"
@@ -316,92 +246,16 @@
     else if (fileWorking) inputMode = "file";
   });
 
-  const messages = $derived.by(() => {
-    const out: Message[] = [];
-    if (session.messages.info) {
-      out.push({
-        id: "system-info",
-        tone: "info",
-        source: "system",
-        text: session.messages.info,
-        onDismiss: () => session.messages.dismissInfo(),
-      });
-    }
-    const speechFailureVisible =
-      session.speech.status.phase === TTSPhase.Failed &&
-      (session.speech.status.source !== TTSSource.SourceCompose ||
-        inputMode === "tts") &&
-      session.messages.isSpeechFailure(session.speech.status.generation);
-    if (session.messages.error && !speechFailureVisible) {
-      out.push({
-        id: "error",
-        tone: "error",
-        source: "action",
-        text: session.messages.error,
-        onDismiss: () => session.messages.dismissError(),
-      });
-    }
-    if (session.messages.notice) {
-      out.push({
-        id: "notice",
-        tone: "success",
-        source: "action",
-        text: session.messages.notice,
-        onDismiss: () => session.messages.dismissNotice(),
-      });
-    }
-    return out;
-  });
 </script>
-
-<svelte:window
-  onkeydown={(event) => {
-    if (
-      event.key === "Escape" &&
-      !event.defaultPrevented &&
-      !workbench &&
-      compact.current &&
-      taskSettingsOpen
-    ) {
-      taskSettingsOpen = false;
-      taskSettingsTrigger?.focus();
-    }
-  }}
-/>
 
 <main
   class={["home", { onboarding: showReadiness }]}
   aria-label="Freehand workspace"
 >
-  {#if !workbench && compact.current && session.editor.draft && (inputMode === "tts" || !readiness?.initialSetup)}
-    <div class="flex shrink-0 items-center border-b border-hairline px-3 py-1">
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-expanded={taskSettingsOpen}
-        bind:ref={taskSettingsTrigger}
-        onclick={() => (taskSettingsOpen = !taskSettingsOpen)}
-        >Task settings</Button
-      >
-      <span class="ml-auto text-xs text-muted-foreground">{paneTitle}</span>
-    </div>
-  {/if}
-  <div class={["workspace", { fallback: !workbench }]}>
-    {#if !workbench && compact.current && taskSettingsOpen}<button
-        type="button"
-        class="settings-backdrop"
-        aria-label="Close task settings"
-        onclick={() => (taskSettingsOpen = false)}
-      ></button>{/if}
-    {#if session.editor.draft && (workbench || !compact.current || taskSettingsOpen) && (inputMode === "tts" || openSection || !readiness?.initialSetup)}
-      {const workflowSection =
-        $derived(inputMode === "file"
-          ? "server"
-          : inputMode === "tts"
-            ? "speech"
-            : "voice-transcription")}
+  <div class="workspace">
+    {#if session.editor.draft && (inputMode === "tts" || openSection || !readiness?.initialSetup)}
       <SidebarContribution id="workflow">
-        <div class={workbench ? "workflow-sidebar-shell" : "contents"}>
+        <div class="workflow-sidebar-shell">
           <WorkflowSidebar
             {session}
             workflow={inputMode === "file"
@@ -429,7 +283,7 @@
             : MicIcon}
       >
         {#snippet actions()}
-          {#if !workbench?.primaryVisible}<WorkflowSettingsButton
+          {#if !workbench.primaryVisible}<WorkflowSettingsButton
               label={inputMode === "file"
                 ? "Audio file settings"
                 : inputMode === "tts"
@@ -453,7 +307,7 @@
             status={session.dictation.status}
             {now}
             busy={fileWorking}
-            availability={recordingAvailability}
+            availability={session.voiceAvailability(now)}
             onStartRuntime={startRuntime}
             onCheckConnection={() =>
               session.editor.testAppliedConnection(Purpose.Voice)}
@@ -505,25 +359,6 @@
           />
         </div>
       {/if}
-      {#if messages.length}<Notifications
-          {messages}
-          abovePlayback={inputMode === "tts"}
-        />{/if}
-      {#if !workbench && session.speech.status.source !== TTSSource.SourceCompose && session.speech.status.phase !== TTSPhase.Idle && session.speech.status.phase !== TTSPhase.Cancelled}
-        <PlaybackBar
-          status={session.speech.status}
-          onPause={() => session.speech.pauseTTS()}
-          onResume={() => session.speech.resumeTTS()}
-          onRestart={() => session.speech.restartTTS()}
-          onSeek={(request) => session.speech.seekTTS(request)}
-          seeking={session.speech.seeking}
-          saving={session.speech.saving}
-          onStop={() => session.speech.stopTTS()}
-          onSave={() => session.speech.saveTTSAudio()}
-          onClear={() => session.speech.clearTTSAudio()}
-          onOpenSettings={onOpenSpeechSettings}
-        />
-      {/if}
       {#if inputMode === "tts" && session.editor.draft}
         <TextToSpeech
           showSettings={false}
@@ -554,52 +389,7 @@
           optionsDisabled={session.editor.saving || session.editor.dirty}
         ></TextToSpeech>
       {:else}
-        <WorkspaceSplit
-          {hasHistory}
-          panelAvailable={!initialSetupVisible}
-          fill={!stage}
-          historyCount={session.history.entries.length}
-          working={voiceActive || fileWorking}
-        >
-          {#snippet output()}
-            {#if active}<RuntimeOutputDrawer {instanceID} />{/if}
-          {/snippet}
-          {#snippet diagnostics()}
-            <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-              {#if inputMode === "file" ? session.editor.connection : session.editor.currentVoiceConnection}
-                <ConnectionDiagnostics
-                  result={(inputMode === "file"
-                    ? session.editor.connection
-                    : session.editor.currentVoiceConnection)!}
-                  busy={inputMode === "file"
-                    ? session.editor.sttConnectionTesting
-                    : session.editor.voiceConnectionTesting}
-                  onCheck={() =>
-                    session.editor.testAppliedConnection(
-                      inputMode === "file"
-                        ? Purpose.Transcription
-                        : Purpose.Voice,
-                    )}
-                />
-              {:else}
-                <p class="text-[13px] text-muted-foreground">
-                  No endpoint check has run for this workflow yet.
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={quickSettingsDisabled || session.editor.saving}
-                  onclick={() =>
-                    session.editor.testAppliedConnection(
-                      inputMode === "file"
-                        ? Purpose.Transcription
-                        : Purpose.Voice,
-                    )}>Check connection</Button
-                >
-              {/if}
-            </div>
-          {/snippet}
-          {#snippet result()}
+        <div class={["flex min-h-0 flex-col", stage ? "shrink-0" : "flex-1"]}>
             <div class="task-main">
               {#if session.editor.draft && inputMode !== "tts" && !stage && (!showReadiness || (inputMode === "file" ? session.files.status.transcript : session.dictation.status.transcript))}
                 <CurrentResult
@@ -697,7 +487,6 @@
                     local={localAvailability}
                     settingUp={session.localSetup.phase !== "idle"}
                     bind:connecting={connectingServer}
-                    embedded
                     {reuse}
                     onReuse={() =>
                       void session.editor.reuseConnection(reusePurpose)}
@@ -754,7 +543,6 @@
                     {#snippet serverControls()}
                       {#if inputMode === "voice"}
                         <VoiceTranscriptionSettings
-                          setup
                           runtime={session.runtime}
                           onManageRuntime={openLocalRuntime}
                           editor={session.editor}
@@ -764,64 +552,19 @@
                           onAddConnection={addConnection}
                         />
                       {:else}
-                        <QuickSettings
-                          runtime={session.runtime}
-                          onManageRuntime={openLocalRuntime}
-                          onEnterTranscription={() =>
-                            void session.editor.ensureConnectionMetadata(
-                              Purpose.Transcription,
-                              true,
-                            )}
-                          sttMetadataStatus={session.editor.connectionMetadataStatus(
-                            Purpose.Transcription,
-                          )}
-                          showCleanup={false}
+                        <FileSetupControls
+                          editor={session.editor}
                           settings={runtimeSettings!}
-                          processingProfiles={session.editor.processingProfiles}
-                          connection={session.editor.connection}
-                          processingConnection={session.editor
-                            .processingConnection}
-                          sttStale={session.editor.sttConnectionStale ||
-                            session.editor.connectionResultStale(
-                              Purpose.Transcription,
-                              runtimeSettings,
-                            )}
-                          processingStale={session.editor
-                            .processingConnectionStale ||
-                            session.editor.connectionResultStale(
-                              Purpose.Cleanup,
-                              runtimeSettings,
-                            )}
-                          pending={session.editor.quickSettingsPending}
-                          savedField={session.editor.quickSettingsSaved}
-                          failedField={session.editor.quickSettingsFailed}
-                          sttTesting={session.editor.sttConnectionTesting}
-                          processingTesting={session.editor
-                            .processingConnectionTesting}
-                          onAddConnection={addConnection}
-                          onChangeConnection={(change) =>
-                            session.editor.changeConnection(change)}
-                          onUpdate={(patch, field) =>
-                            session.editor.updateQuickSettings(patch, field)}
-                          onTestConnection={() =>
-                            session.editor.testConnection(
-                              session.editor.applied,
-                              "",
-                            )}
-                          onTestProcessingConnection={() =>
-                            session.editor.testPostProcessingConnection(
-                              session.editor.applied,
-                              "",
-                            )}
+                          runtime={session.runtime}
                           disabled={quickSettingsDisabled ||
                             session.editor.saving}
-                          {onOpenServerSettings}
-                          {onOpenProcessingSettings}
+                          onManageRuntime={openLocalRuntime}
+                          onAddConnection={addConnection}
                         />
                       {/if}
                     {/snippet}
                   </ReadinessPanel>
-                {:else if !runtimeSettings?.historyEnabled && !(workbench?.bottomVisible && workbench.tab === "recent")}
+                {:else if !runtimeSettings?.historyEnabled && !(workbench.bottomVisible && workbench.tab === "recent")}
                   <div class="history-note">
                     <span>History is off. Only the latest result is kept.</span>
                     <TurnOnHistory
@@ -850,48 +593,7 @@
                 </div>
               {/if}
             </div>
-          {/snippet}
-          {#snippet history()}
-            <aside class="history-sidebar" aria-label="Recent history">
-              <div class="history-area">
-                <HistoryPanel
-                  enabled={session.editor.applied?.historyEnabled ?? false}
-                  entries={session.history.entries}
-                  fileStatus={session.files.status}
-                  fileHistoryGeneration={session.files.historyGeneration}
-                  editor={session.editor}
-                  onOpenSettings={onOpenHistorySettings}
-                  onCopy={(id) => session.history.copyHistoryEntry(id)}
-                  onCopyVersion={(id, version) =>
-                    session.history.copyHistoryEntryVersion(id, version)}
-                  onDelete={(id) => session.history.deleteHistoryEntry(id)}
-                  onCopyFile={() => session.files.copyFileTranscript()}
-                  ttsEnabled={runtimeSettings?.textToSpeech.enabled ?? false}
-                  ttsAvailable={!voiceActive &&
-                    !fileWorking &&
-                    session.speech.canListen}
-                  ttsPending={session.speech.listening ?? undefined}
-                  ttsStatus={session.speech.status}
-                  onListen={(id, version) =>
-                    session.speech.listenHistoryEntry(id, version)}
-                  onListenFile={() => session.speech.listenFileTranscript()}
-                  onPauseTTS={() => session.speech.pauseTTS()}
-                  onResumeTTS={() => session.speech.resumeTTS()}
-                  onRestartTTS={() => session.speech.restartTTS()}
-                  onSeekTTS={(request) => session.speech.seekTTS(request)}
-                  seeking={session.speech.seeking}
-                  saving={session.speech.saving}
-                  onStopTTS={() => session.speech.stopTTS()}
-                  onSaveTTS={() => session.speech.saveTTSAudio()}
-                  onClearTTS={() => session.speech.clearTTSAudio()}
-                  ttsWorkspaceVisible={inputMode === "tts"}
-                  collapsible={false}
-                  playbackVisibleElsewhere
-                />
-              </div>
-            </aside>
-          {/snippet}
-        </WorkspaceSplit>
+        </div>
       {/if}
     </div>
   </div>
@@ -953,22 +655,6 @@
     overflow: hidden;
     background: transparent;
   }
-  .history-sidebar {
-    height: 100%;
-    display: flex;
-    min-width: 0;
-    min-height: 0;
-    flex-direction: column;
-    overflow: hidden;
-    background: transparent;
-  }
-  .history-area {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    flex: 1;
-    overflow: hidden;
-  }
   .onboarding .task-main {
     overflow-y: auto;
   }
@@ -987,21 +673,5 @@
     align-items: center;
     gap: 0.5rem;
     padding-block: 0;
-  }
-  @container (max-width: 699px) {
-    .workspace.fallback :global(.workflow-settings) {
-      position: absolute;
-      inset: 0 auto 0 0;
-      z-index: 46;
-      width: min(280px, 85%);
-      background: var(--background);
-      box-shadow: 8px 0 24px #0003;
-    }
-  }
-  .settings-backdrop {
-    position: absolute;
-    inset: 0 0 0 min(280px, 85%);
-    z-index: 45;
-    background: #0005;
   }
 </style>

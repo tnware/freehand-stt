@@ -301,7 +301,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 	details.Processing.DeliveredCharacters = utf8.RuneCountInString(text)
 	if historyID == 0 {
 		history.FinalizeDetails(&details, completedAt, limit)
-		historyID = c.history.Begin(text, outcome, false, completedAt, details)
+		c.history.Begin(text, outcome, false, completedAt, details)
 	} else {
 		c.history.Finalize(historyID, outcome, details, completedAt, limit)
 	}

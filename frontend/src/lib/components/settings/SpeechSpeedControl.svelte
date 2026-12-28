@@ -6,14 +6,12 @@
     value,
     supported,
     disabled = false,
-    compact = false,
     onChange,
   }: {
     id: string;
     value: number;
     supported: boolean;
     disabled?: boolean;
-    compact?: boolean;
     onChange: (speed: number) => boolean | Promise<boolean>;
   } = $props();
   let pending = $state(false);

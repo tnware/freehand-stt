@@ -16,12 +16,10 @@
   let {
     processor,
     profile,
-    disabled = false,
     onChange,
   }: {
     processor: ProcessorSettings;
     profile: ProfileDescriptor;
-    disabled?: boolean;
     onChange: (patch: S1MiniPatch) => void | Promise<void>;
   } = $props();
 
@@ -33,7 +31,6 @@
       {processor}
       {profile}
       idPrefix="settings-s1-mini"
-      {disabled}
       {onChange}
     />
   <p class="form-note">
@@ -42,7 +39,7 @@
   </p>
     <Disclosure title="S1-mini request details">
       <Field.Group class="gap-4">
-        <Field.Field data-disabled={disabled}>
+        <Field.Field>
           <div class="flex items-center justify-between gap-3">
             <Field.Label for="s1-mini-system-instruction"
               >Built-in system instruction</Field.Label

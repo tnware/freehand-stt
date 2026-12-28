@@ -7,7 +7,6 @@
     dot = false,
     pulse = false,
     children,
-    class: className,
   }: {
     tone?:
       | "neutral"
@@ -19,7 +18,6 @@
     dot?: boolean;
     pulse?: boolean;
     children: Snippet;
-    class?: string;
   } = $props();
 
   const tones = {
@@ -41,7 +39,6 @@
   class={cn(
     "inline-flex max-w-full items-center gap-1.5 rounded-sm border px-1.5 py-0.5 text-xs font-medium leading-4",
     tones[tone],
-    className,
   )}
 >
   {#if dot}<span

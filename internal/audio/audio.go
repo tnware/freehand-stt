@@ -11,7 +11,6 @@ const SampleRate = 16000
 const MaxSingleRequestDurationSeconds = 262
 const MaxSegmentedRecordingDurationSeconds = 3600
 
-var ErrDurationLimit = errors.New("maximum recording duration reached")
 var ErrDeviceInterrupted = errors.New("device was removed or stopped unexpectedly")
 
 type Device struct {

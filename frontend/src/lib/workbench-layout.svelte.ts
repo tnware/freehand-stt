@@ -115,6 +115,9 @@ export class WorkbenchLayout {
 export function provideWorkbenchLayout(layout: WorkbenchLayout) {
   setContext(key, layout);
 }
-export function getWorkbenchLayout(): WorkbenchLayout | undefined {
-  return getContext(key);
+/** Only the main window has a workbench; its pages all render inside it. */
+export function getWorkbenchLayout(): WorkbenchLayout {
+  const layout = getContext<WorkbenchLayout | undefined>(key);
+  if (!layout) throw new Error("the workbench layout is missing");
+  return layout;
 }

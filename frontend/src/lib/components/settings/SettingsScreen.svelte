@@ -2,9 +2,7 @@
   import { cleanupDelaysTyping } from "$lib/utils/liveDictation";
   import LocalSetup from "$lib/components/runtimes/LocalSetup.svelte";
   import ServerSetupCard from "./ServerSetupCard.svelte";
-  import { Role } from "$bindings/compatibility";
-  import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
-  import { SETTINGS_NAVIGATION, SETTINGS_SECTIONS } from "$lib/navigation";
+  import { SETTINGS_NAVIGATION } from "$lib/navigation";
   import VocabularySection from "./sections/VocabularySection.svelte";
   import { setContext, tick, untrack } from "svelte";
   import {
@@ -12,7 +10,6 @@
     type SettingsValidationContext,
   } from "$lib/utils/settingsValidation";
   import PendingChangesDialog from "./PendingChangesDialog.svelte";
-  import * as WindowingService from "$bindings/windowing/service";
   import SavedConnectionPicker from "$lib/components/settings/SavedConnectionPicker.svelte";
   import { Purpose } from "$bindings/savedconnection";
   import { localSetupOptions } from "$lib/utils/localSetupPlan";
@@ -20,7 +17,6 @@
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { Button } from "$lib/components/ui/button";
   import { Skeleton } from "$lib/components/ui/skeleton";
-  import Notifications from "$lib/components/shell/Notifications.svelte";
   import PaneHeader from "$lib/components/home/PaneHeader.svelte";
   import SettingsNav from "$lib/components/settings/SettingsNav.svelte";
   import VoiceTranscriptionSettings from "$lib/components/home/VoiceTranscriptionSettings.svelte";
@@ -34,37 +30,29 @@
   import SpeechSection from "$lib/components/settings/sections/SpeechSection.svelte";
   import { sectionByID } from "$lib/navigation";
   import type { SettingsSectionID } from "$lib/navigation";
+  import type { ConnectionManagerRequest } from "$lib/shell-navigation.svelte";
   import type { Session } from "$lib/stores/session.svelte";
-  import { State, FileTranscriptionPhase, type Settings } from "$lib/state";
-  import type { Message } from "$lib/utils/messages";
+  import { State, type Settings } from "$lib/state";
   import { shortcutCapture } from "$lib/stores/shortcutCapture.svelte";
 
   let {
     session = $bindable(),
-    visible = true,
     active = $bindable(),
     inspector = false,
     searchAllSettings = false,
     sections,
     onRevealSection,
-    navigationRef = $bindable(null),
     onClose,
     onOpenRuntimes = onClose,
     onSaved = () => {},
     saveReturnsToTask = false,
-    decisionOpen = false,
     onNavigate,
-    onOpenConnection = (request) => {
-      void WindowingService.OpenConnectionManager(request).catch((cause) =>
-        session.messages.fail(cause),
-      );
-    },
+    onOpenConnection,
     overlayPreviewing,
     onStartOverlayPreview,
     onStopOverlayPreview,
   }: {
     session: Session;
-    visible?: boolean;
     active: SettingsSectionID;
     /** Render contextual configuration beside the workflow list. */
     inspector?: boolean;
@@ -72,18 +60,14 @@
     sections?: SettingsSectionID[];
     /** Reveal an out-of-scope validation target without discarding this draft. */
     onRevealSection?: (section: SettingsSectionID) => void;
-    navigationRef?: HTMLElement | null;
     onClose: () => void;
     /** Leaves configuration for the runtime pane on the rail. */
     onOpenRuntimes?: () => void;
     /** `finished` is true when this save gave the workflow its first model. */
     onSaved?: (finished: boolean) => void;
     saveReturnsToTask?: boolean;
-    decisionOpen?: boolean;
     onNavigate?: (section: SettingsSectionID) => void;
-    onOpenConnection?: (
-      request: import("$bindings/windowing").ConnectionManagerRequest,
-    ) => void;
+    onOpenConnection: (request: ConnectionManagerRequest) => void;
     overlayPreviewing: boolean;
     onStartOverlayPreview: () => void;
     onStopOverlayPreview: () => void;
@@ -91,8 +75,6 @@
 
   /** Terms are separated by newlines or commas. */
   const SPLIT_TERMS = /[\r\n,]/;
-  const uid = $props.id();
-  const workbench = getWorkbenchLayout();
   function sectionLabel(id: SettingsSectionID) {
     if (!inspector) return sectionByID(id).label;
     // Match the names the workflow list gives these pages.
@@ -128,16 +110,6 @@
   // Quick controls save the confirmed snapshot and replace the draft on ack.
   // Keep every detailed editor read-only until that transaction has settled.
   const editingDisabled = $derived(session.editor.saving || quickSavePending);
-  const speechWorkBusy = $derived(
-    ![State.Idle, State.Failed].includes(session.dictation.status.state) ||
-      session.files.starting ||
-      [
-        FileTranscriptionPhase.FileTranscriptionUploading,
-        FileTranscriptionPhase.FileTranscriptionProcessing,
-        FileTranscriptionPhase.FileTranscriptionStreaming,
-        FileTranscriptionPhase.FileTranscriptionCancelling,
-      ].includes(session.files.status.phase),
-  );
   const workflowPurpose = $derived(
     active === "voice-transcription"
       ? Purpose.Voice
@@ -181,7 +153,7 @@
         : "",
   );
   $effect(() => {
-    if (!visible || !modelFieldID || editingDisabled) return;
+    if (!modelFieldID || editingDisabled) return;
     if (!untrack(() => modelMissing(session.editor.applied))) return;
     const id = modelFieldID;
     void tick().then(() => {
@@ -198,7 +170,7 @@
     const id =
       purpose && session.editor.applied?.savedConnections.selected?.[purpose];
     const checking = purpose && session.editor.connectionMetadataBusy(purpose);
-    if (visible && purpose && id && !checking)
+    if (purpose && id && !checking)
       untrack(() => {
         void session.editor.ensureConnectionMetadata(purpose);
       });
@@ -226,10 +198,10 @@
     const issue = session.editor.validationIssue;
     if (!issue || session.editor.connectionDraft) return;
     pendingConnectionAction = null;
-    if (!visible || (sections && !sections.includes(issue.section))) {
+    if (sections && !sections.includes(issue.section)) {
       onRevealSection?.(issue.section);
       await tick();
-      if (!visible || session.editor.connectionDraft) return;
+      if (session.editor.connectionDraft) return;
     }
     active = issue.section;
     await tick();
@@ -273,7 +245,7 @@
     `${active}/${active === "connections" ? (session.editor.connectionDraft?.id ?? "list") : "section"}`,
   );
   $effect(() => {
-    if (visible && contentKey)
+    if (contentKey)
       contentPane?.scrollTo({ top: 0, left: 0, behavior: "instant" });
   });
   let pendingConnectionAction = $state<(() => void) | null>(null);
@@ -304,9 +276,6 @@
     pendingConnectionAction = null;
     action?.();
   }
-  $effect(() => {
-    if (!visible) pendingConnectionAction = null;
-  });
   setContext(SETTINGS_NAVIGATION, selectSection);
   function browseConnections() {
     withSavedSettings(() => {
@@ -342,39 +311,6 @@
     } else await revealValidationIssue();
   }
 
-  // Settings has no transport to state its own progress, so the channel carries
-  // both outcomes of whatever you just pressed.
-  const messages = $derived.by(() => {
-    const out: Message[] = [];
-    if (session.messages.info) {
-      out.push({
-        id: "system-info",
-        tone: "info",
-        source: "system",
-        text: session.messages.info,
-        onDismiss: () => session.messages.dismissInfo(),
-      });
-    }
-    if (session.messages.error) {
-      out.push({
-        id: "error",
-        tone: "error",
-        source: "action",
-        text: session.messages.error,
-        onDismiss: () => session.messages.dismissError(),
-      });
-    }
-    if (session.messages.notice) {
-      out.push({
-        id: "notice",
-        tone: "success",
-        source: "action",
-        text: session.messages.notice,
-        onDismiss: () => session.messages.dismissNotice(),
-      });
-    }
-    return out;
-  });
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -388,7 +324,6 @@
       {active}
       {sections}
       onSelect={selectSection}
-      bind:navigationRef
       invalidSection={session.editor.validationIssue?.section}
     />{/if}
 
@@ -423,9 +358,6 @@
             ? sectionTitle
             : `${sectionTitle} settings`}
         </h2>
-        {#if messages.length && pendingConnectionAction === null && !decisionOpen}<Notifications
-            {messages}
-          />{/if}
         {#if session.editor.validationIssue}
           <div
             class={issueAtField

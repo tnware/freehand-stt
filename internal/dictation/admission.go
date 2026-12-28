@@ -14,12 +14,6 @@ import (
 	"go.tnw.sh/freehand/realtime"
 )
 
-// Start begins a toggle-controlled recording. Native hold-to-talk starts use
-// StartWithMode so releasing the key remains their sole automatic boundary.
-func (c *recorder) start(mode RecordingMode) error {
-	return c.startWithMode(mode)
-}
-
 type startAttempt struct {
 	epoch      uint64
 	generation uint64
@@ -30,10 +24,6 @@ func (c *recorder) prepareStart() startAttempt {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return startAttempt{epoch: c.cancelEpoch, generation: c.status.Generation}
-}
-
-func (c *recorder) startWithMode(mode RecordingMode) error {
-	return c.startWithAttempt(mode, c.prepareStart())
 }
 
 func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) error {

@@ -71,7 +71,6 @@ type Status struct {
 	AutoStopDurationMilliseconds int           `json:"autoStopDurationMilliseconds,omitempty"`
 }
 
-func (c *recorder) snapshotLocked() Status { return c.status }
 func (c *recorder) publish(s Status) {
 	if c.closed.Load() {
 		return

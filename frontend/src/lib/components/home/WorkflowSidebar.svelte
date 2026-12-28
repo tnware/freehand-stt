@@ -13,7 +13,6 @@
   } from "$lib/utils/managedRuntime";
   import type { Session } from "$lib/stores/session.svelte";
   import { Purpose } from "$bindings/savedconnection";
-  import { FileTranscriptionPhase } from "$lib/state";
 
   let {
     session,
@@ -92,21 +91,6 @@
   const serverLoaded = $derived(
     !!backend?.capabilities.serverLoadedModel &&
       !(workflow === "voice" && backend?.capabilities.realtime),
-  );
-  const engine = $derived(
-    managed
-      ? session.runtime.providers.find(
-          (provider) => provider.id === instance?.instance.provider,
-        )?.name || "Local model"
-      : backend?.label || "Server",
-  );
-  const fileWorking = $derived(
-    [
-      FileTranscriptionPhase.FileTranscriptionUploading,
-      FileTranscriptionPhase.FileTranscriptionProcessing,
-      FileTranscriptionPhase.FileTranscriptionStreaming,
-      FileTranscriptionPhase.FileTranscriptionCancelling,
-    ].includes(session.files.status.phase),
   );
   const controlsDisabled = $derived(
     disabled ||
@@ -295,13 +279,13 @@
                 if (
                   !controlsDisabled &&
                   !session.files.selectionBusy &&
-                  !fileWorking
+                  !session.fileWorking
                 )
                   session.files.streamingPreferred = next;
               }}
               disabled={controlsDisabled ||
                 session.files.selectionBusy ||
-                fileWorking ||
+                session.fileWorking ||
                 session.files.labelSpeakers ||
                 session.files.status.streamingUnavailable}
               aria-label="Stream partial results"

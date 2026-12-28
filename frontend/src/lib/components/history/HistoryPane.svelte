@@ -2,9 +2,6 @@
   import EmptyState from "$lib/components/common/EmptyState.svelte";
   import PaneHeader from "$lib/components/home/PaneHeader.svelte";
   import HistoryIcon from "@lucide/svelte/icons/history";
-  import Notifications from "$lib/components/shell/Notifications.svelte";
-  import type { Message } from "$lib/utils/messages";
-  import PlaybackBar from "$lib/components/home/PlaybackBar.svelte";
   import HistoryList from "./HistoryList.svelte";
   import HistoryDetails from "./HistoryDetails.svelte";
   import SidebarContribution from "$lib/components/shell/SidebarContribution.svelte";
@@ -14,7 +11,6 @@
   import HistorySidebar from "./HistorySidebar.svelte";
   import { Button } from "$lib/components/ui/button";
   import type { Session } from "$lib/stores/session.svelte";
-  import { FileTranscriptionPhase, State, TTSPhase } from "$lib/state";
   import {
     filterHistoryEntries,
     selectedHistoryEntry,
@@ -42,60 +38,9 @@
   const filtered = $derived(Boolean(query.trim()) || source !== "all");
   let view = $state<"transcript" | "details">("transcript");
 
-  const voiceActive = $derived(
-    session.dictation.status.state !== State.Idle &&
-      session.dictation.status.state !== State.Failed,
-  );
-  const fileWorking = $derived(
-    session.files.starting ||
-      [
-        FileTranscriptionPhase.FileTranscriptionUploading,
-        FileTranscriptionPhase.FileTranscriptionProcessing,
-        FileTranscriptionPhase.FileTranscriptionStreaming,
-        FileTranscriptionPhase.FileTranscriptionCancelling,
-      ].includes(session.files.status.phase),
-  );
-  const showPlayback = $derived(
-    session.speech.status.phase !== TTSPhase.Idle &&
-      session.speech.status.phase !== TTSPhase.Cancelled,
-  );
-
-  const messages = $derived.by(() => {
-    const out: Message[] = [];
-    if (session.messages.info)
-      out.push({
-        id: "system-info",
-        tone: "info",
-        source: "system",
-        text: session.messages.info,
-        onDismiss: () => session.messages.dismissInfo(),
-      });
-    const speechFailureVisible =
-      showPlayback &&
-      session.speech.status.phase === TTSPhase.Failed &&
-      session.messages.isSpeechFailure(session.speech.status.generation);
-    if (session.messages.error && !speechFailureVisible)
-      out.push({
-        id: "error",
-        tone: "error",
-        source: "action",
-        text: session.messages.error,
-        onDismiss: () => session.messages.dismissError(),
-      });
-    if (session.messages.notice)
-      out.push({
-        id: "notice",
-        tone: "success",
-        source: "action",
-        text: session.messages.notice,
-        onDismiss: () => session.messages.dismissNotice(),
-      });
-    return out;
-  });
-
   function choose(id: number) {
     selectedID = id;
-    if (layout?.compact.current) {
+    if (layout.compact.current) {
       layout.compactPrimaryOpen = false;
       document
         .querySelector<HTMLButtonElement>(
@@ -189,8 +134,8 @@
                 session.history.copyHistoryEntryVersion(id, version)}
               onDelete={(id) => session.history.deleteHistoryEntry(id)}
               ttsEnabled={settings?.textToSpeech.enabled ?? false}
-              ttsAvailable={!voiceActive &&
-                !fileWorking &&
+              ttsAvailable={!session.voiceActive &&
+                !session.fileWorking &&
                 session.speech.canListen}
               ttsPending={session.speech.listening ?? undefined}
               ttsStatus={session.speech.status}
@@ -234,30 +179,6 @@
           />
         </div>
       {/if}
-
-      {#if showPlayback && !layout}
-        <div class="shrink-0 border-t border-hairline">
-          <PlaybackBar
-            embedded
-            status={session.speech.status}
-            onPause={() => session.speech.pauseTTS()}
-            onResume={() => session.speech.resumeTTS()}
-            onRestart={() => session.speech.restartTTS()}
-            onSeek={(request) => session.speech.seekTTS(request)}
-            seeking={session.speech.seeking}
-            saving={session.speech.saving}
-            onStop={() => session.speech.stopTTS()}
-            onSave={() => session.speech.saveTTSAudio()}
-            onClear={() => session.speech.clearTTSAudio()}
-          />
-        </div>
-      {/if}
     </section>
   </div>
-
-  {#if messages.length}
-    <div class="relative z-50">
-      <Notifications {messages} abovePlayback={showPlayback} />
-    </div>
-  {/if}
 </div>

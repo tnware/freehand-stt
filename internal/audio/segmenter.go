@@ -60,17 +60,6 @@ type Segmenter struct {
 	autoSilenceFrames int
 }
 
-// NewSegmenter preserves the original silence-splitting defaults for callers
-// that do not need the broader speech policy controls.
-func NewSegmenter(detector VoiceDetector, targetSeconds, silenceMilliseconds int) (*Segmenter, error) {
-	return NewSpeechSegmenter(detector, SpeechSegmenterOptions{
-		TargetSeconds:               targetSeconds,
-		SegmentSilenceMilliseconds:  silenceMilliseconds,
-		ActivitySilenceMilliseconds: silenceMilliseconds,
-		SpeechPaddingMilliseconds:   defaultPreRollMilliseconds,
-	})
-}
-
 func NewSpeechSegmenter(detector VoiceDetector, options SpeechSegmenterOptions) (*Segmenter, error) {
 	if detector == nil {
 		return nil, errors.New("voice detector is required")

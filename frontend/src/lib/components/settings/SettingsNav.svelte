@@ -22,7 +22,6 @@
     counts = {},
     onSelect,
     invalidSection,
-    navigationRef = $bindable(null),
   }: {
     active: SettingsSectionID;
     /** Restrict this navigation and its search to the supplied settings. */
@@ -32,8 +31,8 @@
     counts?: Partial<Record<SettingsSectionID, number>>;
     onSelect: (id: SettingsSectionID) => void;
     invalidSection?: SettingsSectionID;
-    navigationRef?: HTMLElement | null;
   } = $props();
+  let navigationRef = $state<HTMLElement | null>(null);
   const workbench = getWorkbenchLayout();
 
   const groups = SETTINGS_GROUPS;
@@ -53,7 +52,7 @@
   function choose(id: SettingsSectionID) {
     query = "";
     onSelect(id);
-    if (workbench?.compact.current && workbench.compactPrimaryOpen)
+    if (workbench.compact.current && workbench.compactPrimaryOpen)
       workbench.closePrimary();
   }
   function searchKey(event: KeyboardEvent) {
@@ -65,7 +64,7 @@
       event.preventDefault();
       const id = matches[0].id;
       choose(id);
-      if (!workbench?.compact.current)
+      if (!workbench.compact.current)
         queueMicrotask(() =>
           navigationRef
             ?.querySelector<HTMLElement>(`[data-settings-section="${id}"]`)
@@ -85,10 +84,7 @@
   // The selected row uses the same accent wash as workspace navigation.
   const itemClass = (id: SettingsSectionID) =>
     cn(
-      "flex min-h-8 w-full items-center gap-2 border-l-2 text-[13px] transition-colors",
-      workbench
-        ? "justify-start pl-2.5 pr-3"
-        : "justify-center px-0 min-[760px]:justify-start min-[760px]:pl-2.5 min-[760px]:pr-3",
+      "flex min-h-8 w-full items-center justify-start gap-2 border-l-2 pr-3 pl-2.5 text-[13px] transition-colors",
       "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
       id === active
         ? "border-primary bg-accent-wash-strong font-medium text-foreground"
@@ -134,11 +130,9 @@
   <nav
     bind:this={navigationRef}
     aria-label="Settings sections"
-    class="flex min-h-0 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain border-r border-hairline bg-layer-fill pt-0 pb-4 {workbench
-      ? 'h-full w-full px-0'
-      : 'w-14 px-0 min-[760px]:w-[252px]'}"
+    class="flex h-full min-h-0 w-full shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain border-r border-hairline bg-layer-fill pb-4"
   >
-    <div class="shrink-0 {workbench ? 'block' : 'hidden min-[760px]:block'}">
+    <div class="shrink-0">
       <SidebarHeader title="Settings" />
     </div>
     <p id="settings-nav-help" class="sr-only">
@@ -146,9 +140,7 @@
       jump to the first or last section.
     </p>
     <div
-      class="relative mx-3 shrink-0 {workbench
-        ? 'block'
-        : 'hidden min-[760px]:block'}"
+      class="relative mx-3 shrink-0"
     >
       <SearchIcon
         class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -179,9 +171,7 @@
       {#if groupSections.length}
         <div class="flex shrink-0 flex-col">
           <p
-            class="content-kicker px-3 pb-1 {workbench
-              ? 'block'
-              : 'hidden min-[760px]:block'}"
+            class="content-kicker px-3 pb-1"
           >
             {GROUP_LABELS[group]}
           </p>
@@ -202,21 +192,15 @@
             >
               <section.icon class="size-4 shrink-0" />
               <span
-                class="truncate {workbench
-                  ? 'inline'
-                  : 'hidden min-[760px]:inline'}">{section.label}</span
+                class="truncate">{section.label}</span
               >
               {#if counts[section.id] !== undefined}
                 <span
-                  class="figure ml-auto font-mono text-2xs text-ink-quiet {workbench
-                    ? 'inline'
-                    : 'hidden min-[760px]:inline'}">{counts[section.id]}</span
+                  class="figure ml-auto font-mono text-2xs text-ink-quiet">{counts[section.id]}</span
                 >
               {/if}
               {#if section.id === "connections"}<ExternalLinkIcon
-                  class="size-3 text-muted-foreground {workbench
-                    ? 'block'
-                    : 'hidden min-[760px]:block'}"
+                  class="size-3 text-muted-foreground"
                 />{/if}
               {#if invalidSection === section.id}<span
                   class="font-semibold text-destructive"

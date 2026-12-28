@@ -16,7 +16,6 @@ import {
   Purpose,
   type Change,
   type Connection,
-  type Details,
 } from "$bindings/savedconnection";
 import {
   applyModelOptions,
@@ -177,6 +176,8 @@ export class SettingsEditor {
   quickSettingsSaved = $state<QuickSettingsField | null>(null);
   quickSettingsFailed = $state<QuickSettingsField | null>(null);
   devicesBusy = $state(false);
+  /** Before the first list arrives, an empty one says nothing. */
+  devicesListed = $state(false);
   voicesBusy = $state(false);
   #voices = $state<VoicesResult | null>(null);
   #voicesInput = $state("");
@@ -488,12 +489,29 @@ export class SettingsEditor {
     this.devicesBusy = true;
     try {
       const devices = await this.#service.input.ListMicrophones();
-      if (!this.#disposed) this.devices = usableDevices(devices);
+      if (!this.#disposed) {
+        this.devices = usableDevices(devices);
+        this.devicesListed = true;
+      }
     } catch (cause) {
       if (!this.#disposed) this.#messages.fail(cause);
     } finally {
       this.devicesBusy = false;
     }
+  }
+
+  /** The microphone dictation would use is not connected. */
+  get microphoneUnavailable(): boolean {
+    return (
+      this.devicesListed &&
+      !this.devicesBusy &&
+      !!this.applied &&
+      (!this.devices.length ||
+        microphoneMissing(
+          microphoneChoiceFor(this.applied.microphoneID),
+          this.devices,
+        ))
+    );
   }
 
   /**
@@ -503,17 +521,12 @@ export class SettingsEditor {
    */
   async recheckDevices(lost = false): Promise<void> {
     if (this.#disposed || this.devicesBusy || !this.applied) return;
-    const missing =
-      !this.devices.length ||
-      microphoneMissing(
-        microphoneChoiceFor(this.applied.microphoneID),
-        this.devices,
-      );
-    if (!missing && !lost) return;
+    if (this.devicesListed && !this.microphoneUnavailable && !lost) return;
     try {
       const devices = await this.#service.input.ListMicrophones();
       if (!this.#disposed && !this.devicesBusy)
         this.devices = usableDevices(devices);
+      this.devicesListed = true;
     } catch {
       // The warning already on screen, or the failed recording, says enough.
     }

@@ -1,16 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
-import { render } from "svelte/server";
+import { describe, expect, it } from "vitest";
 import {
   ProviderID,
   type Instance,
   type Model,
   type Status,
 } from "$bindings/managedruntime";
-import { ID as CompatibilityID } from "$bindings/compatibility";
-import { AuthenticationMode } from "$bindings/config";
-import { Purpose, type Connection } from "$bindings/savedconnection";
-import ConnectionList from "$lib/components/settings/ConnectionList.svelte";
-import { runtimePresentation } from "./managedRuntime";
 import { runtimeConnectionModels } from "./runtimeConnectionModels";
 
 const instance: Instance = {
@@ -51,23 +45,6 @@ const status = (primary = false, speech = false): Status => ({
   operation: { id: 0, kind: "", model: "", outcome: "", error: "" },
   models: [model("asr", primary), model("tts", speech)],
 });
-const connection: Connection = {
-  id: "builtin-nemo",
-  name: "Local speech",
-  builtIn: true,
-  uses: [Purpose.Voice, Purpose.Speech],
-  hasCredential: false,
-  details: {
-    managedInstanceID: "nemo",
-    compatibilityProfile: CompatibilityID.NeMoSpeechV1,
-    baseURL: "http://127.0.0.1:8178",
-    allowInsecureHTTP: false,
-    authenticationMode: AuthenticationMode.AuthenticationModeNone,
-    healthPath: "/health",
-    headers: {},
-  },
-};
-
 describe("runtime connection model readiness", () => {
   it("checks the speaker model only when selected", () => {
     const live = status(true, true);
@@ -184,32 +161,4 @@ describe("runtime connection model readiness", () => {
       }).speech?.unavailable,
     ).toBe(true);
   });
-
-  it.each([false, true])(
-    "shows what the model helpers report in the server list (sidebar=%s)",
-    (sidebar) => {
-      const select = vi.fn();
-      const live = status(true, false);
-      const before = structuredClone(live);
-      const html = render(ConnectionList, {
-        props: {
-          // An alias somebody saved; built-in ones have their own page.
-          catalog: {
-            entries: [{ ...connection, builtIn: false }],
-            selected: {},
-          },
-          instances: [{ instance, status: live, activeModel: "" }],
-          pendingFor: () => "",
-          errorFor: () => "",
-          onSelect: select,
-          onAdd: vi.fn(),
-          sidebar,
-        },
-      }).body;
-      expect(html).toContain(runtimePresentation(live).label);
-      expect(html).toContain(runtimeConnectionModels(instance, live).summary);
-      expect(live).toEqual(before);
-      expect(select).not.toHaveBeenCalled();
-    },
-  );
 });

@@ -15,8 +15,6 @@
     result = null,
     busy = false,
     onDiscover,
-    compact = false,
-    sidebar = false,
     disabled = false,
     onChoose,
     actions,
@@ -29,8 +27,6 @@
     result?: VoicesResult | null;
     busy?: boolean;
     onDiscover: () => void;
-    compact?: boolean;
-    sidebar?: boolean;
     disabled?: boolean;
     onChoose?: (voice: string) => boolean | Promise<boolean>;
   } = $props();
@@ -124,9 +120,7 @@
   <p
     id={`${id}-help`}
     role="status"
-    class={compact && !result && !busy
-      ? "sr-only"
-      : `form-help ${failure && !busy ? "text-warning" : ""}`}
+    class={["form-help", failure && !busy && "text-warning"]}
   >
     {#if busy}Loading voices…
     {:else if allowedVoices.length}{voices.filter((v) => v.id !== "default")
@@ -246,7 +240,6 @@
     </div>
     {#if supported}<PickerRefreshButton
         label="Refresh voices"
-        sidebar
         {busy}
         {disabled}
         onclick={onDiscover}

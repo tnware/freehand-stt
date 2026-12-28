@@ -6,16 +6,12 @@
   import type { Session } from "$lib/stores/session.svelte";
   import {
     acceptConnectionClose,
+    type ConnectionManagerRequest,
     type ShellNavigation,
   } from "$lib/shell-navigation.svelte";
   import { Purpose } from "$bindings/savedconnection";
-  import type {
-    ConnectionManagerRequest,
-    SettingsRequest,
-  } from "$bindings/windowing";
   import SettingsScreen from "$lib/components/settings/SettingsScreen.svelte";
-  import SettingsNav from "$lib/components/settings/SettingsNav.svelte";
-  import ConnectionManagerWindow from "../../../ConnectionManagerWindow.svelte";
+  import ServersPage from "./ServersPage.svelte";
   import PendingChangesDialog from "$lib/components/settings/PendingChangesDialog.svelte";
   import { shortcutCapture } from "$lib/stores/shortcutCapture.svelte";
   import type { SettingsSectionID } from "$lib/navigation";
@@ -26,7 +22,6 @@
     onReturn,
     onOpenRuntimes = onReturn,
     inspector = false,
-    visible = true,
     sections,
     workbenchPage = false,
     onNavigateExternal,
@@ -38,14 +33,13 @@
     onReturn: () => void;
     onOpenRuntimes?: () => void;
     inspector?: boolean;
-    visible?: boolean;
     sections?: SettingsSectionID[];
     workbenchPage?: boolean;
     onNavigateExternal?: (section: SettingsSectionID) => void;
     onConnectionNavigate?: (request: ConnectionManagerRequest) => void;
     onRevealSection?: (section: SettingsSectionID) => void;
   } = $props();
-  let manager = $state<ConnectionManagerWindow>();
+  let manager = $state<ServersPage>();
   let screen = $state<SettingsScreen>();
   let pending = $state<(() => void) | null>(null);
   let overlayPreviewing = $state(false);
@@ -53,11 +47,8 @@
   let alive = true;
   let afterConnection = $state<(() => void) | null>(null);
   $effect(() => {
-    if (!visible && overlayPreviewing) stopOverlayPreview();
-  });
-  $effect(() => {
     const settings = session.editor.draft;
-    if (!visible || !overlayPreviewing || !settings) return;
+    if (!overlayPreviewing || !settings) return;
     const current = ++revision;
     void OverlayService.StartPreview({
       preferences: {
@@ -101,20 +92,6 @@
     void cancelling.catch((cause) => {
       if (alive) session.messages.fail(cause);
     });
-  }
-  export function acceptRequest(request: SettingsRequest) {
-    const blocked =
-      (manager?.blocksReentry() ?? false) ||
-      (screen?.blocksNavigation() ?? false) ||
-      pending !== null ||
-      afterConnection !== null ||
-      session.editor.dirty ||
-      session.editor.saving ||
-      session.editor.managedConnectionTesting ||
-      shortcutCapture.capturing;
-    if (blocked) return false;
-    stopOverlayPreview();
-    return navigation.acceptRequest(request, false);
   }
   function guard(action: () => void) {
     if (screen?.blocksNavigation()) return;
@@ -213,16 +190,10 @@
   class="flex min-h-0 min-w-0 flex-1 overflow-hidden"
 >
   {#if navigation.active === "connections"}
-    {#if !workbenchPage}<SettingsNav
-        active="connections"
-        onSelect={selectSection}
-        {sections}
-      />{/if}
     {#key navigation.connection}
-      <ConnectionManagerWindow
+      <ServersPage
         bind:this={manager}
         {session}
-        {workbenchPage}
         onCancelClose={() => (afterConnection = null)}
         initialRequest={navigation.connection ?? {
           id: "",
@@ -244,12 +215,10 @@
       bind:session
       bind:active={navigation.active}
       {inspector}
-      {visible}
       {sections}
       {onRevealSection}
       onClose={() => requestClose()}
       onOpenRuntimes={() => requestClose(onOpenRuntimes)}
-      decisionOpen={pending !== null}
       onNavigate={selectSection}
       onOpenConnection={openConnection}
       onSaved={(finished) => {

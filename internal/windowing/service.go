@@ -26,20 +26,18 @@ var settingsSections = map[string]struct{}{
 }
 
 type Service struct {
-	navigationMu       sync.Mutex
-	requestMu          sync.Mutex
-	connections        ConnectionNavigation
-	trayPopover        TrayPopoverNavigation
-	settingsRequest    SettingsRequest
-	settingsPending    bool
-	settingsNavigation SettingsNavigation
-	openSettings       func(string)
-	shellReady         func()
-	openAbout          func()
-	hideAbout          func()
-	aboutVisible       func() bool
-	processOutput      ProcessOutputNavigation
-	outputRequest      ProcessOutputRequest
+	navigationMu    sync.Mutex
+	requestMu       sync.Mutex
+	trayPopover     TrayPopoverNavigation
+	settingsRequest string
+	mainVisible     func() bool
+	openSettings    func(string)
+	shellReady      func()
+	openAbout       func()
+	hideAbout       func()
+	aboutVisible    func() bool
+	processOutput   ProcessOutputNavigation
+	outputRequest   ProcessOutputRequest
 }
 
 func NewService(
@@ -66,15 +64,9 @@ func (s *Service) ShellReady() {
 	}
 }
 
-// OpenSettings reveals the dedicated singleton Settings window at a known
-// section. Renderer-controlled values are validated before they reach the
-// application window manager.
-func (s *Service) OpenSettings(section string) error { return s.OpenTaskSettings(section, "") }
-
-func (s *Service) OpenTaskSettings(section, origin string) error {
-	if !validOrigin(origin) {
-		return errors.New("unknown settings origin")
-	}
+// OpenSettings shows the main window at one settings page. The tray uses it, so
+// the page is validated here and handed to the main renderer once.
+func (s *Service) OpenSettings(section string) error {
 	section = strings.TrimSpace(section)
 	if section == "" {
 		section = "general"
@@ -87,10 +79,29 @@ func (s *Service) OpenTaskSettings(section, origin string) error {
 	}
 	s.navigationMu.Lock()
 	defer s.navigationMu.Unlock()
-	s.setSettingsRequest(SettingsRequest{Section: section, Origin: origin})
+	s.requestMu.Lock()
+	s.settingsRequest = section
+	s.requestMu.Unlock()
 	s.openSettings(section)
 	return nil
 }
+
+// TakeSettingsRequest returns the page a native entry point asked for, once.
+// It is empty when nothing is waiting.
+func (s *Service) TakeSettingsRequest() string {
+	s.requestMu.Lock()
+	defer s.requestMu.Unlock()
+	section := s.settingsRequest
+	s.settingsRequest = ""
+	return section
+}
+
+// ConfigureMainWindow tells the renderer whether its own window is on screen.
+func ConfigureMainWindow(s *Service, visible func() bool) { s.mainVisible = visible }
+
+// MainVisible reports whether the main window is open, so a page can stop
+// polling while nobody can see it.
+func (s *Service) MainVisible() bool { return s.mainVisible != nil && s.mainVisible() }
 
 // AboutVisible reports whether the reusable native About window is open,
 // including while minimised.

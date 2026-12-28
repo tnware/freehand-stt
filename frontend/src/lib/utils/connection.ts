@@ -1,9 +1,7 @@
 import {
   ConnectionErrorKind,
   ConnectionProbe,
-  ModelPresence,
   type ConnectionResult,
-  type Settings,
 } from "$lib/state";
 
 import { explainFailure, isServerFailure } from "$lib/utils/failure";
@@ -203,12 +201,6 @@ export function taskConnectionStatus(
   );
 }
 
-export const shouldAutomaticallyTestConnection = (
-  settings: Pick<Settings, "setupCompleted"> | null,
-  checked: boolean,
-  testing: boolean,
-): boolean => Boolean(settings?.setupCompleted && !checked && !testing);
-
 export const connectionSucceeded = (result: ConnectionResult): boolean =>
   result.errorKind === ConnectionErrorKind.$zero;
 
@@ -296,17 +288,4 @@ export const connectionDescription = (
     default:
       return "The endpoint could not be reached over the network.";
   }
-};
-
-export const connectionProbeLabel = (result: ConnectionResult): string =>
-  result.probe === ConnectionProbe.ConnectionProbeHealth
-    ? "GET /health"
-    : "GET /models";
-
-export const modelPresenceLabel = (result: ConnectionResult): string => {
-  if (result.modelPresence === ModelPresence.ModelPresenceListed)
-    return "Listed";
-  if (result.modelPresence === ModelPresence.ModelPresenceNotListed)
-    return "Not listed";
-  return "Unavailable";
 };

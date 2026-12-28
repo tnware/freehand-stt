@@ -33,11 +33,8 @@ import {
 } from "$lib/state";
 import {
   connectionDescription,
-  connectionProbeLabel,
   connectionStatusLabel,
   connectionSucceeded,
-  modelPresenceLabel,
-  shouldAutomaticallyTestConnection,
   taskConnectionStatus,
 } from "$lib/utils/connection";
 
@@ -223,17 +220,9 @@ describe("connection metadata presentation", () => {
     },
   );
 
-  it("never probes an endpoint automatically before setup is complete", () => {
-    expect(shouldAutomaticallyTestConnection({ setupCompleted: false }, false, false)).toBe(false);
-    expect(shouldAutomaticallyTestConnection({ setupCompleted: true }, false, false)).toBe(true);
-    expect(shouldAutomaticallyTestConnection({ setupCompleted: true }, true, false)).toBe(false);
-    expect(shouldAutomaticallyTestConnection({ setupCompleted: true }, false, true)).toBe(false);
-  });
-
   it("recognizes a successful metadata-only model probe", () => {
     const value = result();
     expect(connectionSucceeded(value)).toBe(true);
-    expect(connectionProbeLabel(value)).toContain("/models");
   });
 
   it("distinguishes health reachability from model inventory validation", () => {
@@ -266,7 +255,6 @@ describe("connection metadata presentation", () => {
       modelIDs: [],
     };
     expect(connectionSucceeded(value)).toBe(true);
-    expect(modelPresenceLabel(value)).not.toBe(modelPresenceLabel(result()));
   });
 
   it("tells every kind of failure apart and passes the server's status through", () => {

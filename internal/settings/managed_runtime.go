@@ -226,6 +226,7 @@ func (s *Service) managedCleanup(v config.Settings) (config.Settings, error) {
 	p.Preset = config.PostProcessingPreset(e.Contract.ModelProfile)
 	return v, nil
 }
+
 // managedSpeech also returns the endpoint, whose Voice names what to send.
 func (s *Service) managedSpeech(v config.Settings) (config.Settings, managedruntime.ResolvedEndpoint, error) {
 	p := &v.TextToSpeech

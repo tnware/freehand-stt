@@ -1,7 +1,6 @@
 <script lang="ts">
   import { liveDictationBlocked, liveDictationPatch } from "$lib/utils/liveDictation";
   import LiveDictationSummary from "../settings/LiveDictationSummary.svelte";
-  import ModelSelectionSummary from "$lib/components/settings/ModelSelectionSummary.svelte";
   import NeMoTranscriptionControls from "../settings/NeMoTranscriptionControls.svelte";
   import SettingsCard from "../settings/SettingsCard.svelte";
   import SettingsDisclosure from "../settings/SettingsDisclosure.svelte";
@@ -22,44 +21,30 @@
   import { Textarea } from "$lib/components/ui/textarea";
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
   import ManagedRuntimeControls from "./ManagedRuntimeControls.svelte";
-  import SidebarSettingsLink from "./SidebarSettingsLink.svelte";
 
   let {
     editor,
-    settings: suppliedSettings,
+    settings,
     disabled,
-    draft: draftMode = false,
-    setup: setupMode = false,
-    sidebar = false,
-    onOpenAdvanced,
+    draft = false,
     onOpenDelivery,
     onOpenOverlay,
     onAddConnection,
     runtime,
-    runtimeWorkBusy = false,
     onManageRuntime = () => {},
   }: {
     editor: SettingsEditor;
     settings: Settings;
     disabled: boolean;
+    /** The settings page edits a draft; first-run setup saves each choice. */
     draft?: boolean;
-    setup?: boolean;
-    /** Flat applied controls for the workflow sidebar; advanced options remain in the inspector. */
-    sidebar?: boolean;
-    onOpenAdvanced?: () => void;
     onOpenDelivery?: () => void;
     onOpenOverlay?: () => void;
     onAddConnection: (purpose: Purpose) => void;
     runtime?: ManagedRuntimeState;
-    runtimeWorkBusy?: boolean;
     onManageRuntime?: () => void;
   } = $props();
   const uid = $props.id();
-  const draft = $derived(draftMode && !sidebar);
-  const setup = $derived(setupMode && !sidebar);
-  const settings = $derived(
-    sidebar ? (editor.applied ?? suppliedSettings) : suppliedSettings,
-  );
   // The workspace remains mounted while Settings is open. Draft controls keep
   // their validation IDs; quick/setup controls need their own label targets.
   const controlID = (id: string) => (draft ? id : `${uid}-${id}`);
@@ -132,11 +117,6 @@
   );
   const busy = $derived(
     disabled ||
-      (sidebar &&
-        (!editor.applied ||
-          editor.dirty ||
-          editor.quickSettingsPending.length > 0 ||
-          settings.configuration.recoveryRequired)) ||
       (managed && runtime?.isBusy(instanceID)) ||
       editor.saving ||
       editor.isQuickSettingsPending("voice-transcription"),
@@ -189,23 +169,8 @@
   }
 </script>
 
-<div
-  class={[draft
-    ? "settings-stack"
-    : sidebar
-      ? "flex min-w-0 flex-col gap-3"
-      : "space-y-4", { "voice-sidebar": sidebar }]}
->
-  {#if !draft && !setup && !(managed && runtime)}<ModelSelectionSummary
-      {settings}
-      purpose={Purpose.Voice}
-      {runtime}
-      {draft}
-    />{/if}
+<div class={draft ? "settings-stack" : "space-y-4"}>
   {#if !draft}
-    {#if !setup && !sidebar}<h3 class="text-[13px] font-semibold">
-        Transcription
-      </h3>{/if}
     <div class="space-y-1.5">
       <label for={controlID("voice-connection")} class="content-value"
         >Runs on</label
@@ -216,7 +181,6 @@
           catalog={settings.savedConnections}
           runtimeInstances={runtime?.instances}
           purpose={Purpose.Voice}
-          compact={sidebar}
           disabled={busy || testing}
           onChange={(change) =>
             busy || testing
@@ -228,7 +192,6 @@
     </div>
     {#if managed && runtime}
       <ManagedRuntimeControls
-        workBusy={runtimeWorkBusy}
         {instanceID}
         {runtime}
         disabled={disabled ||
@@ -241,7 +204,6 @@
   {#if draft}
     <SettingsCard>
       {#if managed && runtime}<ManagedRuntimeControls
-          workBusy={runtimeWorkBusy}
           {runtime}
           {instanceID}
           {disabled}
@@ -252,32 +214,25 @@
   {:else if !managed}
     {@render modelControls()}
   {/if}
-  {#if setup}
+  {#if draft}{@render finishingControls()}{:else}
     <SettingsDisclosure
       title="Transcription options"
       description="Language, realtime, and recognition hints"
     >
-      {@render optionalControls()}
+      {@render recognitionControls()}
+      {@render finishingControls()}
     </SettingsDisclosure>
-  {:else if sidebar}
-    {@render recognitionControls()}
-    {#if onOpenAdvanced}<SidebarSettingsLink
-        label="More transcription options"
-        onclick={onOpenAdvanced}
-      />{/if}
-  {:else if draft}{@render finishingControls()}{:else}{@render optionalControls()}{/if}
-  {#if !draft}<QuickSaveStatus
-      quiet={sidebar}
+    <QuickSaveStatus
       fields={["voice-transcription"]}
       pending={editor.quickSettingsPending}
       saved={editor.quickSettingsSaved}
       failed={editor.quickSettingsFailed}
-    />{/if}
+    />
+  {/if}
 </div>
 
 {#snippet modelControls()}
   <RuntimeModelPicker
-    {sidebar}
     id={controlID("voice-model")}
     value={cfg.model}
     compact={!draft}
@@ -301,19 +256,14 @@
         }
       : undefined}
   />
-  {#if !sidebar}<ModelProfilePicker
+  <ModelProfilePicker
       id={controlID("voice-profile")}
       value={cfg.modelProfile}
       profiles={settings.modelProfiles.voiceTranscription ?? []}
       disabled={busy}
       compact={!draft}
       onChange={chooseProfile}
-    />{/if}
-{/snippet}
-
-{#snippet optionalControls()}
-  {@render recognitionControls()}
-  {@render finishingControls()}
+    />
 {/snippet}
 
 {#snippet recognitionControls()}
@@ -323,17 +273,16 @@
     >
       {profileNotice}
     </p>{/if}
-  {#if !sidebar || realtimeAvailable || cfg.realtime}
     <div class="form-row" data-shape="inline">
       <div class="form-caption min-w-0">
         <label for={controlID("voice-realtime")} class="form-label"
           >Live dictation</label
         >
-        {#if !sidebar}<p class="form-help">{liveOnly
+        <p class="form-help">{liveOnly
               ? "Always on for this model."
               : !cfg.realtime && !realtimeAvailable
                 ? liveDictationBlocked(settings)
-              : "See and type your words while you are still speaking."}</p>{/if}
+              : "See and type your words while you are still speaking."}</p>
       </div>
       <div class="form-control">
         <Switch
@@ -345,7 +294,7 @@
             (!managed && !cfg.realtime && (!connectionID || !cfg.model))}
         />
       </div>
-      {#if cfg.realtime && !sidebar}
+      {#if cfg.realtime}
         <LiveDictationSummary
           {settings}
           disabled={busy}
@@ -355,12 +304,10 @@
         />
       {/if}
     </div>
-  {/if}
   {#if cfg.realtime && cfg.modelProfile === ID.Qwen3ASR}
     <p class="form-note">
-      {#if sidebar}Language is detected automatically in live dictation.
-      {:else}Qwen realtime uses automatic language detection. Language, context,
-        vocabulary, and temperature hints apply only with live dictation off.{/if}
+      Qwen realtime uses automatic language detection. Language, context,
+      vocabulary, and temperature hints apply only with live dictation off.
     </p>
   {/if}
   {#if (profile?.capabilities.languageHint || profile?.languages?.length) && (!cfg.realtime || profile?.realtimeLanguageHint)}
@@ -386,7 +333,7 @@
       </div>
     </div>
   {/if}
-  {#if !sidebar && !cfg.realtime && profile?.capabilities.transcriptionPrompt}
+  {#if !cfg.realtime && profile?.capabilities.transcriptionPrompt}
     <div class="form-row" data-shape="stacked">
       <div class="form-caption min-w-0">
         <label for={controlID("voice-prompt")} class="form-label"
@@ -415,7 +362,7 @@
 {/snippet}
 
 {#snippet finishingControls()}
-  {#if !sidebar && profile?.capabilities.nemoTranscriptionControls}
+  {#if profile?.capabilities.nemoTranscriptionControls}
     <NeMoTranscriptionControls
       options={cfg.transcriptionOptions.nemo}
       realtime={cfg.realtime}

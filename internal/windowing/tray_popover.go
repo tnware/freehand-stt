@@ -7,7 +7,6 @@ import "errors"
 type TrayPopoverNavigation struct {
 	OpenMain func()
 	Hide     func()
-	Visible  func() bool
 }
 
 func ConfigureTrayPopover(s *Service, navigation TrayPopoverNavigation) {
@@ -28,8 +27,4 @@ func (s *Service) HideTrayPopover() {
 	if s.trayPopover.Hide != nil {
 		s.trayPopover.Hide()
 	}
-}
-
-func (s *Service) TrayPopoverVisible() bool {
-	return s.trayPopover.Visible != nil && s.trayPopover.Visible()
 }

@@ -9,7 +9,6 @@
     type ProviderDescriptor,
   } from "$bindings/managedruntime";
   import DisclosureButton from "$lib/components/common/DisclosureButton.svelte";
-  import CheckIcon from "@lucide/svelte/icons/check";
   import { runtimeBinaryContext } from "$lib/utils/runtimeBinaryContext";
   import CpuIcon from "@lucide/svelte/icons/cpu";
   import DownloadIcon from "@lucide/svelte/icons/download";
@@ -29,9 +28,7 @@
   import PaneHeader from "$lib/components/home/PaneHeader.svelte";
   import LocalSetup from "./LocalSetup.svelte";
   import RuntimeUses from "./RuntimeUses.svelte";
-  import RuntimeOutputDrawer from "./RuntimeOutputDrawer.svelte";
   import RuntimeModelCatalog from "./RuntimeModelCatalog.svelte";
-  import PanelTabs from "$lib/components/shell/PanelTabs.svelte";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import {
     backendLabel,
@@ -54,7 +51,6 @@
     row,
     entry,
     locked = false,
-    workBusy = false,
     onOpenConnections,
     notice,
     task,
@@ -64,7 +60,6 @@
     row: InstanceStatus | undefined;
     entry: ProviderDescriptor;
     locked?: boolean;
-    workBusy?: boolean;
     onOpenConnections: () => void;
     notice?: Snippet;
     /** What this engine is most likely wanted for right now. */
@@ -118,7 +113,6 @@
   const actionLocked = $derived(
     locked ||
       installing ||
-      workBusy ||
       busy ||
       !entry.supported ||
       status?.supported === false,
@@ -186,8 +180,6 @@
   let preferencesOpen = $state(false);
   let sourceOpen = $state(false);
   let manageOpen = $state(false);
-  let panelTab = $state("output");
-  let panelCollapsed = $state(false);
   type Removal =
     { kind: "files" } | { kind: "instance" } | { kind: "model"; model: Model };
   let confirming = $state<Removal | null>(null);
@@ -409,7 +401,7 @@
       {/if}
     </div>
     <div class="runtime-toolbar-actions">
-      {#if layout && instance}
+      {#if instance}
         <Button
           variant="ghost"
           size="xs"
@@ -474,7 +466,7 @@
           bind:chosen
           {task}
           use={!workflowTaken}
-          disabled={locked || workBusy}
+          disabled={locked}
           label={`Set up ${entry.name}`}
         />
       </div>
@@ -783,21 +775,6 @@
       </div>
     </section>
   </div>
-  {#if !layout}
-    <div
-      class={["flex shrink-0 flex-col border-t border-hairline", { "h-56": !panelCollapsed }]}
-    >
-      <PanelTabs
-        tabs={[{ id: "output", label: "Runtime output" }]}
-        bind:active={panelTab}
-        bind:collapsed={panelCollapsed}
-        note="memory only · not written to disk"
-      />
-      {#if !panelCollapsed}<RuntimeOutputDrawer
-          instanceID={instance?.id ?? ""}
-        />{/if}
-    </div>
-  {/if}
 </div>
 <ActionDialog
   open={confirming !== null}

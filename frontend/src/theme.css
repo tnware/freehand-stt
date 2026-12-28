@@ -11,8 +11,7 @@ html:root {
   .content-section-title,
   .content-value,
   .disclosure-trigger,
-  .details-grid,
-  .model-name {
+  .details-grid {
     font-size: var(--l-ui);
   }
   .form-label,
@@ -37,8 +36,6 @@ html:root {
   .workbench-tab,
   .menu-row,
   .section-footnote,
-  .context-heading,
-  .recommendation-label,
   .mono-chip,
   .mono-run,
   .welcome-description,
@@ -48,8 +45,7 @@ html:root {
   .content-title {
     font-size: var(--l-title);
   }
-  .content-kicker,
-  .context-heading {
+  .content-kicker {
     letter-spacing: 0;
     text-transform: none;
     font-weight: 600;
@@ -68,12 +64,8 @@ html:root {
 
 /* ---- one header height and one inset --------------------------------- */
 html:root {
-  .workbench-header:not(.inspector-navigation) {
+  .workbench-header {
     height: var(--l-head);
-  }
-  .inspector-navigation {
-    min-height: var(--l-head);
-    align-items: center;
   }
   .workbench-toolbar:not(:has([role="tablist"])) {
     padding-inline: var(--l-inset);
@@ -101,11 +93,6 @@ html:root {
   .setup-strip {
     margin-inline: var(--l-inset);
     border-radius: var(--l-r-lg);
-  }
-  .content-callout {
-    border-left: 0;
-    border-radius: var(--l-r-lg);
-    margin-inline: var(--l-inset);
   }
   .primary-sidebar :is([data-settings-section], .content-kicker) {
     letter-spacing: 0;
@@ -194,12 +181,6 @@ html:root {
   [data-slot="status-badge"][data-tone="neutral"] {
     background: var(--muted);
   }
-  .recommendation-label {
-    border: 0;
-    border-radius: 999px;
-    padding: 2px 8px;
-    background: var(--accent-wash);
-  }
   .command-search {
     border-radius: var(--l-r);
   }
@@ -215,7 +196,7 @@ html:root {
   .menu-row {
     border-radius: var(--l-r);
   }
-  :is(.local-choice, [data-slot="card"], .content-summary) {
+  :is(.local-choice, .content-summary) {
     border-radius: var(--l-r-lg);
   }
   .model-identity {
@@ -224,9 +205,6 @@ html:root {
   .local-choice .model-identity {
     border-radius: 0;
     background: none;
-  }
-  .selection-summary {
-    border-radius: var(--l-r-lg);
   }
 }
 
@@ -488,8 +466,7 @@ html:root {
     max-width: calc(76ch + var(--l-inset) * 2);
     margin-inline: auto;
   }
-  .model-catalog,
-  .runtime-install {
+  .model-catalog {
     border-radius: 8px;
     background: var(--card);
   }

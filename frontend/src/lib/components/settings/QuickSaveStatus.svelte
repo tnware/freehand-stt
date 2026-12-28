@@ -6,13 +6,11 @@
     pending = [],
     saved = null,
     failed = null,
-    quiet = false,
   }: {
     fields: QuickSettingsField[];
     pending?: QuickSettingsField[];
     saved?: QuickSettingsField | null;
     failed?: QuickSettingsField | null;
-    quiet?: boolean;
   } = $props();
   const saving = $derived(pending.some((field) => fields.includes(field)));
   const failure = $derived(!!failed && fields.includes(failed));
@@ -23,9 +21,7 @@
         ? "Could not save. Your previous settings are still active. Try the change again."
         : saved && fields.includes(saved)
           ? "Saved"
-          : quiet
-            ? ""
-            : "Changes apply immediately to the next request.",
+          : "Changes apply to the next request.",
   );
 </script>
 

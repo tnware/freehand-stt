@@ -14,9 +14,18 @@ import * as ResourcesService from "$bindings/resources/service";
 import { ResourceState, type ResourceService } from "./resources.svelte";
 import { LocalSetup } from "./local-setup.svelte";
 import { SessionMessages } from "./messages.svelte";
+import { State, TTSPhase } from "$lib/state";
+import { taskConnectionDetails } from "$lib/utils/connection";
+import {
+  managedVoiceAvailability,
+  manualVoiceAvailability,
+  MICROPHONE_UNAVAILABLE,
+  type VoiceCaptureAvailability,
+} from "$lib/utils/voiceCaptureAvailability";
 import { SettingsEditor, type SettingsEditorServices } from "./editor.svelte";
 import { DictationState, type DictationStateService } from "./dictation.svelte";
 import {
+  fileWorking,
   FileTranscriptionState,
   type FileTranscriptionStateService,
 } from "./files.svelte";
@@ -92,6 +101,60 @@ export class Session {
 
   get busy() {
     return this.editor.busy || this.speech.previewing;
+  }
+
+  /** From the first moment of recording until the text is delivered. */
+  get voiceActive(): boolean {
+    return ![State.Idle, State.Failed].includes(this.dictation.status.state);
+  }
+
+  get fileWorking(): boolean {
+    return this.files.starting || fileWorking(this.files.status.phase);
+  }
+
+  /** Something is using a model, so a local one must not change under it. */
+  get working(): boolean {
+    return (
+      this.voiceActive ||
+      this.fileWorking ||
+      this.speech.submitting ||
+      this.speech.previewing ||
+      this.speech.listening !== null ||
+      this.speech.status.phase === TTSPhase.Generating
+    );
+  }
+
+  /** Whether one local model can take work now. */
+  localAvailability(id: string, now: number): VoiceCaptureAvailability {
+    const row = this.runtime.statusFor(id);
+    return managedVoiceAvailability(row?.status, now, {
+      pending: this.runtime.pendingFor(id),
+      busy: this.runtime.isBusy(id),
+      checking: this.runtime.loading || !this.runtime.providers.length,
+      error: this.runtime.errorFor(id) || (!row ? this.runtime.error : ""),
+    });
+  }
+
+  /** Whether dictation can start. Every surface that says so asks here. */
+  voiceAvailability(now: number): VoiceCaptureAvailability {
+    const id = this.editor.applied?.voiceTranscription.managedInstanceID;
+    if (this.editor.microphoneUnavailable) return MICROPHONE_UNAVAILABLE;
+    return id
+      ? this.localAvailability(id, now)
+      : manualVoiceAvailability(
+          taskConnectionDetails("voice", this.editor),
+          this.editor.voiceConnectionChecked,
+        );
+  }
+
+  /**
+   * What stops the shortcut from recording, or null. A server check still in
+   * flight does not: the recording may well work.
+   */
+  voiceBlocked(now: number): VoiceCaptureAvailability | null {
+    const state = this.voiceAvailability(now);
+    const local = !!this.editor.applied?.voiceTranscription.managedInstanceID;
+    return state.blocked && (local || !state.busy) ? state : null;
   }
 
   async load() {

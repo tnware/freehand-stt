@@ -25,10 +25,7 @@ import {
   HistoryTextVersion,
   type HistoryEntry,
   type HistoryPerformanceDetails,
-  type HistoryProcessingDetails,
   type HistoryResponseDetails,
-  type HistoryRunDetails,
-  type HistorySegmentDetails,
   type HistoryUsageDetails,
 } from "$bindings/history";
 import {
@@ -83,10 +80,7 @@ export {
 export type {
   HistoryEntry,
   HistoryPerformanceDetails,
-  HistoryProcessingDetails,
   HistoryResponseDetails,
-  HistoryRunDetails,
-  HistorySegmentDetails,
   HistoryUsageDetails,
   ProfileDescriptor,
   Status,

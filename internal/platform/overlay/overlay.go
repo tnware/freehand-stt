@@ -377,14 +377,7 @@ func resolveOverlayView(status OverlayStatus) overlayView {
 	return view
 }
 
-func scaleForDPI(value int32, dpi uint32) int32 {
-	if dpi == 0 {
-		dpi = 96
-	}
-	return int32((int64(value)*int64(dpi) + 48) / 96)
-}
-
-// dpiScale is the fractional companion to scaleForDPI. Geometry is laid out in
+// dpiScale is the size of one logical pixel. Geometry is laid out in
 // float device pixels so that antialiased edges land where the design says,
 // instead of being rounded to whole logical units first.
 func dpiScale(dpi uint32) float64 {

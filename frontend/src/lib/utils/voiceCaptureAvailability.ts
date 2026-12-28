@@ -16,6 +16,15 @@ export interface VoiceCaptureAvailability {
   action: "check" | "runtime" | "start" | "";
 }
 
+export const MICROPHONE_UNAVAILABLE: VoiceCaptureAvailability = {
+  label: "Microphone not found",
+  detail: "Connect the microphone you chose, or choose another one.",
+  blocked: true,
+  busy: false,
+  attention: true,
+  action: "",
+};
+
 /** Metadata failures describe availability; they cannot prove inference is unusable. */
 export function manualVoiceAvailability(
   connection: TaskConnectionDetails,

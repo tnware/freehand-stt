@@ -4,7 +4,6 @@
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
   import InfoIcon from "@lucide/svelte/icons/info";
   import XIcon from "@lucide/svelte/icons/x";
-  import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
 
   import {
     orderMessages,
@@ -12,16 +11,7 @@
     type MessageTone,
   } from "$lib/utils/messages";
 
-  let {
-    messages = [],
-    abovePlayback = false,
-    shell = false,
-  }: {
-    messages?: Message[];
-    abovePlayback?: boolean;
-    shell?: boolean;
-  } = $props();
-  const layout = getWorkbenchLayout();
+  let { messages }: { messages: Message[] } = $props();
   const orderedMessages = $derived(orderMessages(messages));
 
   const icons = {
@@ -43,13 +33,10 @@
   };
 </script>
 
-<!-- Shared notices float above the workspace footer; task errors stay with their controls. -->
-{#if !layout || shell}
+<!-- Notices float above the footer; task errors stay with their controls. -->
   <aside
     aria-label="Notifications"
-    class="pointer-events-none fixed z-50 {abovePlayback
-      ? 'inset-x-4 bottom-52'
-      : 'right-4 bottom-20 w-[420px] max-w-[calc(100vw-32px)]'}"
+    class="pointer-events-none fixed right-4 bottom-20 z-50 w-[420px] max-w-[calc(100vw-32px)]"
   >
     <div
       class="pointer-events-auto max-h-[min(40vh,24rem)] space-y-2 overflow-y-auto overscroll-contain rounded-md"
@@ -90,7 +77,6 @@
       {/each}
     </div>
   </aside>
-{/if}
 
 <style>
   .dismiss {

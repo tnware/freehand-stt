@@ -5,7 +5,6 @@ import type { SessionServices } from "$lib/stores/session.svelte";
 import {
   Session,
   idle,
-  recording,
   historyEntry,
   serviceWithStatus,
 } from "./session-fixtures";

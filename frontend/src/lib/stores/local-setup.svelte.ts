@@ -369,7 +369,7 @@ export class LocalSetup {
   }
 }
 
-export function setupSteps(plan: LocalSetupPlan): LocalSetupStep[] {
+function setupSteps(plan: LocalSetupPlan): LocalSetupStep[] {
   return [
     {
       id: "engine",

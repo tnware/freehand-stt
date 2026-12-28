@@ -2,16 +2,14 @@
   import { pickerControl } from "$lib/utils/controlStyles";
   import { cn } from "$lib/utils";
   import * as Picker from "$lib/components/ui/combobox";
-  import * as WindowingService from "$bindings/windowing/service";
   import Settings2Icon from "@lucide/svelte/icons/settings-2";
   import { tick, getContext } from "svelte";
-  import { TASK_CONNECTION_NAVIGATION } from "$lib/shell-navigation.svelte";
-  import type { ConnectionManagerRequest } from "$bindings/windowing";
-  const openTaskConnection = getContext<
-    ((request: ConnectionManagerRequest) => void) | undefined
-  >(TASK_CONNECTION_NAVIGATION);
-  import { session } from "$lib/stores/session.svelte";
+  import {
+    SERVER_NAVIGATION,
+    type ConnectionManagerRequest,
+  } from "$lib/shell-navigation.svelte";
   import type { InstanceStatus } from "$bindings/managedruntime";
+  import { session } from "$lib/stores/session.svelte";
   import { Combobox } from "bits-ui";
   import {
     Action,
@@ -30,13 +28,14 @@
   import { connectionCanServe } from "$lib/utils/connectionSetup";
   import CheckIcon from "@lucide/svelte/icons/check";
   import PlusIcon from "@lucide/svelte/icons/plus";
+  const openServers =
+    getContext<(request: ConnectionManagerRequest) => void>(SERVER_NAVIGATION);
   let {
     id,
     catalog,
     runtimeInstances,
     purpose,
     disabled = false,
-    compact = false,
     onChange,
     onAdd,
     onManage,
@@ -46,7 +45,6 @@
     runtimeInstances?: InstanceStatus[];
     purpose: Purpose;
     disabled?: boolean;
-    compact?: boolean;
     onChange: (change: Change) => Promise<boolean>;
     onAdd?: () => void;
     onManage?: () => void;
@@ -124,19 +122,7 @@
     await tick();
     document.getElementById(id)?.focus();
     if (onManage) onManage();
-    else if (openTaskConnection)
-      openTaskConnection({ id: "", purpose, create: false });
-    else {
-      try {
-        await WindowingService.OpenConnectionManager({
-          id: "",
-          purpose,
-          create: false,
-        });
-      } catch (cause) {
-        session.messages.fail(cause);
-      }
-    }
+    else openServers({ id: "", purpose, create: false });
   }
   async function add() {
     open = false;
@@ -187,7 +173,6 @@
       placeholder={open ? "Search…" : "Choose or add a server…"}
       class={cn(
         pickerControl,
-        compact && "h-7 text-xs",
         selected && !open && "pl-9",
       )}
       onclick={() => (open = true)}

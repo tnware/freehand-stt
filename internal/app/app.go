@@ -47,15 +47,15 @@ import (
 )
 
 const (
-	applicationName             = "Freehand"
-	statusEvent                 = "dictation:status"
-	fileStatusEvent             = "file-transcription:status"
-	ttsStatusEvent              = "tts:status"
-	secondInstanceEvent         = "app:second-instance-revealed"
-	settingsChangedEvent        = "settings:changed"
-	settingsOpenEvent           = "settings:open"
-	settingsCloseRequestedEvent = "settings:close-requested"
-	aboutVisibilityEvent        = "about:visibility"
+	applicationName      = "Freehand"
+	statusEvent          = "dictation:status"
+	fileStatusEvent      = "file-transcription:status"
+	ttsStatusEvent       = "tts:status"
+	secondInstanceEvent  = "app:second-instance-revealed"
+	settingsChangedEvent = "settings:changed"
+	settingsOpenEvent    = "settings:open"
+	shellCloseEvent      = "shell:close-requested"
+	aboutVisibilityEvent = "about:visibility"
 )
 
 // Options carries what only the main package can supply: the embedded assets
@@ -267,19 +267,9 @@ func New(opts Options) (*App, error) {
 	)
 	// Settings lives in the main window, so its visibility is the main
 	// window's and its ready handshake is the shell's.
-	windowing.ConfigureSettings(a.windowing, windowing.SettingsNavigation{Ready: a.shellReady, Visible: a.mainWindow.open, Finish: a.finishSettings})
+	windowing.ConfigureMainWindow(a.windowing, a.mainWindow.open)
 	a.configureProcessOutput()
-	windowing.ConfigureTrayPopover(a.windowing, windowing.TrayPopoverNavigation{OpenMain: a.showMain, Hide: a.hideTrayPopover, Visible: a.trayPopover.open})
-	windowing.ConfigureConnections(a.windowing, windowing.ConnectionNavigation{
-		Exists: func(id string) bool {
-			for _, c := range store.ConnectionCatalog().Entries {
-				if c.ID == id {
-					return true
-				}
-			}
-			return false
-		},
-	})
+	windowing.ConfigureTrayPopover(a.windowing, windowing.TrayPopoverNavigation{OpenMain: a.showMain, Hide: a.hideTrayPopover})
 	a.services = []application.Service{
 		application.NewService(a.buildInfo),
 		application.NewService(resources.NewService()),

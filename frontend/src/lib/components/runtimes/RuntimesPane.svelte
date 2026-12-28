@@ -25,13 +25,11 @@
     onOpenConnections,
     workflow = "voice",
     onOpenTask,
-    workBusy = false,
   }: {
     session: Session;
     onOpenConnections: () => void;
     workflow?: WorkflowPane;
     onOpenTask: (task: LocalSetupTask) => void;
-    workBusy?: boolean;
   } = $props();
   const workbench = getWorkbenchLayout();
   const uid = $props.id();
@@ -94,8 +92,8 @@
   // Retain that selection: stopping one provider must not move the user to
   // another provider that happens to still be running.
   $effect(() => {
-    const requestedID = workbench?.runtimeInstanceID;
-    const requestedProviderID = workbench?.runtimeProviderID;
+    const requestedID = workbench.runtimeInstanceID;
+    const requestedProviderID = workbench.runtimeProviderID;
     if (runtime.loading && (requestedID || requestedProviderID)) return;
     if (requestedID) {
       if (runtime.loading) return;
@@ -113,7 +111,7 @@
         return;
       }
     }
-    const requestedProvider = workbench?.runtimeProviderID;
+    const requestedProvider = workbench.runtimeProviderID;
     if (requestedProvider) {
       if (runtime.loading) return;
       workbench.runtimeProviderID = "";
@@ -188,7 +186,7 @@
             onclick={() => {
                     selected = row.entry.id;
               recoveryID = "";
-              if (workbench?.compact.current && workbench.compactPrimaryOpen)
+              if (workbench.compact.current && workbench.compactPrimaryOpen)
                 workbench.closePrimary();
             }}
           >
@@ -281,7 +279,7 @@
                   onclick={() => {
                                       recoveryID = duplicate.instance.id;
                     if (
-                      workbench?.compact.current &&
+                      workbench.compact.current &&
                       workbench.compactPrimaryOpen
                     )
                       workbench.closePrimary();
@@ -297,8 +295,7 @@
           {session}
           row={currentInstance}
           entry={current.entry}
-          locked={workBusy || session.editor.saving || runtime.loading}
-          {workBusy}
+          locked={session.working || session.editor.saving || runtime.loading}
           {onOpenConnections}
           notice={recoveryNotice}
           task={providerTask(current.entry, task)}

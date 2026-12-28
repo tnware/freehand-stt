@@ -2,7 +2,6 @@
   import { Purpose } from "$bindings/savedconnection";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import type { Session } from "$lib/stores/session.svelte";
-  import { FileTranscriptionPhase, State } from "$lib/state";
   import HistoryPanel from "$lib/components/home/HistoryPanel.svelte";
   import RuntimeOutputDrawer from "$lib/components/runtimes/RuntimeOutputDrawer.svelte";
   import ConnectionDiagnostics from "$lib/components/settings/ConnectionDiagnostics.svelte";
@@ -13,12 +12,10 @@
 
   let {
     session,
-    inputMode,
     settingsOpen,
     onOpenHistorySettings,
   }: {
     session: Session;
-    inputMode: string;
     settingsOpen: boolean;
     onOpenHistorySettings: () => void;
   } = $props();
@@ -46,13 +43,13 @@
     ),
   );
   const outputRow = $derived(
-    instances.find((row) => row.instance.id === layout?.outputInstanceID),
+    instances.find((row) => row.instance.id === layout.outputInstanceID),
   );
 
   // The initial output target is independent of page navigation. Once chosen,
   // even removal leaves the target explicit until the user selects another.
   $effect(() => {
-    if (!layout || layout.tab !== "output" || layout.outputInstanceID) return;
+    if (layout.tab !== "output" || layout.outputInstanceID) return;
     const initial =
       instances.find((row) => row.status.state === "running") ?? instances[0];
     if (initial) layout.outputInstanceID = initial.instance.id;
@@ -70,7 +67,7 @@
     if (layout && session.runtime.statusFor(id)) layout.outputInstanceID = id;
   }
 
-  const diagnosticWorkflow = $derived(layout?.diagnosticWorkflow ?? "voice");
+  const diagnosticWorkflow = $derived(layout.diagnosticWorkflow);
   const diagnosticPurpose = $derived(
     diagnosticWorkflow === "file" ? Purpose.Transcription : Purpose.Voice,
   );
@@ -94,22 +91,8 @@
       void session.editor.testAppliedConnection(diagnosticPurpose);
   }
 
-  const voiceActive = $derived(
-    session.dictation.status.state !== State.Idle &&
-      session.dictation.status.state !== State.Failed,
-  );
-  const fileWorking = $derived(
-    session.files.starting ||
-      [
-        FileTranscriptionPhase.FileTranscriptionUploading,
-        FileTranscriptionPhase.FileTranscriptionProcessing,
-        FileTranscriptionPhase.FileTranscriptionStreaming,
-        FileTranscriptionPhase.FileTranscriptionCancelling,
-      ].includes(session.files.status.phase),
-  );
 </script>
 
-{#if layout}
   <section
     class="flex min-h-0 min-w-0 flex-1 flex-col"
     aria-label="Workbench panel"
@@ -117,12 +100,7 @@
     <PanelTabs
       {tabs}
       bind:active={() => layout.tab, selectTab}
-      bind:collapsed={
-        () => false,
-        (collapsed) => {
-          if (collapsed) layout.toggleBottom();
-        }
-      }
+      onHide={() => layout.toggleBottom()}
       {panelID}
       label="Workbench panel"
     />
@@ -146,26 +124,14 @@
           onDelete={(id) => session.history.deleteHistoryEntry(id)}
           onCopyFile={() => session.files.copyFileTranscript()}
           ttsEnabled={settings?.textToSpeech.enabled ?? false}
-          ttsAvailable={!voiceActive &&
-            !fileWorking &&
+          ttsAvailable={!session.voiceActive &&
+            !session.fileWorking &&
             session.speech.canListen}
           ttsPending={session.speech.listening ?? undefined}
           ttsStatus={session.speech.status}
           onListen={(id, version) =>
             session.speech.listenHistoryEntry(id, version)}
           onListenFile={() => session.speech.listenFileTranscript()}
-          onPauseTTS={() => session.speech.pauseTTS()}
-          onResumeTTS={() => session.speech.resumeTTS()}
-          onRestartTTS={() => session.speech.restartTTS()}
-          onSeekTTS={(request) => session.speech.seekTTS(request)}
-          seeking={session.speech.seeking}
-          saving={session.speech.saving}
-          onStopTTS={() => session.speech.stopTTS()}
-          onSaveTTS={() => session.speech.saveTTSAudio()}
-          onClearTTS={() => session.speech.clearTTSAudio()}
-          ttsWorkspaceVisible={inputMode === "tts"}
-          collapsible={false}
-          playbackVisibleElsewhere
         />
       {:else if layout.tab === "output"}
         <RuntimeOutputTabs
@@ -267,4 +233,3 @@
       {/if}
     </div>
   </section>
-{/if}

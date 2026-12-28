@@ -23,7 +23,6 @@
     onChoose,
     onForget,
     compact = false,
-    sidebar = false,
     immediate = false,
     disabled = false,
     profileName = "",
@@ -44,7 +43,6 @@
     profileName?: string;
     showProfileName?: boolean;
     compact?: boolean;
-    sidebar?: boolean;
     immediate?: boolean;
     onForget?: () => void;
   } = $props();
@@ -100,7 +98,7 @@
   }
 </script>
 
-{#if compact || sidebar}
+{#if compact}
   <div class="space-y-1.5">
     <div class="flex min-h-7 items-center justify-between gap-x-3">
       {@render caption()}
@@ -134,7 +132,6 @@
 {#snippet actions()}
       <PickerRefreshButton
         label={serverLoaded ? "Check server" : "Refresh models"}
-        sidebar
         busy={busy || metadataStatus === "loading"}
         disabled={locked}
         onclick={onDiscover}
@@ -265,7 +262,7 @@
       No model IDs were reported. You can enter a model ID manually.
     </p>
   {/if}
-  {#if !sidebar && ((showProfileName && profileName) || (value && !serverLoaded))}
+  {#if (showProfileName && profileName) || (value && !serverLoaded)}
     <p
       class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
     >

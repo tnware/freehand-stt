@@ -7,31 +7,11 @@ import {
 import { Purpose } from "$bindings/savedconnection";
 
 describe("dedicated Settings navigation", () => {
-  it("rejects a reveal before replacing the accepted task origin", () => {
-    const shell = new ShellNavigation();
-    expect(
-      shell.acceptRequest({ section: "speech", origin: "tts" }, false),
-    ).toBe(true);
-    expect(shell.acceptRequest({ section: "general", origin: "" }, true)).toBe(
-      false,
-    );
-    expect(shell.origin).toBe("tts");
-    expect(shell.active).toBe("speech");
-    expect(shell.acceptRequest({ section: "general", origin: "" }, false)).toBe(
-      true,
-    );
-    expect(shell.origin).toBe("");
-    expect(shell.saveReturnsToTask).toBe(false);
-  });
   it("connection setup stays in Settings before returning to a task", () => {
     const shell = new ShellNavigation();
-    shell.acceptRequest(
-      {
-        section: "connections",
-        origin: "tts",
-        connection: { id: "", purpose: Purpose.Speech, create: true },
-      },
-      false,
+    shell.openConnection(
+      { id: "", purpose: Purpose.Speech, create: true },
+      "tts",
     );
     shell.returnFromConnection(Purpose.Speech);
     expect(shell.active).toBe("speech");

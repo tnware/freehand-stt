@@ -4,7 +4,6 @@
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
   import type { SeekRequest } from "$bindings/tts";
-  import type { Snippet } from "svelte";
   import Volume2Icon from "@lucide/svelte/icons/volume-2";
   import PlaybackBar from "$lib/components/home/PlaybackBar.svelte";
   import WorkflowSettingsButton from "./WorkflowSettingsButton.svelte";
@@ -34,7 +33,6 @@
 
   let {
     text = $bindable(""),
-    quickSettings,
     settings,
     status,
     unavailable = false,
@@ -56,7 +54,6 @@
     showSettings = true,
   }: {
     text?: string;
-    quickSettings?: Snippet;
     settings: Settings["textToSpeech"];
     status: TTSStatus;
     unavailable?: boolean;
@@ -148,14 +145,13 @@
   aria-label="Speech composer"
 >
   <h2 class="sr-only">Compose</h2>
-  {#if quickSettings || showSettings}
+  {#if showSettings}
     <div class="workbench-toolbar justify-end">
-      {#if quickSettings}{@render quickSettings()}{/if}
-      {#if showSettings}<WorkflowSettingsButton
-          label="Text to speech settings"
-          disabled={optionsDisabled}
-          onclick={onOpenSettings}
-        />{/if}
+      <WorkflowSettingsButton
+        label="Text to speech settings"
+        disabled={optionsDisabled}
+        onclick={onOpenSettings}
+      />
     </div>
   {/if}
   <div class="flex min-h-24 flex-1 flex-col overflow-y-auto">

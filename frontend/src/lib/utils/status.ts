@@ -25,30 +25,6 @@ export const isFailure = (status: Status): boolean =>
   status.state === State.Failed && (!status.canCopy || !!status.startRejected);
 
 /**
- * What the progress rail under the transport is doing.
- *
- * The rail covers everything that happens after you stop speaking — sending,
- * transcribing, inserting — because from the outside those are one wait. It
- * occupies its three pixels in every state, so appearing and disappearing is a
- * change of opacity rather than of layout.
- */
-export type RailPhase = "hidden" | "working" | "done" | "error";
-
-export const railPhase = (status: Status): RailPhase => {
-  if (isCopyRequired(status)) return "done";
-  if (isFailure(status)) return "error";
-  switch (status.state) {
-    case State.Transcribing:
-    case State.PostProcessing:
-    case State.Ready:
-    case State.Cancelling:
-      return "working";
-    default:
-      return "hidden";
-  }
-};
-
-/**
  * The line for the messages channel, or "" when the transport already says enough.
  *
  * Only two states need more words than the transport has room for: a genuine
@@ -79,9 +55,3 @@ export const outcomeNote = (status: Status): string =>
 /** The note is about a run that left no transcript of its own to read. */
 export const emptyOutcomeNote = (status: Status): string =>
   !status.transcript || status.transcriptKept ? outcomeNote(status) : "";
-
-/** Shortcut guidance describes how to begin, so it belongs only to idle. */
-export const showIdleShortcutGuidance = (
-  status: Status,
-  shortcut: string,
-): boolean => status.state === State.Idle && shortcut.length > 0;

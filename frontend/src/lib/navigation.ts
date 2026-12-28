@@ -143,11 +143,6 @@ export const SETTINGS_GROUPS = [
   "application",
 ] as const;
 
-export const sectionsInGroup = (
-  group: SettingsSection["group"],
-): SettingsSection[] =>
-  SETTINGS_SECTIONS.filter((section) => section.group === group);
-
 export const sectionByID = (id: SettingsSectionID): SettingsSection =>
   SETTINGS_SECTIONS.find((section) => section.id === id) ??
   SETTINGS_SECTIONS[0];

@@ -74,17 +74,6 @@ export class DictationState {
     }
   }
 
-  async copyPending(): Promise<boolean> {
-    this.#messages.clear();
-    try {
-      await this.#service.CopyPending();
-      return true;
-    } catch (cause) {
-      this.#messages.fail(cause);
-      return false;
-    }
-  }
-
   async copyCurrent(): Promise<boolean> {
     try {
       if (this.status.canCopy) await this.#service.CopyPending();

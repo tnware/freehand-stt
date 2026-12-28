@@ -11,33 +11,20 @@
     connectionMatches,
     connectionWorkflows,
   } from "$lib/utils/connectionChoices";
-  import { endpointHost } from "$lib/utils/endpoint";
-  import RuntimeStatus from "$lib/components/common/RuntimeStatus.svelte";
-  import StatusBadge from "$lib/components/common/StatusBadge.svelte";
-  import { runtimePresentation } from "$lib/utils/managedRuntime";
-  import { runtimeConnectionModels } from "$lib/utils/runtimeConnectionModels";
   import SearchIcon from "@lucide/svelte/icons/search";
   import PlusIcon from "@lucide/svelte/icons/plus";
   let {
     catalog,
     instances = [],
-    pendingFor,
-    errorFor,
     selected = "",
-    creating = false,
     busy = false,
-    sidebar = false,
     onSelect,
     onAdd,
   }: {
     catalog: Catalog;
     instances?: InstanceStatus[];
-    pendingFor: (id: string) => string;
-    errorFor: (id: string) => string;
     selected?: string;
-    creating?: boolean;
     busy?: boolean;
-    sidebar?: boolean;
     onSelect: (connection: Connection) => void;
     onAdd: () => void;
   } = $props();
@@ -55,11 +42,8 @@
 </script>
 
 <div
-  class="@container/connections flex h-full min-h-0 min-w-0 flex-col {sidebar
-    ? 'border-r border-hairline'
-    : ''}"
+  class="flex h-full min-h-0 min-w-0 flex-col border-r border-hairline"
 >
-  {#if sidebar}
     <SidebarHeader title="Servers">
       {#snippet actions()}
         <Button
@@ -76,21 +60,9 @@
         >
       {/snippet}
     </SidebarHeader>
-  {/if}
   <div
-    class="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline py-2 {sidebar
-      ? 'px-3'
-      : 'px-5'}"
+    class="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-3 py-2"
   >
-    {#if !sidebar}<Button
-        variant={creating ? "soft" : "default"}
-        class="justify-start"
-        disabled={busy}
-        onclick={() => {
-          query = "";
-          onAdd();
-        }}><PlusIcon />Add server</Button
-      >{/if}
     <div class="relative min-w-0 flex-1">
       <SearchIcon
         class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -111,21 +83,6 @@
       />
     </div>
   </div>
-  {#if !sidebar}<div
-      class="flex h-[26px] shrink-0 items-center px-5 text-xs font-medium text-ink-quiet"
-    >
-      <span class="min-w-0 flex-1">Name</span>
-      <span class="hidden w-[190px] shrink-0 @min-[810px]/connections:block"
-        >Endpoint</span
-      >
-      <span class="hidden w-[130px] shrink-0 @min-[980px]/connections:block"
-        >Provider</span
-      >
-      <span class="hidden w-[140px] shrink-0 @min-[620px]/connections:block"
-        >Used by</span
-      >
-      <span class="w-[140px] shrink-0">State</span>
-    </div>{/if}
   <nav
     aria-label="Saved servers"
     class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
@@ -134,31 +91,14 @@
       {const active = $derived(connectionWorkflows.filter(
         (role) => catalog.selected?.[role.id] === connection.id,
       ))}
-      {const instance = $derived(instances.find(
-        (item) => item.instance.id === connection.details.managedInstanceID,
-      ))}
-      {const runtimeView = $derived(runtimePresentation(
-        instance?.status,
-        undefined,
-        pendingFor(connection.details.managedInstanceID ?? ""),
-      ))}
-      {const runtimeModels = $derived(runtimeConnectionModels(
-        instance?.instance,
-        instance?.status,
-      ))}
-      {const metadata = $derived(connection.details.managedInstanceID
-        ? ["Managed runtime", runtimeView.backend].filter(Boolean).join(" · ")
-        : connection.details.compatibilityProfile || "OpenAI-compatible")}
       {const usedBy = $derived(active.map((role) => role.label).join(", "))}
-      {const endpoint = $derived(connection.details.managedInstanceID
-        ? endpointHost(connection.details.baseURL ?? "")
-        : connectionTargetLabel(connection, instances))}
+      {const endpoint = $derived(connectionTargetLabel(connection, instances))}
       <button
         type="button"
         disabled={busy}
         aria-current={connection.id === selected ? "true" : undefined}
         onclick={() => onSelect(connection)}
-        class={`connection-row flex w-full border-b border-l-2 border-b-hairline text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 ${sidebar ? "min-h-[60px] flex-col items-stretch gap-0.5 pl-2.5 pr-3 py-1.5" : "min-h-[52px] items-center pl-[18px] pr-5"} ${connection.id === selected ? "border-l-primary bg-accent-wash-strong" : "border-l-transparent hover:bg-subtle-fill-hover"}`}
+        class={`connection-row flex min-h-[60px] w-full flex-col items-stretch gap-0.5 border-b border-l-2 border-b-hairline py-1.5 pr-3 pl-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 ${connection.id === selected ? "border-l-primary bg-accent-wash-strong" : "border-l-transparent hover:bg-subtle-fill-hover"}`}
       >
         <span class="flex min-w-0 flex-1 items-center gap-2.5">
           <ProviderIcon
@@ -169,61 +109,15 @@
             class="min-w-0 truncate text-[13px] text-foreground"
             title={connection.name}>{connection.name}</span
           >
-          {#if connection.builtIn && !sidebar}
-            <span
-              class="shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-2xs text-ink-quiet"
-              >built-in</span
-            >
-          {/if}
         </span>
         <span
-          class="shrink-0 truncate font-mono text-2xs text-secondary-foreground {sidebar
-            ? 'pl-[26px]'
-            : 'hidden w-[190px] @min-[810px]/connections:block'}"
+          class="truncate pl-[26px] font-mono text-2xs text-secondary-foreground"
           title={endpoint}>{endpoint}</span
         >
         <span
-          class="hidden w-[130px] shrink-0 truncate text-[11.5px] text-muted-foreground {sidebar
-            ? ''
-            : '@min-[980px]/connections:block'}"
-          title={metadata}>{metadata}</span
+          class="pl-[26px] text-xs leading-relaxed break-words text-muted-foreground"
         >
-        <span
-          class="hidden w-[140px] shrink-0 truncate text-[11.5px] {sidebar
-            ? ''
-            : '@min-[620px]/connections:block'} {usedBy
-            ? 'text-secondary-foreground'
-            : 'text-ink-quiet'}"
-          title={usedBy || "Not in use"}>{usedBy || "Not in use"}</span
-        >
-        <span
-          class="flex shrink-0 flex-col items-start gap-1 {sidebar
-            ? 'min-w-0 flex-wrap gap-1.5 pl-[26px]'
-            : 'w-[140px]'}"
-        >
-          {#if connection.details.managedInstanceID}
-            <RuntimeStatus
-              view={runtimeView}
-              problem={errorFor(connection.details.managedInstanceID)}
-              badge
-            />
-            <span
-              class="break-words text-xs leading-relaxed text-muted-foreground"
-            >
-              {runtimeModels.summary}
-            </span>
-          {:else if active.length && !sidebar}
-            <StatusBadge tone="accent" class="shrink-0 whitespace-nowrap"
-              >In use</StatusBadge
-            >
-          {/if}
-          {#if sidebar}
-            <span
-              class="min-w-0 break-words text-xs leading-relaxed text-muted-foreground"
-            >
-              {usedBy ? `Used for ${usedBy}` : "Not in use"}
-            </span>
-          {/if}
+          {usedBy ? `Used for ${usedBy}` : "Not in use"}
         </span>
       </button>
     {:else}
@@ -243,9 +137,7 @@
     {/each}
   </nav>
   <p
-    class="shrink-0 border-t border-hairline py-2 text-xs text-muted-foreground {sidebar
-      ? 'px-3'
-      : 'px-5'}"
+    class="shrink-0 border-t border-hairline px-3 py-2 text-xs text-muted-foreground"
     role="status"
   >
     {#if query}{entries.length} of

@@ -3,11 +3,9 @@
   import type { Snippet } from "svelte";
   import CheckIcon from "@lucide/svelte/icons/check";
   import AudioLinesIcon from "@lucide/svelte/icons/audio-lines";
-  import ListChecksIcon from "@lucide/svelte/icons/list-checks";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
   import ShortcutKeys from "$lib/components/common/ShortcutKeys.svelte";
-  import PaneHeader from "$lib/components/home/PaneHeader.svelte";
   import { Button } from "$lib/components/ui/button";
   import type { SettingsSectionID } from "$lib/navigation";
   import type { Readiness, ReadinessStep } from "$lib/utils/readiness";
@@ -25,7 +23,6 @@
     serverSetup,
     connecting = $bindable(false),
     task = "voice",
-    embedded = false,
     testing = false,
     completing = false,
     saving = false,
@@ -49,7 +46,6 @@
     serverSetup?: Snippet;
     connecting?: boolean;
     task?: "voice" | "file";
-    embedded?: boolean;
     testing?: boolean;
     completing?: boolean;
     saving?: boolean;
@@ -140,15 +136,6 @@
   class="readiness min-h-0 flex-1 overflow-y-auto"
   aria-label={readiness.initialSetup ? "First-run setup" : "Task recovery"}
 >
-  {#if !embedded && !firstUse}
-    <PaneHeader
-      icon={ListChecksIcon}
-      {title}
-      summary={task === "file"
-        ? "Audio-file transcription"
-        : "Voice transcription"}
-    />
-  {/if}
   {#if firstUse}
     <div class="welcome">
       <header class="welcome-header">
@@ -295,7 +282,7 @@
     </div>
   {:else}
     <div class="flex w-full max-w-[640px] flex-col gap-4 px-3 py-4">
-      {#if embedded}<h2 class="content-section-title">{title}</h2>{/if}
+      <h2 class="content-section-title">{title}</h2>
       <section class="settings-group" aria-label="Next setup step">
         <div class="space-y-4 py-3">
           {#each remaining as step (step.id)}

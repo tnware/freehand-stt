@@ -2,11 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CancellablePromise } from "@wailsio/runtime";
 import { Action, Purpose } from "$bindings/savedconnection";
 import { ID } from "$bindings/compatibility";
-import {
-  AuthenticationMode,
-  PostProcessingPreset,
-  type Settings,
-} from "$lib/state";
+import { AuthenticationMode, type Settings } from "$lib/state";
 import {
   createEditor,
   settings,

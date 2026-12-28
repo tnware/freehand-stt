@@ -32,7 +32,7 @@ import {
   type Settings,
   type Status,
 } from "$lib/state";
-import { Session, type SessionServices } from "$lib/stores/session.svelte";
+import type { SessionServices } from "$lib/stores/session.svelte";
 
 const settings: Settings = {
   managedRuntimes: [],

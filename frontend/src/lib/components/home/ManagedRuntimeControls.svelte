@@ -15,14 +15,12 @@
     runtime,
     instanceID,
     disabled = false,
-    workBusy = false,
     onManage,
     role,
   }: {
     runtime: ManagedRuntimeState;
     instanceID: string;
     disabled?: boolean;
-    workBusy?: boolean;
     onManage: () => void;
     role?: Role;
   } = $props();
@@ -61,7 +59,7 @@
   );
 
   function manage() {
-    if (layout) layout.runtimeInstanceID = instanceID;
+    layout.runtimeInstanceID = instanceID;
     onManage();
   }
 </script>
@@ -100,7 +98,6 @@
       >{:else if startable}<Button
         size="sm"
         disabled={disabled ||
-          workBusy ||
           runtime.loading ||
           !status?.supported}
         onclick={() => void runtime.run(instanceID, "Start")}

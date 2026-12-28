@@ -255,7 +255,6 @@ type shellNavigation struct {
 	event        string
 	value        string
 	pendingClose bool
-	closeEvent   string
 }
 
 // Dispatch stays under the same lock as the readiness transition so fresh
@@ -267,8 +266,7 @@ func (s *shellNavigation) request(event, value string, emit func(string, string)
 		emit(event, value)
 		return
 	}
-	if event == "shell:close-requested" || event == settingsCloseRequestedEvent {
-		s.closeEvent = event
+	if event == shellCloseEvent {
 		s.pendingClose = true
 		return
 	}
@@ -283,7 +281,7 @@ func (s *shellNavigation) ready(emit func(string, string)) {
 		s.event, s.value = "", ""
 	}
 	if s.pendingClose {
-		emit(s.closeEvent, "")
+		emit(shellCloseEvent, "")
 		s.pendingClose = false
 	}
 }
@@ -297,7 +295,7 @@ func (a *App) navigateShell(event, value string) {
 	a.shell.request(event, value, a.emitShell)
 }
 func (a *App) requestShellClose() {
-	a.shell.request("shell:close-requested", "", a.emitShell)
+	a.shell.request(shellCloseEvent, "", a.emitShell)
 }
 
 // shellReady delivers queued native navigation after listener installation.
@@ -431,17 +429,6 @@ func (a *App) revealSettings(section string) {
 		section = "general"
 	}
 	a.navigateShell(settingsOpenEvent, section)
-}
-
-// finishSettings returns the workspace to whichever workflow opened
-// configuration. There is no longer a window to hide.
-func (a *App) finishSettings(origin string) {
-	if a.capture != nil {
-		a.capture.Cancel()
-	}
-	if origin != "" {
-		a.navigateShell("workspace:select-task", origin)
-	}
 }
 
 // newAboutWindow creates a compact, hidden informational renderer. It has no

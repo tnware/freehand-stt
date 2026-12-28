@@ -12,9 +12,8 @@
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
   import { Purpose } from "$bindings/savedconnection";
   import { windowMaterial } from "$lib/platform";
-  import { onMount, tick, untrack } from "svelte";
+  import { onMount, setContext, tick, untrack } from "svelte";
   import { Application, Events, Window } from "@wailsio/runtime";
-  import type { ConnectionManagerRequest } from "$bindings/windowing";
   import { ModeWatcher, setMode } from "mode-watcher";
   import * as WindowingService from "$bindings/windowing/service";
   import ActivityRail from "$lib/components/shell/ActivityRail.svelte";
@@ -46,7 +45,11 @@
     type PaneID,
     type WorkflowPane,
   } from "$lib/panes";
-  import { SETTINGS_KEYWORDS, SETTINGS_SECTIONS } from "$lib/navigation";
+  import {
+    SETTINGS_KEYWORDS,
+    SETTINGS_NAVIGATION,
+    SETTINGS_SECTIONS,
+  } from "$lib/navigation";
   import {
     GENERAL_SECTIONS,
     WORKFLOW_SECTIONS,
@@ -54,8 +57,11 @@
   } from "$lib/configuration-realms";
   import { shortcutText } from "$lib/utils/shortcuts";
   import { canToggleRecording, isFailure, isRecording } from "$lib/utils/status";
-  import { managedVoiceAvailability } from "$lib/utils/voiceCaptureAvailability";
-  import { ShellNavigation } from "$lib/shell-navigation.svelte";
+  import {
+    SERVER_NAVIGATION,
+    ShellNavigation,
+    type ConnectionManagerRequest,
+  } from "$lib/shell-navigation.svelte";
   import ConfigurationRecoveryDialog from "$lib/components/settings/ConfigurationRecoveryDialog.svelte";
   import type { SettingsSectionID } from "$lib/navigation";
   import {
@@ -89,6 +95,11 @@
   const navigation = new ShellNavigation();
   const layout = new WorkbenchLayout();
   provideWorkbenchLayout(layout);
+  // Any page can point at the settings page or server that fixes something.
+  setContext(SETTINGS_NAVIGATION, (id: SettingsSectionID) => openSettings(id));
+  setContext(SERVER_NAVIGATION, (request: ConnectionManagerRequest) =>
+    openConnection(request),
+  );
   let layoutRestored = $state(false);
   onMount(() => {
     layout.restore();
@@ -135,32 +146,7 @@
       lastRequestFailure,
     ),
   );
-  /** The shortcut cannot record until Voice's own local model is running. */
-  const voiceUnavailable = $derived.by((): {
-    label: string;
-    attention: boolean;
-  } => {
-    const id =
-      session.editor.applied?.voiceTranscription.managedInstanceID ?? "";
-    if (!id) {
-      const { missing } = taskConnectionDetails("voice", session.editor);
-      return {
-        label:
-          missing === "model"
-            ? "Choose a model"
-            : missing === "server"
-              ? "Choose a server"
-              : "",
-        attention: false,
-      };
-    }
-    return managedVoiceAvailability(session.runtime.statusFor(id)?.status, now, {
-      pending: session.runtime.pendingFor(id),
-      busy: session.runtime.isBusy(id),
-      checking: session.runtime.loading || !session.runtime.providers.length,
-      error: session.runtime.errorFor(id),
-    });
-  });
+  const voiceBlocked = $derived(session.voiceBlocked(now));
   // Endpoint freshness only needs a coarse tick, but the status bar now shows
   // a running clock, so pay for the fast timer only while capture is live.
   $effect(() => {
@@ -277,30 +263,8 @@
     else finish();
   }
 
-  const fileWorking = $derived(
-    session.files.starting ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionUploading ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionProcessing ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionStreaming ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionCancelling,
-  );
-  const voiceActive = $derived(
-    session.dictation.status.state !== State.Idle &&
-      session.dictation.status.state !== State.Failed,
-  );
-
-  const runtimeWorkBusy = $derived(
-    voiceActive ||
-      fileWorking ||
-      session.speech.submitting ||
-      session.speech.previewing ||
-      session.speech.listening !== null ||
-      session.speech.status.phase === TTSPhase.Generating,
-  );
+  const fileWorking = $derived(session.fileWorking);
+  const voiceActive = $derived(session.voiceActive);
 
   // The same shutdown the tray uses, once unsaved edits are settled.
   function quit() {
@@ -875,21 +839,10 @@
   async function takeSettingsRequest() {
     const generation = navigationGeneration;
     try {
-      const state = await WindowingService.TakeSettingsRequest();
-      if (!alive || generation !== navigationGeneration || !state.pending)
-        return;
-      const accepted =
-        configurationOpen && configuration
-          ? configuration.acceptRequest(state.request)
-          : navigation.acceptRequest(state.request, false);
-      if (!accepted) return;
-      navigationGeneration++;
-      if (isWorkflowPane(state.request.origin))
-        inputMode = state.request.origin;
-      if (state.request.connection) {
-        inspectorOpen = false;
-        auxPane = "connections";
-      } else showSettings(state.request.section as SettingsSectionID, true);
+      const section = await WindowingService.TakeSettingsRequest();
+      if (!alive || generation !== navigationGeneration) return;
+      const known = SETTINGS_SECTIONS.find(({ id }) => id === section);
+      if (known) openSettings(known.id);
     } catch (cause) {
       if (alive) session.messages.fail(cause);
     }
@@ -934,7 +887,7 @@
   </TitleBar>
 
   <CommandPalette bind:open={commandsOpen} {commands} />
-  {#if messages.length}<Notifications shell {messages} />{/if}
+  {#if messages.length}<Notifications {messages} />{/if}
 
   <div class="flex min-h-0 flex-1">
     <ActivityRail
@@ -952,7 +905,6 @@
       {#snippet panel()}
         <WorkbenchPanel
           {session}
-          {inputMode}
           settingsOpen={configurationEditing}
           onOpenHistorySettings={() => openSettings("history")}
         />
@@ -969,12 +921,9 @@
             bind:inputMode
             onOpenHistorySettings={() => openSettings("history")}
             onOpenServerSettings={() => openSettings("server")}
-            onOpenProcessingSettings={() => openSettings("processing")}
             onOpenAudioSettings={() => openSettings("audio")}
             onOpenShortcutSettings={() => openSettings("shortcuts")}
             onOpenSpeechSettings={() => openSettings("speech")}
-            onOpenGeneralSettings={() => openSettings("general")}
-            onOpenDeliverySettings={() => openWorkflowSettings("general")}
             onOpenSettingsSection={openWorkflowSettings}
             openSection={inspectorOpen && auxPane === null
               ? navigation.active
@@ -1002,7 +951,6 @@
         {#if auxPane === "runtimes"}
           <RuntimesPane
             {session}
-            workBusy={runtimeWorkBusy}
             onOpenConnections={() => openSettings("connections")}
             workflow={runtimeWorkflow}
             onOpenTask={(task) =>
@@ -1063,8 +1011,8 @@
     toggleShortcut={(session.editor.applied ?? session.editor.draft)
       ?.toggleShortcut ?? ""}
     setupCompleted={session.editor.applied?.setupCompleted ?? true}
-    unavailable={voiceUnavailable.label}
-    unavailableAttention={voiceUnavailable.attention}
+    unavailable={voiceBlocked?.label}
+    unavailableAttention={voiceBlocked?.attention}
     connectionState={footerStatus}
     connectionDetails={footerConnection}
     disabled={session.editor.saving ||

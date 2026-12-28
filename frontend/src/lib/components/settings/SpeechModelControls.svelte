@@ -21,7 +21,6 @@
   let {
     settings,
     runtime,
-    runtimeWorkBusy = false,
     onManageRuntime = () => {},
     models = [],
     draftModels = [],
@@ -29,9 +28,6 @@
     busy = false,
     modelsBusy = false,
     voicesBusy = false,
-    compact = false,
-    immediate = false,
-    showAdvanced = true,
     onEnter,
     metadataStatus = "idle",
     onChooseModel,
@@ -46,7 +42,6 @@
   }: {
     settings: Settings;
     runtime?: ManagedRuntimeState;
-    runtimeWorkBusy?: boolean;
     onManageRuntime?: () => void;
     models?: string[];
     draftModels?: string[];
@@ -56,9 +51,6 @@
     busy?: boolean;
     modelsBusy?: boolean;
     voicesBusy?: boolean;
-    compact?: boolean;
-    immediate?: boolean;
-    showAdvanced?: boolean;
     onChooseModel: (model: string) => boolean | Promise<boolean>;
     onForgetModel?: () => void;
     onDiscoverModels: () => void;
@@ -71,9 +63,6 @@
     modelDetails?: Snippet;
     voiceActions?: Snippet;
   } = $props();
-  const uid = $props.id();
-  const controlID = (name: string) =>
-    compact ? `${uid}-speech-${name}` : `tts-${name}`;
   const speech = $derived(settings.textToSpeech);
   const profile = $derived(
     settings.modelProfiles.speech?.find(
@@ -97,7 +86,6 @@
 {#if speech.managedInstanceID}
   {#if runtime}
     <ManagedRuntimeControls
-      workBusy={runtimeWorkBusy}
       {runtime}
       role={Role.Speech}
       instanceID={speech.managedInstanceID}
@@ -107,15 +95,12 @@
   {/if}
 {:else}
   <RuntimeModelPicker
-    sidebar={compact && !showAdvanced}
     showProfileName={!modelDetails}
-    id={controlID("model")}
+    id="tts-model"
     value={speech.model}
     profileName={profile?.name ?? speech.modelProfile}
     {models}
     {draftModels}
-    {compact}
-    {immediate}
     savedModels={rememberedModels(settings, Purpose.Speech).map((e) => e.model)}
     disabled={busy}
     busy={modelsBusy}
@@ -136,8 +121,7 @@
   {@render modelDetails?.()}
 {/if}
 <VoicePicker
-  sidebar={compact && !showAdvanced}
-  id={controlID("voice")}
+  id="tts-voice"
   value={magpie && (!speech.voice || speech.voice === "alloy")
     ? "default"
     : speech.voice}
@@ -146,7 +130,6 @@
   {allowedVoices}
   busy={voicesBusy}
   disabled={busy}
-  {compact}
   actions={voiceActions}
   onChoose={(voice) => (busy ? false : onVoice(voice))}
   onDiscover={() => {
@@ -155,22 +138,21 @@
 />
 <!-- Without support there is nothing to set, except undoing an earlier speed. -->
 {#if profile?.capabilities.speechSpeed || (speech.speed && speech.speed !== 1)}<SpeechSpeedControl
-  id={controlID("speed")}
+  id="tts-speed"
   value={speech.speed}
   supported={!!profile?.capabilities.speechSpeed}
   disabled={busy}
-  {compact}
   onChange={(speed) => (busy ? false : onSpeed(speed))}
 />{/if}
 
-{#if showAdvanced && (profile?.capabilities.speechLanguage || profile?.capabilities.speechInstructions)}
+{#if profile?.capabilities.speechLanguage || profile?.capabilities.speechInstructions}
     {#if profile.capabilities.speechLanguage}
       <div class="form-row" data-shape="field">
-        <label for={controlID("language")} class="form-label"
+        <label for="tts-language" class="form-label"
           >Speech language</label
         >
         <LanguagePicker
-          id={controlID("language")}
+          id="tts-language"
           {languages}
           restricted
           disabled={busy}
@@ -191,11 +173,11 @@
     {/if}
     {#if profile.capabilities.speechInstructions}
       <div class="form-row" data-shape="stacked">
-        <label for={controlID("instructions")} class="form-label"
+        <label for="tts-instructions" class="form-label"
           >Voice style</label
         >
         <textarea
-          id={controlID("instructions")}
+          id="tts-instructions"
           rows="3"
           maxlength="500"
           class={`${fieldControl} w-full px-2.5 py-2`}
@@ -203,14 +185,7 @@
           disabled={busy}
           value={speech.options.instructions}
           oninput={(event) => {
-            if (!busy && !immediate)
-              void onOptions({
-                ...speech.options,
-                instructions: event.currentTarget.value,
-              });
-          }}
-          onchange={(event) => {
-            if (!busy && immediate)
+            if (!busy)
               void onOptions({
                 ...speech.options,
                 instructions: event.currentTarget.value,

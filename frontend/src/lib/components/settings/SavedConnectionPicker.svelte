@@ -14,7 +14,6 @@
     purpose,
     dirty,
     busy,
-    inactive = false,
     onChange,
     onManage,
     onBrowse,
@@ -25,7 +24,6 @@
     purpose: Purpose;
     dirty: boolean;
     busy: boolean;
-    inactive?: boolean;
     onChange: (change: Change) => Promise<boolean>;
     onManage: () => void;
     onBrowse: () => void;
@@ -43,7 +41,7 @@
 
 <section
   class="settings-group"
-  aria-label={inactive ? "Saved server" : "What this uses"}
+  aria-label="What this uses"
 >
   <div class="form-row" data-shape="field">
     <div class="form-caption min-w-0">

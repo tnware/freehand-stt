@@ -18,23 +18,12 @@
   import { getContext, onMount } from "svelte";
   import { session } from "$lib/stores/session.svelte";
   import { SETTINGS_NAVIGATION, type SettingsSectionID } from "$lib/navigation";
-  import * as WindowingService from "$bindings/windowing/service";
-  const navigate = getContext<
-    ((section: SettingsSectionID) => void) | undefined
-  >(SETTINGS_NAVIGATION);
+  const navigate =
+    getContext<(section: SettingsSectionID) => void>(SETTINGS_NAVIGATION);
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
   onMount(() => {
     void runtime.load();
   });
-  async function openRuntimes() {
-    if (navigate) navigate("local-runtime");
-    else
-      try {
-        await WindowingService.OpenSettings("local-runtime");
-      } catch (cause) {
-        session.messages.fail(cause);
-      }
-  }
   import { Purpose } from "$bindings/savedconnection";
   import { ID } from "$bindings/compatibility";
   import { AuthenticationMode } from "$lib/state";
@@ -47,7 +36,6 @@
   import { Button } from "$lib/components/ui/button";
   import { Switch } from "$lib/components/ui/switch";
   import * as Select from "$lib/components/ui/select";
-  import ConnectionSaveActions from "$lib/components/settings/ConnectionSaveActions.svelte";
 
   let {
     editor,
@@ -55,9 +43,6 @@
     activateFor = $bindable(),
     chooseWorkflow = false,
     formID,
-    externalActions = false,
-    error = "",
-    onBack,
     onSaved,
   }: {
     editor: SettingsEditor;
@@ -65,10 +50,7 @@
     activateFor?: Purpose;
     chooseWorkflow?: boolean;
     formID?: string;
-    externalActions?: boolean;
     /** Shown here only when the actions are too; otherwise the footer has it. */
-    error?: string;
-    onBack: () => void;
     onSaved: (purpose?: Purpose, id?: string) => void;
   } = $props();
   const form = $derived(editor.connectionDraft);
@@ -435,7 +417,7 @@
               variant="outline"
               size="sm"
               disabled={busy}
-              onclick={openRuntimes}>Manage local runtimes…</Button
+              onclick={() => navigate("local-runtime")}>Manage local runtimes…</Button
             >
             <Button
               type="button"
@@ -672,11 +654,5 @@
         </SettingsDisclosure>
       {/if}
     </div>
-    {#if error}<p role="alert" class="shrink-0 text-[13px] text-destructive">
-        {error}
-      </p>{/if}
-    {#if !externalActions}
-      <ConnectionSaveActions {editor} {activateFor} {onBack} />
-    {/if}
   </form>
 {/if}

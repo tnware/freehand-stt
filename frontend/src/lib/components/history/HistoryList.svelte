@@ -37,11 +37,8 @@
 
   let {
     entries,
-    emptyTitle = "Nothing kept yet",
-    emptyDescription = "The next finalized transcript will appear here.",
     scrollable = true,
     reader = false,
-    maxHeight,
     live,
     onCopy,
     onCopyVersion,
@@ -55,13 +52,10 @@
     onListenLive,
   }: {
     entries: HistoryEntry[];
-    emptyTitle?: string;
-    emptyDescription?: string;
     /** Home owns an independent history scroller; settings scrolls as one page. */
     scrollable?: boolean;
     /** A selected transcript stays expanded in the full History reader. */
     reader?: boolean;
-    maxHeight?: string;
     /** Ephemeral presentation of an active file run; retained history remains owned by Go. */
     live?: {
       generation: number;
@@ -230,7 +224,6 @@
 
 <div
   bind:this={scrollContainer}
-  style:max-height={maxHeight}
   class={cn(
     "min-h-0 flex-1",
     scrollable && "overflow-y-auto overscroll-contain",
@@ -241,8 +234,8 @@
       <EmptyState
         variant="compact"
         icon={HistoryIcon}
-        title={emptyTitle}
-        description={emptyDescription}
+        title="Nothing kept yet"
+        description="The next finished transcript will appear here."
       />
     </div>
   {:else}

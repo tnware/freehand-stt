@@ -11,12 +11,10 @@
     value = $bindable(),
     recommended,
     maximumBytes,
-    disabled = false,
   }: {
     value: string;
     recommended: string;
     maximumBytes: number;
-    disabled?: boolean;
   } = $props();
 
   const bytes = $derived(instructionBytes(value));
@@ -26,7 +24,7 @@
 
 <SettingsCard title="Cleanup instruction">
   <div class="py-3">
-    <Field.Field data-invalid={Boolean(error)} data-disabled={disabled}>
+    <Field.Field data-invalid={Boolean(error)}>
       <Field.Label for="post-processing-custom-instruction">Instruction</Field.Label>
       <Textarea
         id="post-processing-custom-instruction"
@@ -36,7 +34,6 @@
         maxlength={maximumBytes}
         aria-invalid={Boolean(error)}
         spellcheck
-        {disabled}
       />
       {#if error}
         <Field.Error>{error}</Field.Error>
@@ -56,7 +53,7 @@
       type="button"
       variant="outline"
       size="sm"
-      disabled={disabled || !canRestore}
+      disabled={!canRestore}
       onclick={() => (value = recommended)}
     >
       <RotateCcwIcon data-icon="inline-start" />

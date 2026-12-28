@@ -15,7 +15,7 @@ import ServerIcon from "@lucide/svelte/icons/server";
 export const WORKFLOW_PANES = ["voice", "file", "tts"] as const;
 export type WorkflowPane = (typeof WORKFLOW_PANES)[number];
 
-export const AUXILIARY_PANES = [
+const AUXILIARY_PANES = [
   "connections",
   "runtimes",
   "history",
@@ -91,10 +91,6 @@ export const PANES: Pane[] = [
     place: "foot",
   },
 ];
-
-export function paneByID(id: PaneID): Pane {
-  return PANES.find((pane) => pane.id === id) ?? PANES[0];
-}
 
 /**
  * Switching workflow mid-run would leave a recorder or an upload without the

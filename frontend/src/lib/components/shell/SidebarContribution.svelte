@@ -7,7 +7,6 @@
   let { id, children }: { id: SidebarID; children: Snippet } = $props();
   const layout = getWorkbenchLayout();
   $effect(() => {
-    if (!layout) return;
     const content = children;
     const area = id;
     layout.sidebars[area] = content;
@@ -16,5 +15,3 @@
     };
   });
 </script>
-
-{#if !layout}{@render children()}{/if}

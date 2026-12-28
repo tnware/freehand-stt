@@ -11,13 +11,11 @@
     processor,
     profile,
     idPrefix,
-    disabled = false,
     onChange,
   }: {
     processor: ProcessorSettings;
     profile: ProfileDescriptor;
     idPrefix: string;
-    disabled?: boolean;
     onChange: (patch: S1MiniPatch) => void | Promise<unknown>;
   } = $props();
 
@@ -90,7 +88,7 @@
         bind:value={stylingValue}
         onValueChange={commitStyling}
         aria-labelledby={`${idPrefix}-styling-label`}
-        disabled={disabled || stylingOptions.length < 2}
+        disabled={stylingOptions.length < 2}
       >
         {#each stylingOptions as option (option)}
           <ToggleGroup.Item value={option} aria-label={`Use ${optionLabel(option)} styling`}
@@ -115,7 +113,6 @@
         bind:value={structureValue}
         onValueChange={commitStructure}
         aria-labelledby={`${idPrefix}-structure-label`}
-        {disabled}
       >
         {#each structureOptions as option (option)}
           <ToggleGroup.Item value={option}
@@ -140,7 +137,6 @@
         bind:value={contextValue}
         onValueChange={commitContext}
         aria-labelledby={`${idPrefix}-context-label`}
-        {disabled}
       >
         {#each contextOptions as option (option)}
           <ToggleGroup.Item value={option}
