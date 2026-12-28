@@ -48,6 +48,11 @@ installation or PATH changes. Managed whisper.cpp is unavailable on macOS
 because upstream publishes no macOS server executable; use NeMo or a
 [manual whisper.cpp server](../../backends/whisper-cpp/).
 
+If another app has the installation open, close that app, then choose **Retry**
+in **Local models**. Freehand checks the installed files again. This check
+doesn’t download or start a model. Leave the lock file beside the installation
+in place, even after closing Freehand.
+
 ### Download sources
 
 | Runtime | Binary source | Model source |
@@ -106,6 +111,10 @@ NeMo loads one speaker model at a time. Choosing the other one replaces it and
 keeps your transcription and speech models. If the download fails or you cancel,
 Freehand goes back to the earlier speaker model. A model you already chose stays
 selected until you change it.
+
+If NeMo is running without the selected speaker model, you can still
+transcribe files. **Label speakers** becomes available when NeMo has loaded
+both models.
 
 To stop labelling speakers, stop NeMo and choose **Turn off** on the speaker
 model's row. The downloaded files stay on disk until you delete the model.

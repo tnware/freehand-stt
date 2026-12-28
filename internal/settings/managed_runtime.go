@@ -3,7 +3,6 @@ package settings
 import (
 	"errors"
 	"net/url"
-	"reflect"
 	"slices"
 	"strconv"
 
@@ -151,7 +150,19 @@ func (s *Service) resolveManaged(v config.Settings, id string, role compatibilit
 		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
 	}
 	e, err := s.managedResolve(i, role)
-	if err != nil || e.InstanceID != i.ID || e.Provider != i.Provider || e.CatalogModel != i.ModelForRole(role) || e.Generation == 0 || e.Model == "" || !reflect.DeepEqual(e.Contract, c) {
+	if err != nil || e.InstanceID != i.ID || e.Provider != i.Provider || e.CatalogModel != i.ModelForRole(role) || e.Generation == 0 || e.Model == "" {
+		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
+	}
+	// ResolveFor may narrow the selected model's capabilities. Match its
+	// identity here and check each requested feature against the live result.
+	live := e.Contract
+	if live.Role != role || live.ModelProfile != c.ModelProfile || live.CompatibilityProfile != c.CompatibilityProfile || live.Behavior.ID != c.Behavior.ID {
+		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
+	}
+	if role == compatibility.Realtime && !live.Behavior.Capabilities.Realtime {
+		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
+	}
+	if role == compatibility.Transcription && live.Behavior.Capabilities.FileDiarization && !c.Behavior.Capabilities.FileDiarization {
 		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
 	}
 	u, err := url.Parse(e.BaseURL)
@@ -201,6 +212,7 @@ func (s *Service) managedSettings(v config.Settings, voice bool) (config.Setting
 		r.Headers = map[string]string{}
 		r.HealthPath = ""
 	} else {
+		v.ManagedFileCapabilities = e.Contract.Behavior.Capabilities
 		v.BaseURL, v.Model = e.BaseURL, e.Model
 		v.CompatibilityProfile, v.ModelProfile = e.Contract.CompatibilityProfile, e.Contract.ModelProfile
 		v.AllowInsecureHTTP = true

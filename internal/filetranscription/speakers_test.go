@@ -280,6 +280,10 @@ func TestSpeakerFileAdmissionUsesCapturedContract(t *testing.T) {
 		t.Fatal("managed file was admitted without a companion")
 	}
 	f.cfg.ManagedRuntimes[0].DiarizationModel = "sortformer"
+	if f.service.CurrentFileTranscription().DiarizationAvailable {
+		t.Fatal("selection alone made speaker labels available")
+	}
+	f.cfg.ManagedFileCapabilities.FileDiarization = true
 	if !f.service.CurrentFileTranscription().DiarizationAvailable {
 		t.Fatal("ready managed speech model with a qualified companion was rejected")
 	}

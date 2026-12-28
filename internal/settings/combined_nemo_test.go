@@ -23,12 +23,9 @@ func TestCombinedNeMoCapturesRoleSpecificEndpoint(t *testing.T) {
 	s.ttsKeys = keys
 	keys.getErr = errors.New("manual credential unavailable")
 	WithManagedRuntimes(func(instance managedruntime.Instance, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
-		model := instance.ModelForRole(role)
-		contract, err := managedruntime.Qualify(instance.Provider, model, role)
-		if role == compatibility.Transcription {
-			contract.Behavior.Capabilities.FileDiarization = false
-		}
-		return managedruntime.ResolvedEndpoint{InstanceID: instance.ID, Provider: instance.Provider, CatalogModel: model, Generation: 3, BaseURL: "http://127.0.0.1:43210/v1", Model: "loaded-" + model, Contract: contract}, err
+		ep, err := readyManagedEndpoint(instance, role)
+		ep.Model = "loaded-" + ep.CatalogModel
+		return ep, err
 	}, nil)(s)
 	speech, err := TextToSpeechProfiles(s).Capture()
 	if err != nil {
@@ -44,7 +41,11 @@ func TestCombinedNeMoCapturesRoleSpecificEndpoint(t *testing.T) {
 	if s.current().TextToSpeech.BaseURL != "" || s.current().TextToSpeech.Model != "magpie-tts" {
 		t.Fatal("request capture persisted the live endpoint")
 	}
-	WithManagedRuntimes(readyManagedEndpoint, nil)(s)
+	WithManagedRuntimes(func(i managedruntime.Instance, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
+		ep, err := readyManagedEndpoint(i, role)
+		ep.CatalogModel = i.Model
+		return ep, err
+	}, nil)(s)
 	if _, err := TextToSpeechProfiles(s).Capture(); !errors.Is(err, ErrManagedUnavailable) {
 		t.Fatal("speech accepted the ASR catalog identity")
 	}

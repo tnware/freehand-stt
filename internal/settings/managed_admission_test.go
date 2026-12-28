@@ -10,7 +10,7 @@ import (
 )
 
 func TestManagedEndpointRejectsForeignIdentityAndTransport(t *testing.T) {
-	for _, mode := range []string{"id", "provider", "catalog", "contract", "remote", "ipv6", "userinfo", "query", "fragment", "port", "stopped"} {
+	for _, mode := range []string{"id", "provider", "catalog", "contract", "backend", "behavior", "generation", "role", "model", "remote", "ipv6", "userinfo", "query", "fragment", "port", "stopped"} {
 		t.Run(mode, func(t *testing.T) {
 			s, log, _, keys := transactionalService(false)
 			i := testInstance()
@@ -29,6 +29,16 @@ func TestManagedEndpointRejectsForeignIdentityAndTransport(t *testing.T) {
 					e.CatalogModel = "other"
 				case "contract":
 					e.Contract.ModelProfile = "generic"
+				case "backend":
+					e.Contract.CompatibilityProfile = compatibility.Generic
+				case "behavior":
+					e.Contract.Behavior.ID = "generic"
+				case "generation":
+					e.Generation = 0
+				case "role":
+					e.Contract.Role = compatibility.Speech
+				case "model":
+					e.Model = ""
 				case "remote":
 					e.BaseURL = "http://example.com:80/v1"
 				case "ipv6":
@@ -91,7 +101,7 @@ func TestUnavailableManagedCleanupDoesNotBlockRawTranscription(t *testing.T) {
 	}
 }
 
-func TestManagedFileAdmissionRequiresMatchingSpeakerCapability(t *testing.T) {
+func TestManagedFileAdmissionUsesLiveSpeakerCapability(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		companion string
@@ -101,7 +111,7 @@ func TestManagedFileAdmissionRequiresMatchingSpeakerCapability(t *testing.T) {
 		{name: "ordinary ASR", admitted: true},
 		{name: "companion ready", companion: "sortformer", loaded: true, admitted: true},
 		{name: "unexpected companion", loaded: true},
-		{name: "missing companion", companion: "sortformer"},
+		{name: "missing companion", companion: "sortformer", admitted: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, log, _, _ := transactionalService(false)
@@ -111,6 +121,7 @@ func TestManagedFileAdmissionRequiresMatchingSpeakerCapability(t *testing.T) {
 			s.cfg.ManagedInstanceID = i.ID
 			WithManagedRuntimes(func(instance managedruntime.Instance, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
 				e, err := readyManagedEndpoint(instance, role)
+				e.Contract.Behavior.Description = "live display metadata"
 				e.Contract.Behavior.Capabilities.FileDiarization = tc.loaded
 				return e, err
 			}, nil)(s)
@@ -121,6 +132,14 @@ func TestManagedFileAdmissionRequiresMatchingSpeakerCapability(t *testing.T) {
 				}
 			} else if err != nil || profile.Settings.Model != "served-model" {
 				t.Fatalf("matching managed file endpoint unavailable: %v", err)
+			}
+			_, err = RequestProfiles(s)(true)
+			if tc.loaded && tc.admitted {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if !errors.Is(err, ErrManagedUnavailable) {
+				t.Fatal("admitted speaker labels without a selected and loaded companion", err)
 			}
 			if len(*log) != 0 {
 				t.Fatal("managed file admission read a manual credential")

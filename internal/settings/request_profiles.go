@@ -127,6 +127,9 @@ func (s *Service) captureProfile(request transcriptionRequest) (RequestProfile, 
 	if managedErr != nil {
 		return RequestProfile{}, managedErr
 	}
+	if request == speakerFileRequest && profile.Settings.ManagedInstanceID != "" && !profile.Settings.ManagedFileCapabilities.FileDiarization {
+		return RequestProfile{}, ErrManagedUnavailable
+	}
 	if !dictation && profile.Settings.AuthenticationMode == config.AuthenticationModeAPIKey {
 		if s.keys == nil {
 			return RequestProfile{}, errors.New("API credential is not configured")

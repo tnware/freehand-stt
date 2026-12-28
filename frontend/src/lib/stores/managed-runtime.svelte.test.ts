@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { ProviderID, type InstanceStatus } from "$bindings/managedruntime";
+import {
+  ProviderID,
+  type InstanceStatus,
+  type Operation,
+} from "$bindings/managedruntime";
 import {
   ManagedRuntimeState,
   type ManagedRuntimeService,
@@ -61,15 +65,21 @@ function boundary(
     },
     SetInstance: async () => {},
     DeleteInstance: async () => {},
-    Install: async () => {},
-    InstallBackend: async () => {},
+    Install: async () => {
+      throw new Error("unexpected install");
+    },
+    InstallBackend: async () => {
+      throw new Error("unexpected backend");
+    },
     Remove: async () => {},
     Start: async () => {},
     Stop: async () => {},
     Restart: async () => {},
     Cancel: async () => {},
     RefreshCatalog: async () => {},
-    DownloadModel: async () => {},
+    DownloadModel: async () => {
+      throw new Error("unexpected download");
+    },
     RemoveModel: async () => {},
     ...overrides,
   };
@@ -98,6 +108,102 @@ describe("managed runtime inventory", () => {
     });
     expect(runtime.isBusy("one")).toBe(false);
     expect(Start).toHaveBeenCalledOnce();
+  });
+  it("retries a blocked inspection before an engine has been discovered", async () => {
+    const item = row("one");
+    item.status.state = "error";
+    item.status.backend = "";
+    item.status.operation = {
+      id: 1,
+      kind: "startup",
+      outcome: "failed",
+      model: "",
+      error: "busy",
+    };
+    const RefreshCatalog = vi.fn(async () => {
+      item.status.operation = {
+        id: 2,
+        kind: "catalog",
+        outcome: "succeeded",
+        model: "",
+        error: "",
+      };
+      item.status.state = "installed";
+      item.status.backend = "cpu";
+    });
+    const runtime = new ManagedRuntimeState(
+      boundary({
+        GetInstances: async () => [structuredClone(item)],
+        RefreshCatalog,
+      }),
+    );
+    await runtime.load();
+    expect(runtime.canRetry("one")).toBe(true);
+    expect(await runtime.retry("one")).toBe(true);
+    expect(RefreshCatalog).toHaveBeenCalledExactlyOnceWith({
+      instanceID: "one",
+    });
+    expect(runtime.canRetry("one")).toBe(false);
+    expect(runtime.statusFor("one")?.status.state).toBe("installed");
+  });
+  it("keeps terminal results over progress arriving during and after a refresh", async () => {
+    const item = row("one");
+    const rows = Promise.withResolvers<InstanceStatus[]>();
+    const service = boundary();
+    const runtime = new ManagedRuntimeState(service);
+    await runtime.load();
+    service.GetInstances = () => rows.promise;
+    const refresh = runtime.load();
+    item.status.phase = "download";
+    item.status.operation = {
+      id: 4,
+      kind: "download",
+      outcome: "running",
+      model: "one",
+      error: "",
+    };
+    runtime.applyStatus(structuredClone(item));
+    expect(runtime.isBusy("one")).toBe(true);
+    const done = structuredClone(item);
+    done.status.phase = "";
+    done.status.operation.outcome = "succeeded";
+    rows.resolve([done]);
+    await refresh;
+    for (const id of [3, 4]) {
+      item.status.operation.id = id;
+      runtime.applyStatus(structuredClone(item));
+      expect(runtime.isBusy("one")).toBe(false);
+    }
+  });
+  it("keeps a new download pending when the canceled one returns late", async () => {
+    const first = Promise.withResolvers<Operation>();
+    const second = Promise.withResolvers<Operation>();
+    const service = boundary({ DownloadModel: () => first.promise });
+    const runtime = new ManagedRuntimeState(service);
+    await runtime.load();
+    const old = runtime.downloadModel("one", "base");
+    await runtime.cancel("one");
+    service.DownloadModel = () => second.promise;
+    const next = runtime.downloadModel("one", "base");
+    first.resolve({
+      id: 1,
+      kind: "download",
+      outcome: "cancelled",
+      model: "base",
+      error: "",
+    });
+    expect(await old).toBe(false);
+    expect(runtime.isBusy("one")).toBe(true);
+    expect(runtime.errorFor("one")).toBe("");
+    second.resolve({
+      id: 2,
+      kind: "download",
+      outcome: "succeeded",
+      model: "base",
+      error: "",
+    });
+    expect(await next).toBe(true);
+    expect(runtime.isBusy("one")).toBe(false);
   });
   it("requests one backend-owned restart instead of racing Stop admission with Start", async () => {
     const Restart = vi.fn(async () => {});

@@ -25,7 +25,26 @@ func (m *Manager) SetInstance(instance core.Instance) error { return m.core.SetI
 func (m *Manager) DeleteInstance(request core.InstanceRequest) error {
 	return m.core.DeleteInstance(request)
 }
-func (m *Manager) Install(request core.InstanceRequest) error { return m.core.Install(request) }
+
+// Provisioning returns the terminal record of the operation this call started.
+// The renderer can still receive progress and call Cancel while the binding waits.
+// Admission and interrupted waits have no terminal record. Failed operations
+// carry safe display text in Operation.Error, never the unwrapped cause.
+func completed(ctx context.Context, handle *core.OperationHandle, err error) (core.Operation, error) {
+	if err != nil {
+		return core.Operation{}, err
+	}
+	op, err := handle.Wait(ctx)
+	if op.ID == 0 {
+		return core.Operation{}, err
+	}
+	return op, nil
+}
+
+func (m *Manager) Install(ctx context.Context, request core.InstanceRequest) (core.Operation, error) {
+	h, err := m.core.BeginInstall(request)
+	return completed(ctx, h, err)
+}
 func (m *Manager) RefreshCatalog(request core.InstanceRequest) error {
 	return m.core.RefreshCatalog(request)
 }
@@ -43,11 +62,13 @@ func (m *Manager) DisableProcessOutput(request core.InstanceRequest) error {
 func (m *Manager) ClearProcessOutput(request core.InstanceRequest) error {
 	return m.core.ClearProcessOutput(request)
 }
-func (m *Manager) InstallBackend(request core.BackendRequest) error {
-	return m.core.InstallBackend(request)
+func (m *Manager) InstallBackend(ctx context.Context, request core.BackendRequest) (core.Operation, error) {
+	h, err := m.core.BeginInstallBackend(request)
+	return completed(ctx, h, err)
 }
-func (m *Manager) DownloadModel(request core.ModelRequest) error {
-	return m.core.DownloadModel(request)
+func (m *Manager) DownloadModel(ctx context.Context, request core.ModelRequest) (core.Operation, error) {
+	h, err := m.core.BeginDownloadModel(request)
+	return completed(ctx, h, err)
 }
 func (m *Manager) RemoveModel(request core.ModelRequest) error { return m.core.RemoveModel(request) }
 func (m *Manager) ReadProcessOutput(request core.OutputRequest) (core.OutputSnapshot, error) {

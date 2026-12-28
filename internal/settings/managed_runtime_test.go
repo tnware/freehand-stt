@@ -14,11 +14,8 @@ func testInstance() managedruntime.Instance {
 	return managedruntime.Instance{ID: "speech", Name: "Local speech", Provider: managedruntime.NeMoSpeechCPP, Model: "nemotron-3.5"}
 }
 func readyManagedEndpoint(i managedruntime.Instance, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
-	c, err := managedruntime.Qualify(i.Provider, i.Model, role)
-	if role == compatibility.Transcription && i.DiarizationModel == "" {
-		c.Behavior.Capabilities.FileDiarization = false
-	}
-	return managedruntime.ResolvedEndpoint{InstanceID: i.ID, Provider: i.Provider, CatalogModel: i.Model, Generation: 1, BaseURL: "http://127.0.0.1:43210/v1", Model: "served-model", Contract: c}, err
+	c, err := managedruntime.QualifyInstance(i, role)
+	return managedruntime.ResolvedEndpoint{InstanceID: i.ID, Provider: i.Provider, CatalogModel: i.ModelForRole(role), Generation: 1, BaseURL: "http://127.0.0.1:43210/v1", Model: "served-model", Contract: c}, err
 }
 func TestManagedFilesDoNotOverrideManualVoice(t *testing.T) {
 	s, _, _, keys := transactionalService(false)
@@ -78,6 +75,15 @@ func TestManagedVoiceAdmitsResolvedTransportWithoutPersistingIt(t *testing.T) {
 		}
 		if !reflect.DeepEqual(s.current().VoiceTranscription, voice) {
 			t.Fatal("request resolution changed saved Voice settings")
+		}
+		WithManagedRuntimes(func(i managedruntime.Instance, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
+			ep, err := readyManagedEndpoint(i, role)
+			ep.Contract.Behavior.Capabilities.Realtime = false
+			return ep, err
+		}, nil)(s)
+		_, err = DictationProfiles(s).Capture()
+		if realtime && !errors.Is(err, ErrManagedUnavailable) || !realtime && err != nil {
+			t.Fatalf("wrong admission without live audio support (realtime=%v): %v", realtime, err)
 		}
 		if err := config.ValidateVoiceTranscription(profile.Settings.VoiceTranscription); err == nil {
 			t.Fatal("resolved transport was accepted as persistable settings")
