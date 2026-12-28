@@ -2,9 +2,7 @@ package settings
 
 import (
 	"errors"
-	"net/url"
 	"slices"
-	"strconv"
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
@@ -36,7 +34,7 @@ func (s *Service) reserveManaged(instances []managedruntime.Instance) (*managedr
 // Publication is serialized with all other settings commits, outside saveMu.
 func SaveManagedInstances(s *Service, instances []managedruntime.Instance) error {
 	instances = slices.Clone(instances)
-	if err := managedruntime.ValidateInstances(instances); err != nil {
+	if err := config.ValidateManagedRuntimes(instances); err != nil {
 		return err
 	}
 	reservation, err := s.reserveManaged(instances)
@@ -145,32 +143,13 @@ func managedTasksRemain(old, next config.Settings) error {
 }
 
 func (s *Service) resolveManaged(v config.Settings, id string, role compatibility.Role) (managedruntime.ResolvedEndpoint, error) {
-	i, c, err := config.ManagedContract(v, id, role)
-	if err != nil || s.managedResolve == nil || s.closed.Load() || s.configuration.RecoveryRequired {
+	n := slices.IndexFunc(v.ManagedRuntimes, func(i managedruntime.Instance) bool { return i.ID == id })
+	if n < 0 || s.managedResolve == nil || s.closed.Load() || s.configuration.RecoveryRequired {
 		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
 	}
+	i := v.ManagedRuntimes[n]
 	e, err := s.managedResolve(i, role)
-	if err != nil || e.InstanceID != i.ID || e.Provider != i.Provider || e.CatalogModel != i.ModelForRole(role) || e.Generation == 0 || e.Model == "" {
-		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
-	}
-	// ResolveFor may narrow the selected model's capabilities. Match its
-	// identity here and check each requested feature against the live result.
-	live := e.Contract
-	if live.Role != role || live.ModelProfile != c.ModelProfile || live.CompatibilityProfile != c.CompatibilityProfile || live.Behavior.ID != c.Behavior.ID {
-		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
-	}
-	if role == compatibility.Realtime && !live.Behavior.Capabilities.Realtime {
-		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
-	}
-	if role == compatibility.Transcription && live.Behavior.Capabilities.FileDiarization && !c.Behavior.Capabilities.FileDiarization {
-		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
-	}
-	u, err := url.Parse(e.BaseURL)
-	if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
-		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
-	}
-	port, err := strconv.Atoi(u.Port())
-	if err != nil || port < 1 || port > 65535 {
+	if err != nil || e.ValidateFor(i, role) != nil {
 		return managedruntime.ResolvedEndpoint{}, ErrManagedUnavailable
 	}
 	switch role {
@@ -188,7 +167,7 @@ func (s *Service) resolveManaged(v config.Settings, id string, role compatibilit
 }
 
 // Only the requested role is projected. Task-owned options are not reset.
-func (s *Service) managedSettings(v config.Settings, voice bool) (config.Settings, error) {
+func (s *Service) managedSettings(v config.Settings, voice bool) (config.Settings, managedruntime.ResolvedEndpoint, error) {
 	id, role := v.ManagedInstanceID, compatibility.Transcription
 	if voice {
 		id = v.VoiceTranscription.ManagedInstanceID
@@ -197,11 +176,11 @@ func (s *Service) managedSettings(v config.Settings, voice bool) (config.Setting
 		}
 	}
 	if id == "" {
-		return v, nil
+		return v, managedruntime.ResolvedEndpoint{}, nil
 	}
 	e, err := s.resolveManaged(v, id, role)
 	if err != nil {
-		return config.Settings{}, err
+		return config.Settings{}, managedruntime.ResolvedEndpoint{}, err
 	}
 	if voice {
 		r := &v.VoiceTranscription
@@ -220,7 +199,7 @@ func (s *Service) managedSettings(v config.Settings, voice bool) (config.Setting
 		v.Headers = map[string]string{}
 		v.HealthPath = ""
 	}
-	return v, nil
+	return v, e, nil
 }
 func (s *Service) managedCleanup(v config.Settings) (config.Settings, error) {
 	p := &v.PostProcessing
@@ -239,7 +218,7 @@ func (s *Service) managedCleanup(v config.Settings) (config.Settings, error) {
 	return v, nil
 }
 
-// managedSpeech also returns the endpoint, whose Voice names what to send.
+// Keep the endpoint with the request snapshot, outside saved preferences.
 func (s *Service) managedSpeech(v config.Settings) (config.Settings, managedruntime.ResolvedEndpoint, error) {
 	p := &v.TextToSpeech
 	if !p.Enabled || p.ManagedInstanceID == "" {
@@ -264,7 +243,7 @@ func (s *Service) effectiveCurrent() config.Settings {
 	defer s.saveMu.Unlock()
 	v := s.current()
 	for _, voice := range []bool{false, true} {
-		next, err := s.managedSettings(v, voice)
+		next, _, err := s.managedSettings(v, voice)
 		if err == nil {
 			v = next
 			continue

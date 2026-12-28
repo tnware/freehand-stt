@@ -11,7 +11,6 @@ import (
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/settings"
-	"go.tnw.sh/freehand/inference"
 )
 
 func (s *Service) start(text string, source Source, historyID uint64) error {
@@ -72,16 +71,12 @@ func (s *Service) generate(ctx context.Context, generation uint64, profile setti
 	defer s.workers.Done()
 	started := time.Now()
 	requestCtx, requestCancel := context.WithTimeout(ctx, time.Duration(profile.Settings.TimeoutSeconds)*time.Second)
-	audioBytes, err := s.client.SynthesizeSpeech(requestCtx, inference.SpeechRequest{
-		Endpoint:             inference.Endpoint{BaseURL: profile.Settings.BaseURL, AllowInsecureHTTP: profile.Settings.AllowInsecureHTTP, APIKey: profile.Credential, Headers: nil},
-		Options:              profile.Settings.Options,
-		ModelProfile:         profile.Settings.ModelProfile,
-		CompatibilityProfile: profile.Settings.CompatibilityProfile,
-		Model:                profile.Settings.Model,
-		Voice:                profile.Settings.Voice,
-		Input:                text,
-		Speed:                profile.Settings.Speed,
-	})
+	var audioBytes []byte
+	request, err := profile.SpeechRequest(text)
+	if err == nil {
+		audioBytes, err = s.client.SynthesizeSpeech(requestCtx, request)
+	}
+	request.Endpoint.APIKey, request.Input = "", ""
 	requestCancel()
 	profile.Credential = ""
 	text = ""

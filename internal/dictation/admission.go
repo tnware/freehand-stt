@@ -196,7 +196,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 		if !ok {
 			e = errors.New("streaming capture is unavailable on this platform")
 		} else {
-			live, e = openRealtime(c.ctx, cfg.VoiceTranscription, profile.VoiceCredential,
+			live, e = openRealtime(c.ctx, profile,
 				func(update realtime.Update) { c.publishLive(gen, update) },
 				func() { c.abortLiveTyping(gen) },
 			)
