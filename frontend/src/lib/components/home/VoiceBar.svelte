@@ -29,6 +29,7 @@
     VADState,
     type Status,
   } from "$lib/state";
+  import { Outcome } from "$bindings/dictation";
 
   let {
     status,
@@ -179,6 +180,10 @@
             >{/if}
           {#if availability?.detail && (availability.attention || availability.blocked || availability.busy || availability.action)}<span
               class="min-w-0 break-words">{availability.detail}</span
+            >{/if}
+          {#if status.outcome === Outcome.NothingHeard && !availability?.blocked}<span
+              class="min-w-0 break-words text-secondary-foreground"
+              >Check the microphone and the spoken language.</span
             >{/if}
           {#if !failed && !availability?.blocked && toggleShortcut}
             <span class="inline-flex items-center gap-2"

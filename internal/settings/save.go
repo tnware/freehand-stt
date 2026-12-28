@@ -190,6 +190,15 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 				return SettingsDTO{}, forgetErr
 			}
 		}
+		// Runtime inventory has already been restored before task projection.
+		v.Model = strings.TrimSpace(v.Model)
+		v.PostProcessing.Model = strings.TrimSpace(v.PostProcessing.Model)
+		v.TextToSpeech.Model = strings.TrimSpace(v.TextToSpeech.Model)
+		v.VoiceTranscription.Model = strings.TrimSpace(v.VoiceTranscription.Model)
+		// Before the model edits: only this check can say which field is wrong.
+		if validateErr := config.Validate(v); validateErr != nil {
+			return SettingsDTO{}, validateErr
+		}
 		if len(request.ModelEdits) > 0 {
 			if request.ConnectionChange != nil || request.ForgetModel != nil {
 				return SettingsDTO{}, errors.New("change the model and the server one at a time")
@@ -203,14 +212,6 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 			if err := store.BeginModelEdits(request.ModelEdits); err != nil {
 				return SettingsDTO{}, err
 			}
-		}
-		// Runtime inventory has already been restored before task projection.
-		v.Model = strings.TrimSpace(v.Model)
-		v.PostProcessing.Model = strings.TrimSpace(v.PostProcessing.Model)
-		v.TextToSpeech.Model = strings.TrimSpace(v.TextToSpeech.Model)
-		v.VoiceTranscription.Model = strings.TrimSpace(v.VoiceTranscription.Model)
-		if validateErr := config.Validate(v); validateErr != nil {
-			return SettingsDTO{}, validateErr
 		}
 
 		old = s.current()

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { NeMoOptions } from "$bindings/compatibility";
   import { Switch } from "$lib/components/ui/switch";
-  import { Input } from "$lib/components/ui/input";
+  import ValueInput from "./ValueInput.svelte";
   import SettingsDisclosure from "./SettingsDisclosure.svelte";
 
   let {
@@ -24,7 +24,7 @@
 </script>
 
 <SettingsDisclosure
-  title="NeMo transcription controls"
+  title="More transcription options"
   description="Punctuation, text formatting, and server processing"
 >
   <div class="form-row" data-shape="inline">
@@ -81,20 +81,19 @@
   {#if realtime}
     <div class="form-row" data-shape="inline">
       <div class="form-caption min-w-0">
-        <label for={`${uid}-endpointing`} class="form-label"
-          >Server endpointing delay</label
+        <label for="voice-endpointing" class="form-label"
+          >Pause that ends a phrase</label
         >
         <p class="form-help">
-          How long a pause ends an utterance: 100–10,000 ms, or 0 for the server
-          default. Endpointing must already be on at the server; this does not
-          change Freehand’s microphone stop controls.
-          {#if managed}Managed NeMo uses its default endpointing configuration.
-            This override cannot enable endpointing.{/if}
+          From 100 to 10,000 ms, or 0 for the server’s own. It only works if the
+          server already splits speech at pauses, and it does not decide when
+          Freehand stops recording.
+          {#if managed}Engines installed by Freehand keep their own setting.{/if}
         </p>
       </div>
       <div class="form-control">
-        <Input
-          id={`${uid}-endpointing`}
+        <ValueInput
+          id="voice-endpointing"
           type="number"
           min={0}
           max={10000}

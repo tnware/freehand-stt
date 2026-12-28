@@ -150,7 +150,7 @@
           >{clock}</span
         >
       {/if}
-      {#if !capture.live && toggleShortcut && setupCompleted && !unavailable}
+      {#if !capture.live && !isCopyRequired(dictation) && toggleShortcut && setupCompleted && !unavailable}
         <span class="hidden min-[760px]:inline">
           <ShortcutKeys value={toggleShortcut} label="Recording shortcut" />
         </span>

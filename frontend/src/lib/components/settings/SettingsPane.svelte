@@ -136,6 +136,9 @@
       guard(() => onNavigateExternal(section));
     else if (section === "local-runtime") requestClose(onOpenRuntimes);
     else if (pending || afterConnection || session.editor.saving) return;
+    // Already there, with nothing to return from.
+    else if (section === "connections" && manager && !navigation.connection)
+      return;
     else if (manager)
       guard(() => {
         navigation.connection = null;
@@ -240,5 +243,7 @@
   saveLabel="Try again"
   onKeepEditing={() => void keepEditing()}
   onDiscard={discard}
-  onSave={() => pending && void saveThen(pending)}
+  onSave={session.editor.validationIssue
+    ? undefined
+    : () => pending && void saveThen(pending)}
 />

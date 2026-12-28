@@ -14,6 +14,8 @@ import {
 export type ShortcutFeedback = {
   state: "captured" | "saved" | "cancelled" | "error";
   message: string;
+  /** What to say once it is saved. */
+  saved?: string;
 };
 
 type Feedback = Partial<Record<ShortcutAction, ShortcutFeedback | null>>;
@@ -141,6 +143,7 @@ export class ShortcutCapture {
     this.feedback[action] = {
       state: "captured",
       message: "Cleared.",
+      saved: "Turned off.",
     };
   }
 
@@ -154,8 +157,12 @@ export class ShortcutCapture {
 
   markSaved() {
     for (const { action } of this.policies) {
-      if (this.feedback[action]?.state === "captured") {
-        this.feedback[action] = { state: "saved", message: "Saved. It works now." };
+      const feedback = this.feedback[action];
+      if (feedback?.state === "captured") {
+        this.feedback[action] = {
+          state: "saved",
+          message: feedback.saved ?? "Saved. It works now.",
+        };
       }
     }
   }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     liveDictationBlocked,
-    liveDictationPatch,
+    setLiveDictation,
   } from "$lib/utils/liveDictation";
   import LiveDictationSummary from "../LiveDictationSummary.svelte";
   import NeMoTranscriptionControls from "../NeMoTranscriptionControls.svelte";
@@ -80,14 +80,9 @@
   function update(patch: Partial<Settings["voiceTranscription"]>) {
     if (!busy) Object.assign(settings.voiceTranscription, patch);
   }
-  function applyLive(realtime: boolean) {
-    const { liveInsert, voiceTranscription } = liveDictationPatch(realtime);
-    if (liveInsert !== undefined) settings.liveInsert = liveInsert;
-    update(voiceTranscription);
-  }
   function setRealtime(realtime: boolean) {
     if (busy || (realtime && !realtimeAvailable)) return;
-    applyLive(realtime);
+    setLiveDictation(settings, realtime);
   }
 </script>
 

@@ -54,6 +54,7 @@ func TestValidateDirectFieldErrors(t *testing.T) {
 		{"autoStopSilenceMilliseconds", func(s *Settings) { s.AutoStopEnabled = true; s.AutoStopSilenceMS = 500; s.VADActivitySilenceMS = 600 }},
 		{"vadEnabled", func(s *Settings) { s.VADEnabled = false; s.SilenceTrimming = true }},
 		{"segmentSeconds", func(s *Settings) { s.SegmentSeconds = 14 }},
+		{"voiceTranscription.endpointing", func(s *Settings) { s.VoiceTranscription.TranscriptionOptions.NeMo.EndpointingMilliseconds = 50 }},
 		{"segmentSilenceMilliseconds", func(s *Settings) { s.SegmentSilenceMS = 3001 }},
 		{"microphoneID", func(s *Settings) { s.MicrophoneID = strings.Repeat("x", 1025) }},
 	} {

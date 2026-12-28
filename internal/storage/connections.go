@@ -29,8 +29,8 @@ type connectionState struct {
 	models    []modelsettings.Entry
 	entries   map[string]storedConnection
 	selected  map[savedconnection.Purpose]string
-	// interrupted holds features that were on when their server or model went
-	// away. It lasts until Freehand closes; after that they stay off.
+	// interrupted holds features, or live dictation for Voice, that were on when
+	// their server or model went away. It lasts until Freehand closes; after that they stay off.
 	interrupted map[savedconnection.Purpose]bool
 }
 
@@ -46,6 +46,12 @@ func (state *connectionState) noteInterrupted(v config.Settings, p savedconnecti
 		on[purpose] = was
 	}
 	switch p {
+	case savedconnection.Voice:
+		// A model with only one way to work says nothing about what is wanted.
+		if !config.VoiceRealtime(v.VoiceTranscription, true) || config.VoiceRealtimeOnly(v.VoiceTranscription) {
+			return
+		}
+		on[p] = v.VoiceTranscription.Realtime
 	case savedconnection.Cleanup:
 		on[p] = v.PostProcessing.Enabled
 	case savedconnection.Speech:
@@ -311,7 +317,7 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 			v = savedconnection.Apply(v, p, current.Details)
 		}
 		if selectionChanged {
-			v = state.restoreModel(v, p, change.ID)
+			v = modelsettings.FitLanguage(state.restoreModel(v, p, change.ID), p)
 			if modelsettings.Model(v, p) != "" {
 				switch p {
 				case savedconnection.Transcription:
@@ -319,7 +325,11 @@ func (s *Store) BeginConnectionChange(change savedconnection.Change, v config.Se
 				case savedconnection.Cleanup:
 					v.PostProcessing.Enabled = state.startsOn(p)
 				case savedconnection.Voice:
-					v.VoiceTranscription.Realtime = config.VoiceRealtime(v.VoiceTranscription, previous.VoiceTranscription.Realtime)
+					wanted, known := state.interrupted[p]
+					if !known {
+						wanted = previous.VoiceTranscription.Realtime
+					}
+					v.VoiceTranscription.Realtime = config.VoiceRealtime(v.VoiceTranscription, wanted)
 				case savedconnection.Speech:
 					v.TextToSpeech.Enabled = state.startsOn(p)
 				}

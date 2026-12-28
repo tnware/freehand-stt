@@ -327,7 +327,7 @@
           >
             {#snippet control()}<ValueInput
                 id="connection-url"
-                type="url"
+                inputmode="url"
                 bind:value={form.details.baseURL}
                 onblur={() => {
                   if (form)
@@ -341,7 +341,7 @@
                 spellcheck={false}
               />{/snippet}
           </ValueRow>
-          {#if reach === "network" || (form.details.allowInsecureHTTP && reach !== "computer")}<SettingRow
+          {#if reach === "network"}<SettingRow
               title="Allow an unencrypted connection"
               description="This address starts with http://, so audio, text and any API key can be read by others on the network. Turn this on only for a network you trust."
               >{#snippet control()}<Switch

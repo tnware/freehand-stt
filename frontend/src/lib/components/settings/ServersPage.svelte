@@ -229,6 +229,13 @@
     clear();
     onReturn(purpose);
   }
+  /** Shows the server again after a change failed, with the reason. */
+  function reopen() {
+    if (!selected) return;
+    const error = session.messages.error;
+    editor.beginConnection(selected);
+    if (error) session.messages.reportFailure(error);
+  }
   function use(purpose: Purpose) {
     const id = selectedID;
     navigate(() => {
@@ -243,7 +250,7 @@
           }))
         )
           await openWorkflow(purpose);
-        else if (selected) editor.beginConnection(selected);
+        else reopen();
       })();
     });
   }
@@ -278,7 +285,7 @@
             name,
           }))
         ) {
-          if (selected) editor.beginConnection(selected);
+          reopen();
           return;
         }
         const copy = editor.applied?.savedConnections.entries?.find(
@@ -308,11 +315,7 @@
     ) {
       selectedID = "";
       deleteOpen = false;
-    } else if (selected) {
-      const error = session.messages.error;
-      editor.beginConnection(selected);
-      if (error) session.messages.reportFailure(error);
-    }
+    } else reopen();
   }
   onMount(() => {
     const releaseNotifications = layout.claimNotifications("error");

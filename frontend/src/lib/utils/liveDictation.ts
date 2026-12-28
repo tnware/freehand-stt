@@ -26,6 +26,20 @@ export function liveDictationPatch(on: boolean): QuickSettingsPatch {
     : { voiceTranscription: { realtime: false } };
 }
 
+/**
+ * The switch on the Transcription page. Someone who already said where words
+ * should appear keeps that; otherwise turning it on would show nothing.
+ */
+export function setLiveDictation(settings: Settings, on: boolean) {
+  const { liveInsert, voiceTranscription } = liveDictationPatch(on);
+  if (on && (settings.liveInsert || overlayShowsWords(settings))) {
+    settings.voiceTranscription.realtime = true;
+    return;
+  }
+  if (liveInsert !== undefined) settings.liveInsert = liveInsert;
+  Object.assign(settings.voiceTranscription, voiceTranscription);
+}
+
 /** Why words cannot be typed before Stop, or "" when they can. The recorder checks its own settings again. */
 export function typingWhileSpeakingBlocked(settings: Settings): string {
   const voice = settings.voiceTranscription;

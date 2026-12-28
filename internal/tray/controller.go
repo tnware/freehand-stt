@@ -328,8 +328,8 @@ func dictationActivity(previous, current dictation.Status, started, completed ti
 		return withElapsed("Last dictation failed", started, completed)
 	}
 	switch current.Message {
-	case "No speech detected":
-		return withElapsed("Last dictation · no speech", started, completed)
+	case dictation.NothingHeardMessage:
+		return withElapsed("Last dictation · no words", started, completed)
 	case dictation.CleanupEmptyMessage:
 		return withElapsed("Last dictation · no text produced", started, completed)
 	case dictation.CleanupUnavailableMessage:

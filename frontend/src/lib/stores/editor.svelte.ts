@@ -605,11 +605,15 @@ export class SettingsEditor {
             manualConnectionNames(this.applied?.savedConnections),
             this.applied?.compatibilityProfiles,
           ),
-        // Plain HTTP that never leaves this computer needs no extra permission.
-        details:
-          reach === "computer"
-            ? { ...form.details, allowInsecureHTTP: true }
-            : form.details,
+        // Plain HTTP that never leaves this computer needs no extra permission,
+        // and an encrypted address does not keep one given earlier.
+        details: {
+          ...form.details,
+          allowInsecureHTTP:
+            reach === "network"
+              ? form.details.allowInsecureHTTP
+              : reach === "computer",
+        },
       },
       form.credentialDraft,
       form.clearCredential,

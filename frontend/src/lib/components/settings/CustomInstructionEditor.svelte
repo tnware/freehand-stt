@@ -39,9 +39,8 @@
         <Field.Error>{error}</Field.Error>
       {:else}
         <Field.Description>
-          Sent as the system message; the transcript is sent separately, so no
-          placeholder is needed. Ask for meaning to be preserved and for only
-          the replacement text. Stored on this computer.
+          Tells the model what to do with your words, which are sent along with
+          it. Ask it to keep the meaning and to answer with only the new text.
         </Field.Description>
       {/if}
     </Field.Field>

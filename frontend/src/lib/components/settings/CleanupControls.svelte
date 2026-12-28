@@ -121,8 +121,6 @@
       </p>{/if}
   </div>
   <p class="form-note">
-    Applies to cleanup after microphone and file transcription. Save before starting a new job.
-    S1-mini keeps its fixed prompt and temperature zero. Its requirement to keep reasoning off is
-    separate from the optional setting for custom cleanup.
+    Used for dictation and audio files, from the next one on.
   </p>
 </SettingsDisclosure>
