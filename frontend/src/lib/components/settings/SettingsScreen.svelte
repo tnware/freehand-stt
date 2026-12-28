@@ -729,7 +729,6 @@
                       void session.speech.previewVoice(session.editor.draft);
                   }}
                   onStop={() => session.speech.stopTTS()}
-                  onSave={() => session.speech.saveTTSAudio()}
                   onClear={() => session.speech.clearTTSAudio()}
                   onTestConnection={() =>
                     session.editor.testTextToSpeechConnection()}

@@ -102,6 +102,10 @@
         : errors[result.errorKind] ||
           "Voice discovery failed. Check your connection and try again.",
   );
+  /** Asks the server the first time the list opens, so it is never empty. */
+  function listVoices() {
+    if (supported && !result && !busy) onDiscover();
+  }
   async function choose(next: string) {
     edited = false;
     if (allowedVoices.length && !allowedVoices.includes(next)) return;
@@ -125,7 +129,8 @@
       : `form-help ${failure && !busy ? "text-warning" : ""}`}
   >
     {#if busy}Loading voices…
-    {:else if allowedVoices.length}{voices.length} voices.
+    {:else if allowedVoices.length}{voices.filter((v) => v.id !== "default")
+        .length} voices.
       {failure
         ? "Server voice refresh failed; the preset list remains available."
         : ""}
@@ -151,6 +156,7 @@
     bind:open
     items={choices}
     onOpenChange={(next) => {
+      if (next) return listVoices();
       if (!next) {
         if (edited && !allowedVoices.length) {
           if (onChoose) void onChoose(query.trim());
@@ -176,6 +182,11 @@
         class={pickerControl}
         spellcheck={false}
         maxlength={200}
+        onclick={() => {
+          if (disabled || open) return;
+          open = true;
+          listVoices();
+        }}
         oninput={(e) => {
           query = e.currentTarget.value;
           edited = true;
