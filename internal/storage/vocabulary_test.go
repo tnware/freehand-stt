@@ -30,8 +30,8 @@ func TestSharedVocabularyRoundTrip(t *testing.T) {
 	}
 }
 
-func TestUpgradeLowersOnlyTheOldDefaultVocabularyStrength(t *testing.T) {
-	for stored, want := range map[float64]float64{0: 0, 1.5: 1.5, 3: 2, 3.5: 3.5} {
+func TestUpgradeLowersOnlyTheOldDefaultVocabularyStrengths(t *testing.T) {
+	for stored, want := range map[float64]float64{0: 0, 1.5: 1.5, 2: 1, 3: 1, 3.5: 3.5} {
 		s := testStore(t)
 		v := loadStore(t, s)
 		v.Vocabulary.Boost = stored

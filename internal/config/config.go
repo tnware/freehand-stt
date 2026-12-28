@@ -103,7 +103,7 @@ type Settings struct {
 func Default() Settings {
 	return Settings{
 		ManagedRuntimes:      []managedruntime.Instance{},
-		Vocabulary:           VocabularySettings{Boost: 2},
+		Vocabulary:           VocabularySettings{Boost: 1},
 		VoiceTranscription:   DefaultVoiceTranscription(),
 		CompatibilityProfile: compatibility.Generic,
 		// First launch and settings recovery must not select a network peer or a
