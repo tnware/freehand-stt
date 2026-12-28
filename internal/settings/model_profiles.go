@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"go.tnw.sh/freehand/compatibility"
 	"go.tnw.sh/freehand/modelprofile"
 )
@@ -39,5 +40,21 @@ func modelCatalog(v config.Settings) ModelProfileCatalog {
 		Transcription:  modelprofile.Profiles(v.CompatibilityProfile, compatibility.Transcription),
 		PostProcessing: modelprofile.Profiles(v.PostProcessing.CompatibilityProfile, compatibility.PostProcessing),
 		Speech:         modelprofile.Profiles(v.TextToSpeech.CompatibilityProfile, compatibility.Speech),
+	}
+}
+
+// ModelProfilesFor lists the models Freehand knows on one kind of server, so a
+// server can be set up before it is saved.
+func (s *Service) ModelProfilesFor(backend compatibility.ID, purpose savedconnection.Purpose) []modelprofile.Profile {
+	switch purpose {
+	case savedconnection.Voice:
+		profiles, _ := voiceProfiles(backend)
+		return profiles
+	case savedconnection.Cleanup:
+		return modelprofile.Profiles(backend, compatibility.PostProcessing)
+	case savedconnection.Speech:
+		return modelprofile.Profiles(backend, compatibility.Speech)
+	default:
+		return modelprofile.Profiles(backend, compatibility.Transcription)
 	}
 }

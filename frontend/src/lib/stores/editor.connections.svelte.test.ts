@@ -2,17 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { CancellablePromise } from "@wailsio/runtime";
 import { Action, Purpose } from "$bindings/savedconnection";
 import { ID } from "$bindings/compatibility";
-import {
-  AuthenticationMode,
-  PostProcessingPreset,
-  type Settings,
-} from "$lib/state";
+import { AuthenticationMode, type Settings } from "$lib/state";
 import {
   createEditor,
   settings,
   idle,
   serviceWithStatus,
-  connectionResult,
 } from "./session-fixtures";
 
 function configured(): Settings {
@@ -67,20 +62,6 @@ describe("built-in connection ownership", () => {
     expect(editor.connectionDraft).toBeNull();
     expect(editor.dirty).toBe(false);
   });
-  it.each([Action.Update, Action.Rename, Action.Duplicate, Action.Delete])(
-    "rejects %s of a built-in before saving",
-    async (action) => {
-      const { editor, builtin, SaveSettings } = setup();
-      expect(
-        await editor.changeConnection({
-          action,
-          id: builtin.id,
-          name: "Changed",
-        }),
-      ).toBe(false);
-      expect(SaveSettings).not.toHaveBeenCalled();
-    },
-  );
   it("allows selecting a built-in without creating another connection", async () => {
     const { editor, builtin, SaveSettings } = setup();
     expect(
@@ -103,75 +84,6 @@ describe("built-in connection ownership", () => {
 });
 
 describe("saved connection editor", () => {
-  it("checks managed file and cleanup selections without sending empty manual transports or credential drafts", async () => {
-    const config = configured();
-    config.managedInstanceID = "whisper-local";
-    config.baseURL = "";
-    config.postProcessing.managedInstanceID = "llama-local";
-    config.postProcessing.baseURL = "";
-    const services = serviceWithStatus(() => CancellablePromise.resolve(idle));
-    services.connection.TestSavedConnection = vi.fn(() =>
-      CancellablePromise.resolve(connectionResult),
-    );
-    services.connection.TestConnection = vi.fn(() => {
-      throw new Error("manual file transport used");
-    });
-    services.connection.TestPostProcessingConnection = vi.fn(() => {
-      throw new Error("manual cleanup transport used");
-    });
-    const { editor } = createEditor(services);
-    editor.applySettingsSnapshot(config);
-    await editor.testAppliedConnection(Purpose.Transcription);
-    await editor.testAppliedConnection(Purpose.Cleanup);
-    expect(editor.connection).toEqual(connectionResult);
-    expect(editor.processingConnection).toEqual(connectionResult);
-    expect(services.connection.TestSavedConnection).toHaveBeenCalledWith(
-      "first",
-    );
-    expect(services.connection.TestSavedConnection).toHaveBeenCalledWith(
-      "cleanup",
-    );
-    expect(services.connection.TestConnection).not.toHaveBeenCalled();
-    expect(
-      services.connection.TestPostProcessingConnection,
-    ).not.toHaveBeenCalled();
-  });
-  it("clears manual transport and bounded credential drafts when targeting a managed instance", () => {
-    const { editor } = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle)),
-    );
-    editor.applySettingsSnapshot(configured());
-    editor.beginConnection(editor.applied!.savedConnections.entries![0]);
-    editor.connectionDraft!.credentialDraft = "transient-canary";
-    editor.connectionDraft!.details.headers = { "X-Test": "manual" };
-    editor.setConnectionTarget("local-one");
-    expect(editor.connectionDraft!.details).toEqual({
-      managedInstanceID: "local-one",
-      compatibilityProfile: ID.$zero,
-      baseURL: "",
-      allowInsecureHTTP: false,
-      authenticationMode: AuthenticationMode.AuthenticationModeNone,
-      healthPath: "",
-      headers: {},
-    });
-    expect(editor.connectionDraft!.credentialDraft).toBe("");
-    expect(editor.applied!.savedConnections.selected!.stt).toBe("first");
-  });
-  it("rejects a managed credential draft before calling settings", async () => {
-    const SaveSettings = vi.fn(() => CancellablePromise.resolve(configured()));
-    const { editor } = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        settings: { SaveSettings },
-      }),
-    );
-    editor.applySettingsSnapshot(configured());
-    editor.beginConnection();
-    editor.connectionDraft!.details.managedInstanceID = "local-one";
-    editor.connectionDraft!.credentialDraft = "transient-canary";
-    expect(await editor.saveConnection()).toBe(false);
-    expect(SaveSettings).not.toHaveBeenCalled();
-    expect(editor.connectionDraft!.credentialDraft).toBe("");
-  });
   it("only marks changed connection fields or credential intent as dirty", () => {
     const { editor } = createEditor(
       serviceWithStatus(() => CancellablePromise.resolve(idle)),
@@ -207,28 +119,37 @@ describe("saved connection editor", () => {
     expect(editor.connectionDraft).toBeNull();
     expect(editor.dirty).toBe(false);
   });
-  it("preserves an open unchanged connection against another window's snapshot", () => {
+  it("saves edits first, then switches", async () => {
+    const SaveSettings = vi.fn((request: { settings: Settings }) =>
+      CancellablePromise.resolve({ ...configured(), ...request.settings }),
+    );
     const { editor } = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle)),
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        settings: { SaveSettings: SaveSettings as never },
+      }),
     );
     editor.applySettingsSnapshot(configured());
-    editor.beginConnection(editor.applied!.savedConnections.entries![0]);
-    const changed = configured();
-    changed.savedConnections.entries![0].name = "Changed elsewhere";
-    expect(editor.applySettingsSnapshot(changed)).toBe(false);
-    expect(editor.connectionDraft!.name).toBe("First");
+    editor.draft!.language = "ja";
+    expect(await editor.changeConnection(select)).toBe(true);
+    expect(SaveSettings.mock.calls).toMatchObject([
+      [{ settings: { language: "ja" } }],
+      [{ settings: { language: "ja" }, connectionChange: select }],
+    ]);
   });
-  it("blocks switching an unsaved draft", async () => {
-    const SaveSettings = vi.fn(() => CancellablePromise.resolve(configured()));
+  it("does not switch when the edits before it are refused", async () => {
+    const SaveSettings = vi.fn(() =>
+      CancellablePromise.reject(new Error("refused")),
+    );
     const { editor } = createEditor(
       serviceWithStatus(() => CancellablePromise.resolve(idle), {
         settings: { SaveSettings },
       }),
     );
     editor.applySettingsSnapshot(configured());
-    editor.draft!.model = "unsaved";
+    editor.draft!.language = "ja";
     expect(await editor.changeConnection(select)).toBe(false);
-    expect(SaveSettings).not.toHaveBeenCalled();
+    expect(SaveSettings).toHaveBeenCalledOnce();
+    expect(editor.draft!.language).toBe("ja");
   });
   it("saves an explicit connection draft without activating it or altering the runtime draft", async () => {
     const next = configured();
@@ -261,18 +182,6 @@ describe("saved connection editor", () => {
     expect(editor.connectionDraft).toBeNull();
     expect(editor.applied?.savedConnections.selected?.stt).toBe("first");
   });
-  it("clears a connection credential draft when Settings is hidden", () => {
-    const { editor } = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle)),
-    );
-    editor.applySettingsSnapshot(configured());
-    editor.beginConnection();
-    editor.connectionDraft!.credentialDraft = "draft-canary";
-    editor.clearCredentialDraft();
-    expect(editor.connectionDraft).toBeNull();
-    expect(editor.dirty).toBe(false);
-  });
-
   it("keeps the applied connection when a switch fails", async () => {
     const { editor } = createEditor(
       serviceWithStatus(() => CancellablePromise.resolve(idle), {
@@ -286,27 +195,6 @@ describe("saved connection editor", () => {
     expect(await editor.changeConnection(select)).toBe(false);
     expect(editor.applied?.savedConnections.selected?.stt).toBe("first");
     expect(editor.saving).toBe(false);
-  });
-  it("ignores an old cleanup probe after another window selects a connection", async () => {
-    let complete!: (v: typeof connectionResult) => void;
-    const pending = new CancellablePromise<typeof connectionResult>(
-      (resolve) => {
-        complete = resolve;
-      },
-    );
-    const { editor } = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        connection: { TestPostProcessingConnection: () => pending },
-      }),
-    );
-    editor.applySettingsSnapshot(configured());
-    const probe = editor.testPostProcessingConnection();
-    const next = configured();
-    next.savedConnections.selected!.cleanup = "different";
-    editor.applySettingsSnapshot(next);
-    complete(connectionResult);
-    await probe;
-    expect(editor.processingConnection).toBeNull();
   });
 });
 
@@ -384,7 +272,7 @@ describe("saving a connection form", () => {
     editor.connectionDraft!.details.baseURL = "http://127.0.0.1:8000/v1";
     await editor.saveConnection();
     expect(lastChange(SaveSettings)).toMatchObject({
-      name: "Local server",
+      name: "127.0.0.1:8000",
       details: { allowInsecureHTTP: true },
     });
     editor.beginConnection();
@@ -394,16 +282,6 @@ describe("saving a connection form", () => {
       name: "192.168.1.20",
       details: { allowInsecureHTTP: false },
     });
-  });
-
-  it("does not warn about edits when an open form has none", () => {
-    const { editor, messages } = editorWith();
-    editor.beginConnection(editor.applied!.savedConnections.entries![0]);
-    expect(editor.applySettingsSnapshot(configured())).toBe(false);
-    expect(messages.info).toBe("");
-    editor.connectionDraft!.name = "Renamed";
-    editor.applySettingsSnapshot(configured());
-    expect(messages.info).toContain("Saved settings changed");
   });
 
   it("enables, selects and sets the model when Voice reuses the file server", async () => {
@@ -451,7 +329,7 @@ describe("saving a connection form", () => {
   });
 });
 
-it("adopts the latest external selection only after discarding a connection draft", () => {
+it("keeps a half-written server and its key when settings change elsewhere", () => {
   const { editor } = createEditor(
     serviceWithStatus(() => CancellablePromise.resolve(idle)),
   );
@@ -462,144 +340,9 @@ it("adopts the latest external selection only after discarding a connection draf
   const changed = configured();
   changed.savedConnections.selected!.stt = "other-window";
   changed.model = "other-model";
-  expect(editor.applySettingsSnapshot(changed)).toBe(false);
+  editor.applySettingsSnapshot(changed);
   expect(editor.connectionDraft!.name).toBe("Unfinished server");
-  expect(editor.applied!.savedConnections.selected!.stt).toBe("first");
-  editor.cancelConnectionEdit();
-  expect(editor.connectionDraft).toBeNull();
+  expect(editor.connectionDraft!.credentialDraft).toBe("transient-canary");
   expect(editor.applied!.savedConnections.selected!.stt).toBe("other-window");
   expect(editor.draft!.model).toBe("other-model");
-  expect(editor.dirty).toBe(false);
-});
-
-describe("connection card checks", () => {
-  function setup() {
-    const config = configured();
-    config.savedConnections.entries!.push({
-      ...config.savedConnections.entries![0],
-      id: "second",
-      name: "Second",
-    });
-    const services = serviceWithStatus(() => CancellablePromise.resolve(idle));
-    vi.spyOn(services.settings, "SaveSettings");
-    services.connection.TestSavedConnection = vi.fn(() =>
-      CancellablePromise.resolve(connectionResult),
-    );
-    const { editor } = createEditor(services);
-    editor.applySettingsSnapshot(config);
-    return { editor, services, config };
-  }
-  it("retains individual results without changing the active connection", async () => {
-    const { editor, services } = setup();
-    await editor.testSavedConnection("first");
-    await editor.testSavedConnection("second");
-    expect(Object.keys(editor.savedConnectionChecks)).toEqual([
-      "first",
-      "second",
-    ]);
-    expect(editor.applied!.savedConnections.selected?.stt).toBe("first");
-    expect(services.settings.SaveSettings).not.toHaveBeenCalled();
-  });
-  it("invalidates card checks while preserving a draft against an external snapshot", async () => {
-    const { editor, config } = setup();
-    await editor.testSavedConnection("first");
-    editor.draft!.model = "unfinished-model";
-    expect(editor.applySettingsSnapshot(config)).toBe(false);
-    expect(editor.savedConnectionChecks).toEqual({});
-    expect(editor.draft!.model).toBe("unfinished-model");
-  });
-  it("invalidates checks and late completions on a confirmed settings snapshot", async () => {
-    const { editor, services, config } = setup();
-    await editor.testSavedConnection("first");
-    const response =
-      CancellablePromise.withResolvers<typeof connectionResult>();
-    services.connection.TestSavedConnection = vi.fn(() => response.promise);
-    const pending = editor.testSavedConnection("second");
-    expect(editor.savedConnectionCheckingID).toBe("second");
-    // Identical public settings can still accompany a credential rotation.
-    editor.applySettingsSnapshot(config);
-    response.resolve(connectionResult);
-    await pending;
-    expect(editor.savedConnectionChecks).toEqual({});
-    expect(editor.managedConnectionTesting).toBe(false);
-    expect(editor.savedConnectionCheckingID).toBe("");
-  });
-  it("keeps a failed retry on its own card and rejects unknown connection ids", async () => {
-    const { editor, services } = setup();
-    await editor.testSavedConnection("first");
-    services.connection.TestSavedConnection = vi.fn(() =>
-      CancellablePromise.reject(new Error("failure")),
-    );
-    await editor.testSavedConnection("second");
-    expect(editor.savedConnectionChecks.first).toEqual(connectionResult);
-    expect(editor.savedConnectionCheckErrors.second).toContain("Try again");
-    await editor.testSavedConnection("missing");
-    expect(services.connection.TestSavedConnection).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("workflow metadata discovery", () => {
-  it("loads only the opened workflow and reuses its metadata", async () => {
-    const services = serviceWithStatus(() => CancellablePromise.resolve(idle));
-    const speech = vi.spyOn(services.connection, "TestTextToSpeechConnection");
-    const files = vi.spyOn(services.connection, "TestConnection");
-    const cleanup = vi.spyOn(
-      services.connection,
-      "TestPostProcessingConnection",
-    );
-    const voice = vi.spyOn(services.connection, "TestSavedConnection");
-    const { editor } = createEditor(services);
-    editor.applySettingsSnapshot(configured());
-    await editor.ensureConnectionMetadata(Purpose.Speech);
-    await editor.ensureConnectionMetadata(Purpose.Speech);
-    expect(speech).toHaveBeenCalledTimes(1);
-    expect(files).not.toHaveBeenCalled();
-    expect(cleanup).not.toHaveBeenCalled();
-    expect(voice).not.toHaveBeenCalled();
-  });
-  it("does not probe unsaved settings or automatically retry failed requests", async () => {
-    const probe = vi.fn(() => CancellablePromise.reject(new Error("offline")));
-    const { editor } = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        connection: { TestTextToSpeechConnection: probe },
-      }),
-    );
-    editor.applySettingsSnapshot(configured());
-    editor.draft!.model = "unsaved";
-    await editor.ensureConnectionMetadata(Purpose.Speech);
-    expect(probe).toHaveBeenCalledTimes(1);
-    editor.draft!.model = editor.applied!.model;
-    await editor.ensureConnectionMetadata(Purpose.Speech);
-    await editor.ensureConnectionMetadata(Purpose.Speech);
-    expect(probe).toHaveBeenCalledTimes(1);
-    await editor.testTextToSpeechConnection();
-    expect(probe).toHaveBeenCalledTimes(2);
-  });
-  it("loads a newly selected generation without waiting for the old check", async () => {
-    const response =
-      CancellablePromise.withResolvers<typeof connectionResult>();
-    const probe = vi
-      .fn()
-      .mockImplementationOnce(() => response.promise)
-      .mockImplementation(() => CancellablePromise.resolve(connectionResult));
-    const { editor } = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        connection: { TestTextToSpeechConnection: probe },
-      }),
-    );
-    editor.applySettingsSnapshot(configured());
-    const first = editor.ensureConnectionMetadata(Purpose.Speech);
-    const next = configured();
-    next.savedConnections.selected!.speech = "second";
-    next.textToSpeech.baseURL = "https://second.example.test/v1";
-    editor.applySettingsSnapshot(next);
-    await editor.ensureConnectionMetadata(Purpose.Speech);
-    expect(probe).toHaveBeenCalledTimes(2);
-    response.resolve(connectionResult);
-    await first;
-    expect(editor.ttsConnection).toEqual(connectionResult);
-    await editor.ensureConnectionMetadata(Purpose.Speech);
-    expect(probe).toHaveBeenCalledTimes(2);
-    expect(probe.mock.calls[1][0].baseURL).toBe(next.textToSpeech.baseURL);
-  });
 });

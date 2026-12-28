@@ -1,9 +1,6 @@
 import {
   ConnectionErrorKind,
-  ConnectionProbe,
-  ModelPresence,
   type ConnectionResult,
-  type Settings,
 } from "$lib/state";
 
 import { explainFailure, isServerFailure } from "$lib/utils/failure";
@@ -30,11 +27,11 @@ export interface TaskConnectionStatus {
 export function withRequestFailure(
   status: TaskConnectionStatus,
   details: Pick<TaskConnectionDetails, "busy" | "runtime">,
-  message: string | null,
+  request: Parameters<typeof explainFailure>[0] | null,
 ): TaskConnectionStatus {
-  if (message === null || details.busy || details.runtime?.ready === false)
+  if (!request || details.busy || details.runtime?.ready === false)
     return status;
-  const failure = explainFailure(message);
+  const failure = explainFailure(request);
   if (!isServerFailure(failure)) return status;
   return {
     ...status,
@@ -46,20 +43,13 @@ export function withRequestFailure(
   };
 }
 
-type TaskConnectionSource = Pick<
-  SettingsEditor,
-  | "applied"
-  | "currentVoiceConnection"
-  | "voiceConnectionTesting"
-  | "connection"
-  | "ttsConnection"
-  | "sttConnectionStale"
-  | "ttsConnectionStale"
-  | "sttConnectionTesting"
-  | "ttsConnectionTesting"
-  | "connectionResultStale"
-> &
-  Partial<Pick<SettingsEditor, "managedMetadata">>;
+type TaskConnectionSource = {
+  applied: SettingsEditor["applied"];
+  checks: Pick<
+    SettingsEditor["checks"],
+    "resultFor" | "busyFor" | "runtimeFor"
+  >;
+};
 
 export function taskConnectionDetails(
   mode: string,
@@ -98,7 +88,7 @@ export function taskConnectionDetails(
         : !endpoint?.managedInstanceID && !endpoint?.model && !modelOnServer
           ? ("model" as const)
           : ("" as const),
-    runtime: source.managedMetadata?.(purpose) ?? null,
+    runtime: source.checks.runtimeFor(purpose),
     platform: settings?.platform ?? "windows",
     task: speech
       ? "Text to speech"
@@ -110,24 +100,8 @@ export function taskConnectionDetails(
     selected,
     host: endpoint ? endpointHost(endpoint.baseURL) : "",
     model: endpoint?.model ?? "",
-    result: speech
-      ? source.ttsConnection
-      : voice
-        ? source.currentVoiceConnection
-        : source.connection,
-    busy: speech
-      ? source.ttsConnectionTesting
-      : voice
-        ? source.voiceConnectionTesting
-        : source.sttConnectionTesting,
-    stale:
-      !!settings &&
-      ((speech
-        ? source.ttsConnectionStale
-        : voice
-          ? false
-          : source.sttConnectionStale) ||
-        source.connectionResultStale(purpose, settings)),
+    result: source.checks.resultFor(purpose),
+    busy: source.checks.busyFor(purpose),
   };
 }
 
@@ -138,10 +112,14 @@ export function taskConnectionStatus(
   source: TaskConnectionSource,
   now: number,
 ): TaskConnectionStatus {
-  const detail = taskConnectionDetails(mode, source);
-  const scope = mode === "tts" ? "Text to speech" : "Transcription";
-  const connection = detail.result;
-  const host = detail.host;
+  const task = taskConnectionDetails(mode, source);
+  const scope =
+    mode === "tts"
+      ? "Text to speech"
+      : mode === "file"
+        ? "Audio files"
+        : "Dictation";
+  const { result, host } = task;
   const summary = (
     label: string,
     detail: string,
@@ -154,13 +132,13 @@ export function taskConnectionStatus(
     dot,
     title: `${scope}: ${title}`,
   });
-  if (detail.loading) return summary("Loading", "reading settings");
-  if (!detail.enabled) return summary("Off", "generation disabled");
-  if (detail.runtime && !detail.runtime.ready) {
-    const tone = detail.runtime.presentation.tone;
+  if (task.loading) return summary("Loading", "reading settings");
+  if (!task.enabled) return summary("Off", "generation disabled");
+  if (task.runtime && !task.runtime.ready) {
+    const tone = task.runtime.presentation.tone;
     return summary(
-      detail.runtime.label,
-      detail.runtime.detail,
+      task.runtime.label,
+      task.runtime.detail,
       tone === "danger"
         ? "bg-destructive"
         : tone === "accent"
@@ -168,24 +146,13 @@ export function taskConnectionStatus(
           : "bg-warning",
     );
   }
-  // A draft check must never be attributed to the applied task.
-  if (detail.busy) return summary("Checking", "metadata only");
-  if (detail.stale)
-    return summary(
-      "Settings changed",
-      [host, "check again"].filter(Boolean).join(" · "),
-      "bg-warning",
-    );
-  if (!connection) return summary("Not checked", host);
-  if (connectionCancelled(connection))
-    return summary(
-      connectionStatusLabel(connection),
-      host,
-      "bg-muted-foreground",
-      connectionDescription(connection),
-    );
-  const elapsed = Math.max(0, now - Date.parse(connection.checkedAt));
-  const minutes = Math.floor(elapsed / 60_000);
+  if (task.busy) return summary("Checking", host);
+  if (!result) return summary("Not checked", host);
+  if (connectionCancelled(result))
+    return summary(connectionStatusLabel(result), host);
+  const minutes = Math.floor(
+    Math.max(0, now - Date.parse(result.checkedAt)) / 60_000,
+  );
   const hours = Math.floor(minutes / 60);
   const age =
     minutes < 1
@@ -195,118 +162,97 @@ export function taskConnectionStatus(
         : hours < 24
           ? `checked ${hours}h ago`
           : `checked ${Math.floor(hours / 24)}d ago`;
+  const reachable = connectionSucceeded(result);
   return summary(
-    connectionSucceeded(connection) ? "Reachable" : "Unavailable",
+    connectionStatusLabel(result),
     [host, age].filter(Boolean).join(" · "),
-    connectionSucceeded(connection) ? "bg-success" : "bg-destructive",
-    `${connectionStatusLabel(connection)}${host ? ` · ${host}` : ""}. No model was invoked; inference compatibility is unverified.`,
+    reachable ? "bg-success" : "bg-destructive",
+    connectionDescription(result, task.platform, task.selected?.hasCredential),
   );
 }
 
-export const shouldAutomaticallyTestConnection = (
-  settings: Pick<Settings, "setupCompleted"> | null,
-  checked: boolean,
-  testing: boolean,
-): boolean => Boolean(settings?.setupCompleted && !checked && !testing);
-
 export const connectionSucceeded = (result: ConnectionResult): boolean =>
-  result.errorKind === ConnectionErrorKind.$zero;
+  result.reachable && result.errorKind === ConnectionErrorKind.$zero;
 
 export const connectionCancelled = (
   result: ConnectionResult | null | undefined,
 ): boolean => result?.errorKind === ConnectionErrorKind.ConnectionErrorCancelled;
 
+const keyRefused = (result: ConnectionResult) =>
+  result.httpStatus === 401 || result.httpStatus === 403;
+
+/** What a check found, in a few words. */
 export const connectionStatusLabel = (
   result: ConnectionResult | null,
 ): string => {
   if (!result) return "Not checked";
-  if (connectionSucceeded(result)) {
-    return result.probe === ConnectionProbe.ConnectionProbeHealth
-      ? "Reachable"
-      : "Reachable, lists its models";
-  }
+  if (connectionSucceeded(result)) return "Reachable";
+  if (keyRefused(result)) return "API key refused";
   switch (result.errorKind) {
     case ConnectionErrorKind.ConnectionErrorCredentialMissing:
-      return "Credential required";
+      return "API key missing";
     case ConnectionErrorKind.ConnectionErrorCredentialUnavailable:
-      return "Credential unavailable";
+      return "API key unavailable";
     case ConnectionErrorKind.ConnectionErrorDNS:
-      return "Name not found";
+      return "Address not found";
     case ConnectionErrorKind.ConnectionErrorTLS:
-      return "TLS failed";
+      return "Certificate not trusted";
     case ConnectionErrorKind.ConnectionErrorHTTP:
-      return result.httpStatus ? `HTTP ${result.httpStatus}` : "HTTP failed";
+      return "Server error";
     case ConnectionErrorKind.ConnectionErrorResponseTooLarge:
-      return "Response too large";
     case ConnectionErrorKind.ConnectionErrorResponse:
-      return "Invalid response";
+      return "Unexpected answer";
     case ConnectionErrorKind.ConnectionErrorInvalidURL:
-      return "Invalid endpoint";
     case ConnectionErrorKind.ConnectionErrorInvalidSettings:
-      return "Check failed";
+      return "Address not usable";
     case ConnectionErrorKind.ConnectionErrorTimeout:
-      return "Timed out";
+      return "No answer";
     case ConnectionErrorKind.ConnectionErrorCancelled:
       return "Check cancelled";
     case ConnectionErrorKind.ConnectionErrorRuntimeUnavailable:
-      return "Runtime unavailable";
+      return "Not running";
     default:
-      return "Network failed";
+      return "Not reachable";
   }
 };
 
+/** What a check found and what to do about it. `key` says one was sent. */
 export const connectionDescription = (
   result: ConnectionResult,
   platform = "windows",
+  key = true,
 ): string => {
-  if (connectionSucceeded(result)) {
-    return result.probe === ConnectionProbe.ConnectionProbeHealth
-      ? "The configured health endpoint responded successfully. No model was invoked; inference compatibility is unverified."
-      : "A valid model list was received. No model was invoked; inference compatibility is unverified.";
-  }
+  if (connectionSucceeded(result))
+    return "The server answered. Checking does not run a model, so your first request is the real test.";
+  if (keyRefused(result))
+    return key
+      ? "The server did not accept this API key."
+      : "This server needs an API key.";
   switch (result.errorKind) {
     case ConnectionErrorKind.ConnectionErrorCredentialMissing:
-      return "Enter an API key before checking this endpoint.";
+      return "This server needs an API key.";
     case ConnectionErrorKind.ConnectionErrorCredentialUnavailable:
-      return `The stored API credential could not be read from ${platformPresentation(platform).credentialStore}.`;
+      return `The API key could not be read from ${platformPresentation(platform).credentialStore}.`;
     case ConnectionErrorKind.ConnectionErrorDNS:
-      return "The endpoint name could not be resolved.";
+      return "No server was found at this address. Check it for typos.";
     case ConnectionErrorKind.ConnectionErrorTLS:
-      return "The endpoint could not establish a trusted TLS connection.";
+      return "The server’s security certificate is not trusted by this computer.";
     case ConnectionErrorKind.ConnectionErrorHTTP:
-      return result.httpStatus
-        ? `The endpoint responded with HTTP ${result.httpStatus}.`
-        : "The endpoint returned an unsuccessful HTTP response.";
+      return `The server answered with an error (HTTP ${result.httpStatus}). Check the address, or try again later.`;
     case ConnectionErrorKind.ConnectionErrorResponseTooLarge:
-      return "The metadata response exceeded the 1 MiB safety limit.";
     case ConnectionErrorKind.ConnectionErrorResponse:
-      return result.probe === ConnectionProbe.ConnectionProbeHealth
-        ? "The health response could not be read."
-        : "The server responded, but its response could not be read as a valid model list.";
+      return "Something answered, but not in a form Freehand can read. Check the address and the server type.";
     case ConnectionErrorKind.ConnectionErrorInvalidURL:
-      return "The configured endpoint could not be turned into a metadata URL.";
+      return "This address cannot be used. It should look like https://server.example/v1.";
     case ConnectionErrorKind.ConnectionErrorInvalidSettings:
-      return "Review the server settings. If the server uses an API key, re-enter it without spaces or tabs at either end.";
+      return "The server’s settings cannot be used. If it needs an API key, enter the key again without spaces at either end.";
     case ConnectionErrorKind.ConnectionErrorTimeout:
-      return "The metadata check did not respond within 15 seconds.";
+      return "The server did not answer in time. Check that it is running.";
     case ConnectionErrorKind.ConnectionErrorCancelled:
-      return "The check ended before it could verify this server. Check again if needed.";
+      return "The check was stopped before the server answered.";
     case ConnectionErrorKind.ConnectionErrorRuntimeUnavailable:
-      return "The selected local runtime is not ready. Wait for startup or start it in runtime management.";
+      return "The local model is not running. Start it under Local models.";
     default:
-      return "The endpoint could not be reached over the network.";
+      return "Could not reach the server. Check the address and that it is running.";
   }
-};
-
-export const connectionProbeLabel = (result: ConnectionResult): string =>
-  result.probe === ConnectionProbe.ConnectionProbeHealth
-    ? "GET /health"
-    : "GET /models";
-
-export const modelPresenceLabel = (result: ConnectionResult): string => {
-  if (result.modelPresence === ModelPresence.ModelPresenceListed)
-    return "Listed";
-  if (result.modelPresence === ModelPresence.ModelPresenceNotListed)
-    return "Not listed";
-  return "Unavailable";
 };

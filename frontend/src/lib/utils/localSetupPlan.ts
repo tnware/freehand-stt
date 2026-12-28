@@ -27,14 +27,14 @@ export const taskPurposes: Record<LocalSetupTask, Purpose> = {
 };
 
 // Dictation can also use a model that only transcribes while you speak.
-export const taskRoles: Record<LocalSetupTask, readonly Role[]> = {
+const taskRoles: Record<LocalSetupTask, readonly Role[]> = {
   voice: [Role.Transcription, Role.Realtime],
   file: [Role.Transcription],
   cleanup: [Role.PostProcessing],
   speech: [Role.Speech],
 };
 
-export type LocalSetupOption = {
+type LocalSetupOption = {
   id: string;
   provider: ProviderDescriptor;
   model: Model;
@@ -333,7 +333,7 @@ export const hasEngineBuilds = (provider: ProviderDescriptor) =>
   !!provider.backends?.length;
 
 /** Exact for a known build; otherwise the largest one it could be. */
-export function engineDownloadBytes(
+function engineDownloadBytes(
   provider: ProviderDescriptor,
   options: BinaryOptions | null,
   backend: string,

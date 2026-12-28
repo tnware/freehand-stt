@@ -13,7 +13,6 @@
   } from "$lib/utils/managedRuntime";
   import type { Session } from "$lib/stores/session.svelte";
   import { Purpose } from "$bindings/savedconnection";
-  import { FileTranscriptionPhase } from "$lib/state";
 
   let {
     session,
@@ -23,7 +22,7 @@
     onShowWork,
     onOpenSection,
     disabled = false,
-    editing = false,
+    locked = false,
   }: {
     session: Session;
     workflow: "voice" | "file" | "tts";
@@ -33,7 +32,8 @@
     onShowWork: () => void;
     onOpenSection: (section: SettingsSectionID) => void;
     disabled?: boolean;
-    editing?: boolean;
+    /** Something else is changing settings right now. */
+    locked?: boolean;
   } = $props();
   const uid = $props.id();
   const settings = $derived(session.editor.applied ?? session.editor.draft);
@@ -89,33 +89,11 @@
           modelID
       : modelID,
   );
+  // Text to speech always asks for a model by name.
   const serverLoaded = $derived(
-    !!backend?.capabilities.serverLoadedModel &&
+    workflow !== "tts" &&
+      !!backend?.capabilities.serverLoadedModel &&
       !(workflow === "voice" && backend?.capabilities.realtime),
-  );
-  const engine = $derived(
-    managed
-      ? session.runtime.providers.find(
-          (provider) => provider.id === instance?.instance.provider,
-        )?.name || "Local model"
-      : backend?.label || "Server",
-  );
-  const fileWorking = $derived(
-    [
-      FileTranscriptionPhase.FileTranscriptionUploading,
-      FileTranscriptionPhase.FileTranscriptionProcessing,
-      FileTranscriptionPhase.FileTranscriptionStreaming,
-      FileTranscriptionPhase.FileTranscriptionCancelling,
-    ].includes(session.files.status.phase),
-  );
-  const controlsDisabled = $derived(
-    disabled ||
-      editing ||
-      session.editor.dirty ||
-      session.editor.saving ||
-      !session.editor.applied ||
-      session.editor.quickSettingsPending.length > 0 ||
-      !!settings?.configuration.recoveryRequired,
   );
   const optionsSection = $derived<SettingsSectionID>(
     workflow === "voice"
@@ -124,16 +102,15 @@
         ? "speech"
         : "server",
   );
-  const SPLIT_TERMS = /[\r\n,]/;
   const vocabularyValue = $derived.by(() => {
     const vocabulary = settings?.vocabulary;
     if (!vocabulary) return "";
     if (!(workflow === "voice" ? vocabulary.voice : vocabulary.files))
       return "Off";
-    const count = vocabulary.terms
-      .split(SPLIT_TERMS)
-      .filter((term) => term.trim()).length;
-    return count === 1 ? "1 word" : count ? `${count} words` : "Empty";
+    const { phrases: count, ...usable } = settings.vocabularyUse;
+    if (count && !usable[workflow === "voice" ? "voice" : "files"])
+      return "Model can’t use it";
+    return count === 1 ? "1 phrase" : count ? `${count} phrases` : "Empty";
   });
   /** Every page of this workflow, each with the choice it currently holds. */
   const pages = $derived.by(() => {
@@ -172,9 +149,9 @@
       cleanup,
       vocabulary,
       {
-        id: "general" as const,
+        id: "delivery" as const,
         label: "Text delivery",
-        name: "Output settings",
+        name: "Text delivery settings",
         value: {
           speaking: "As you speak",
           stopping: "When I stop",
@@ -228,7 +205,7 @@
           onclick={() => onOpenSection(optionsSection)}
         >
           <span class="page-label"
-            >{workflow === "tts" ? "Voice and speed" : "Transcription"}</span
+            >{workflow === "tts" ? "Voice" : "Transcription"}</span
           >
           <span id={`${uid}-model`} class="page-model-detail">
             <span class="page-model-name">
@@ -243,7 +220,7 @@
                   ? "Choose a model"
                   : modelName ||
                     (!managed && serverLoaded
-                      ? "Server-loaded model"
+                      ? "The server’s own model"
                       : "Choose a model")}</span
               >
             </span>
@@ -292,16 +269,11 @@
               class="ml-auto"
               checked={session.files.streamingEnabled}
               onCheckedChange={(next) => {
-                if (
-                  !controlsDisabled &&
-                  !session.files.selectionBusy &&
-                  !fileWorking
-                )
-                  session.files.streamingPreferred = next;
+                session.files.streamingPreferred = next;
               }}
-              disabled={controlsDisabled ||
+              disabled={locked ||
                 session.files.selectionBusy ||
-                fileWorking ||
+                session.fileWorking ||
                 session.files.labelSpeakers ||
                 session.files.status.streamingUnavailable}
               aria-label="Stream partial results"

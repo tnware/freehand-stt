@@ -8,15 +8,12 @@
 
   let {
     title,
-    stacked = false,
     description = "",
     controlID,
     control,
     children,
   }: {
     title: string;
-    /** Content that needs the whole row, such as a long text field. */
-    stacked?: boolean;
     description?: string;
     controlID?: string;
     /** A compact trailing control, or the current value beside `children`. */
@@ -41,7 +38,7 @@
 
 <div
   class="form-row"
-  data-shape={stacked ? "stacked" : children ? "field" : "inline"}
+  data-shape={children ? "field" : "inline"}
   role="group"
   aria-labelledby={titleID}
   aria-describedby={[description ? descriptionID : null, issue ? errorID : null]

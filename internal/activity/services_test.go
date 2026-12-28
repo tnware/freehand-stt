@@ -126,7 +126,7 @@ func newHarness(t *testing.T, beforeSpeechProfile func(), fileProfile func()) *h
 			fileProfile()
 		}
 		return profiles.Capture()
-	}, client, nil, nil, input{}, func() (string, error) { return path, nil }, nil, nil, h.admission, nil)
+	}, client, nil, nil, input{}, func() (string, error) { return path, nil }, nil, nil, nil, h.admission, nil)
 	h.speech = tts.NewService(func(*settings.TextToSpeechPreview) (settings.TextToSpeechProfile, error) {
 		if beforeSpeechProfile != nil {
 			beforeSpeechProfile()

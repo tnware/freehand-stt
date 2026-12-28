@@ -150,6 +150,7 @@ describe("history rows", () => {
       needsAttention({ ...voice, outcome: value });
     expect(outcome(HistoryOutcome.HistoryFailed)).toBe(true);
     expect(outcome(HistoryOutcome.HistoryCopyRequired)).toBe(true);
+    expect(outcome(HistoryOutcome.HistoryPartlyTyped)).toBe(true);
     expect(outcome(HistoryOutcome.HistoryInserted)).toBe(false);
     expect(outcome(HistoryOutcome.HistoryCancelled)).toBe(false);
   });

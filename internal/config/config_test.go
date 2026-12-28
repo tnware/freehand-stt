@@ -175,7 +175,7 @@ func TestShortcutAndDurationValidation(t *testing.T) {
 	for _, mutate := range []func(*Settings){
 		func(s *Settings) { s.HoldShortcut = s.ToggleShortcut },
 		func(s *Settings) { s.HoldShortcut = unsupported },
-		func(s *Settings) { s.MaxDurationSeconds = 263 },
+		func(s *Settings) { s.MaxDurationSeconds = 3601 },
 		func(s *Settings) { s.MicrophoneID = string(make([]byte, 1025)) },
 	} {
 		s := Default()
@@ -209,19 +209,18 @@ func TestInferenceTimeoutValidation(t *testing.T) {
 	}
 }
 
-func TestSilenceSplittingExtendsTotalDurationWithinBounds(t *testing.T) {
+func TestOneRequestBoundsRecordingUnlessSplit(t *testing.T) {
 	settings := Default()
 	settings.MaxDurationSeconds = 600
-	if err := Validate(settings); err == nil {
-		t.Fatal("long single-request recording was accepted")
+	if err := Validate(settings); err != nil {
+		t.Fatal(err)
+	}
+	if got := RecordingLimit(settings); got != 262 {
+		t.Fatalf("a recording sent in one request may run %d seconds", got)
 	}
 	settings.SilenceSplitting = true
-	if err := Validate(settings); err != nil {
-		t.Fatalf("segmented long recording was rejected: %v", err)
-	}
-	settings.MaxDurationSeconds = 3601
-	if err := Validate(settings); err == nil {
-		t.Fatal("recording beyond the segmented safety limit was accepted")
+	if got := RecordingLimit(settings); got != 600 {
+		t.Fatalf("split recording limit = %d", got)
 	}
 }
 

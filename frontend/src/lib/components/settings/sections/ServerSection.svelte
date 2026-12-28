@@ -1,50 +1,28 @@
 <script lang="ts">
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
-  import ManagedRuntimeControls from "$lib/components/home/ManagedRuntimeControls.svelte";
-  import VocabularyLink from "../VocabularyLink.svelte";
+  import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import { Purpose } from "$bindings/savedconnection";
-  import { rememberedModels } from "$lib/utils/modelSettings";
-  import ModelProfilePicker from "$lib/components/settings/ModelProfilePicker.svelte";
   import LanguagePicker from "$lib/components/settings/LanguagePicker.svelte";
-  import RuntimeModelPicker from "$lib/components/settings/RuntimeModelPicker.svelte";
+  import TaskModel from "$lib/components/settings/TaskModel.svelte";
   import TranscriptionControls from "$lib/components/settings/TranscriptionControls.svelte";
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
   import ValueRow from "$lib/components/settings/ValueRow.svelte";
   import ValueInput from "$lib/components/settings/ValueInput.svelte";
-  import {
-    PostProcessingPreset,
-    type Settings,
-    type ConnectionResult,
-  } from "$lib/state";
+  import { PostProcessingPreset } from "$lib/state";
   import { ID } from "$bindings/modelprofile";
   import RequestSettings from "$lib/components/settings/RequestSettings.svelte";
   let {
-    settings = $bindable(),
+    editor,
     runtime,
-    onManageRuntime = () => {},
-    connection,
-    busy = false,
-    draftModels = [],
-    onEnter,
-    metadataStatus = "idle",
-    onChooseModel,
-    onForgetModel,
-    connectionStale = false,
-    onTestConnection,
+    onManageRuntime,
+    disabled = false,
   }: {
-    settings: Settings;
-    runtime?: ManagedRuntimeState;
-    onManageRuntime?: () => void;
-    connection: ConnectionResult | null;
-    busy?: boolean;
-    draftModels?: string[];
-    onEnter?: () => void;
-    metadataStatus?: "idle" | "loading" | "ready" | "empty" | "failed";
-    onChooseModel: (model: string) => boolean;
-    onForgetModel: () => void;
-    connectionStale?: boolean;
-    onTestConnection: () => void;
+    editor: SettingsEditor;
+    runtime: ManagedRuntimeState;
+    onManageRuntime: () => void;
+    disabled?: boolean;
   } = $props();
+  const settings = $derived(editor.draft!);
   const compatibility = $derived(
     settings.modelProfiles.transcription?.find(
       (p) => p.id === (settings.modelProfile || ID.Generic),
@@ -58,71 +36,25 @@
 </script>
 
 <SettingsCard>
-  {#if settings.managedInstanceID}
-    {#if runtime}<ManagedRuntimeControls
-        {runtime}
-        instanceID={settings.managedInstanceID}
-        disabled={busy}
-        onManage={onManageRuntime}
-      />{/if}
-  {:else}<RuntimeModelPicker
-      showProfileName={false}
-      profileName={compatibility?.name ?? settings.modelProfile}
-      id="model"
-      value={settings.model}
-      {draftModels}
-      {onEnter}
-      {metadataStatus}
-      onChoose={onChooseModel}
-      onForget={onForgetModel}
-      savedModels={rememberedModels(settings, Purpose.Transcription).map(
-        (e) => e.model,
-      )}
-      models={connection?.modelIDs ?? []}
-      serverLoaded={!!compatibility?.capabilities.serverLoadedModel &&
-        !settings.compatibilityProfiles.transcription?.find(
-          (p) => p.id === settings.compatibilityProfile,
-        )?.capabilities.realtime}
-      {busy}
-      onDiscover={onTestConnection}
-    />
-
-    <ModelProfilePicker
-      id="transcription-model-profile"
-      value={settings.modelProfile}
-      profiles={settings.modelProfiles.transcription ?? []}
-      onChange={(id) => {
-        settings.modelProfile = id;
-        settings.transcriptionOptions = {
-          nemo: {
-            disablePunctuation: false,
-            normalize: false,
-            profanityFilter: false,
-            endpointingMilliseconds: 0,
-          },
-          prompt: "",
-          temperatureOverride: false,
-          temperature: 0,
-        };
-        const languages = settings.modelProfiles.transcription?.find(
-          (p) => p.id === id,
-        )?.languages;
-        if (
-          languages?.length &&
-          !languages.some((l) => l.code === settings.language)
-        ) {
-          settings.language = languages[0]?.code ?? "auto";
-        }
-      }}
-    />
-  {/if}
+  <TaskModel
+    id="model"
+    {editor}
+    purpose={Purpose.Transcription}
+    {runtime}
+    {onManageRuntime}
+    {disabled}
+    serverLoaded={!!compatibility?.capabilities.serverLoadedModel &&
+      !settings.compatibilityProfiles.transcription?.find(
+        (p) => p.id === settings.compatibilityProfile,
+      )?.capabilities.realtime}
+  />
   <ValueRow id="language" label="Spoken language">
     {#snippet control()}
       <LanguagePicker
         id="language"
         unavailableReason={!compatibility?.capabilities.languageHint &&
         !compatibility?.languages?.length
-          ? "This model profile does not support choosing a language."
+          ? "This model does not take a language."
           : ""}
         restricted={!!compatibility?.languages?.length}
         languages={compatibility?.languages?.length
@@ -147,19 +79,13 @@
   {/if}
 </SettingsCard>
 
-<VocabularyLink {settings} />
 <TranscriptionControls
   managed={!!settings.managedInstanceID}
   bind:options={settings.transcriptionOptions}
   capabilities={compatibility?.capabilities}
 />
 
-<RequestSettings
-  {connection}
-  stale={connectionStale}
-  {busy}
-  onCheck={onTestConnection}
->
+<RequestSettings {editor} purpose={Purpose.Transcription}>
   <ValueRow
     id="file-transcription-timeout"
     label="Request timeout"

@@ -130,16 +130,27 @@ func VoiceRealtime(v VoiceTranscriptionSettings, wanted bool) bool {
 	return wanted && c.Capabilities.Realtime
 }
 
-// VoiceRecordingLimit shortens a live recording to what the model can follow.
-func VoiceRecordingLimit(v VoiceTranscriptionSettings, seconds int) int {
+const (
+	maxRecordingSeconds = 3600
+	// maxUploadSeconds is what fits in one request sent after recording stops.
+	maxUploadSeconds = 262
+)
+
+// RecordingLimit is how long a recording may run with the current model. The
+// saved limit may be longer than that, and applies again when it can.
+func RecordingLimit(s Settings) int {
+	v := s.VoiceTranscription
 	if !v.Realtime {
-		return seconds
+		if s.SilenceSplitting {
+			return s.MaxDurationSeconds
+		}
+		return min(s.MaxDurationSeconds, maxUploadSeconds)
 	}
 	c, err := modelprofile.Resolve(v.ModelProfile, v.CompatibilityProfile, compatibility.Realtime)
 	if err != nil || c.Profile.MaxRealtimeSeconds == 0 {
-		return seconds
+		return s.MaxDurationSeconds
 	}
-	return min(seconds, c.Profile.MaxRealtimeSeconds)
+	return min(s.MaxDurationSeconds, c.Profile.MaxRealtimeSeconds)
 }
 
 // ValidateVoiceRecording admits an already resolved request, not a durable

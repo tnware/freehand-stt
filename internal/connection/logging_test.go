@@ -81,7 +81,7 @@ func metadataLogFixture(t *testing.T, scenario string) (*Service, *bytes.Buffer,
 		}
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})
-	service := NewService(&keyFake{}, &keyFake{}, &keyFake{}, inference.NewWithHTTPClient(&http.Client{Transport: transport}), slog.New(slog.NewJSONHandler(&output, nil)), source)
+	service := NewService(inference.NewWithHTTPClient(&http.Client{Transport: transport}), source, slog.New(slog.NewJSONHandler(&output, nil)))
 	service.rootContext = root
 	return service, &output, calls
 }
@@ -139,57 +139,48 @@ func TestVoiceDiscoveryLogOutcomes(t *testing.T) {
 	}
 }
 
-type metadataLogKeys struct {
-	keyFake
-	err error
-}
-
-func (f *metadataLogKeys) Get() (string, error) { return "", f.err }
-
-func TestConnectionMetadataLogOutcomes(t *testing.T) {
-	for _, operation := range []string{"connection test", "post-processing connection test", "speech playback connection test", "saved connection test"} {
-		t.Run(operation, func(t *testing.T) {
-			for _, tc := range metadataLogCases {
-				t.Run(tc.name, func(t *testing.T) {
-					if operation == "post-processing connection test" && tc.name == "credential_missing" {
-						// Cleanup credentials are optional, unlike API-key STT/TTS.
-						t.Skip("missing optional credential is not a rejection")
-					}
-					service, output, calls := metadataLogFixture(t, tc.name)
-					base := "https://example.test/private-path"
-					draft := "private-credential"
+func TestServerCheckLogOutcomes(t *testing.T) {
+	for _, operation := range []string{"server test", "saved connection test"} {
+		for _, tc := range metadataLogCases {
+			if operation == "server test" && tc.name == "credential_unavailable" {
+				continue // An unsaved server has no stored credential to read.
+			}
+			t.Run(operation+"/"+tc.name, func(t *testing.T) {
+				service, output, calls := metadataLogFixture(t, tc.name)
+				var result ConnectionResult
+				if operation == "saved connection test" {
 					if tc.name == "invalid" {
-						base += "?private-query=private-credential"
 						service.savedConnections = nil
 					}
-					if strings.HasPrefix(tc.name, "credential_") {
-						draft = ""
-						keys := &metadataLogKeys{err: service.savedConnections.(*savedSourceFake).err}
-						service.keys, service.processKeys, service.ttsKeys = keys, keys, keys
+					result = service.TestSavedConnection("private-connection-id")
+				} else {
+					request := ServerTestRequest{
+						Purpose:         savedconnection.Voice,
+						CredentialDraft: "private-credential",
+						Details: savedconnection.Details{
+							BaseURL: "https://example.test/private-path", AuthenticationMode: config.AuthenticationModeAPIKey,
+							Headers: map[string]string{"X-Fixture": "private-header"},
+						},
 					}
-					var result ConnectionResult
-					switch operation {
-					case "connection test":
-						result = service.TestConnection(ConnectionTestRequest{BaseURL: base, AuthenticationMode: config.AuthenticationModeAPIKey, Model: "private-model-id", CredentialDraft: draft, Headers: map[string]string{"X-Fixture": "private-header"}})
-					case "post-processing connection test":
-						result = service.TestPostProcessingConnection(PostProcessingConnectionTestRequest{BaseURL: base, Model: "private-model-id", CredentialDraft: draft})
-					case "speech playback connection test":
-						result = service.TestTextToSpeechConnection(TextToSpeechConnectionTestRequest{BaseURL: base, AuthenticationMode: config.AuthenticationModeAPIKey, Model: "private-model-id", CredentialDraft: draft})
-					case "saved connection test":
-						result = service.TestSavedConnection("private-connection-id")
+					if tc.name == "invalid" {
+						request.Details.BaseURL += "?private-query=private-credential"
+					} else if tc.name == "credential_missing" {
+						request.CredentialDraft = ""
 					}
-					if string(result.ErrorKind) != tc.resultKind {
-						t.Fatalf("result error_kind = %q, want %q", result.ErrorKind, tc.resultKind)
-					}
-					if tc.name == "cancelled" && checkFor(t, result.Checks, CheckConnection).Status != CheckUnverified {
-						t.Fatal("cancelled metadata request settled as a connection failure")
-					}
-					if tc.name == "success" && (!result.Reachable || len(result.ModelIDs) != 1 || result.ModelIDs[0] != "private-model-id" || *calls != 1) {
-						t.Fatalf("successful metadata result changed: %+v, calls=%d", result, *calls)
-					}
-					assertMetadataLogPair(t, output, operation, tc)
-				})
-			}
-		})
+					result = service.TestServer(request)
+				}
+				if operation == "server test" && tc.name == "invalid" {
+					// The address is what is wrong with this one.
+					tc.resultKind, tc.logKind = "invalid_url", "invalid_url"
+				}
+				if string(result.ErrorKind) != tc.resultKind {
+					t.Fatalf("result error_kind = %q, want %q", result.ErrorKind, tc.resultKind)
+				}
+				if tc.name == "success" && (!result.Reachable || len(result.ModelIDs) != 1 || result.ModelIDs[0] != "private-model-id" || *calls != 1) {
+					t.Fatalf("successful metadata result changed: %+v, calls=%d", result, *calls)
+				}
+				assertMetadataLogPair(t, output, operation, tc)
+			})
+		}
 	}
 }

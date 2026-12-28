@@ -1,6 +1,9 @@
 <script lang="ts">
   import PaletteIcon from "@lucide/svelte/icons/palette";
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
+  import DownloadIcon from "@lucide/svelte/icons/download";
+  import BookOpenIcon from "@lucide/svelte/icons/book-open";
+  import BugIcon from "@lucide/svelte/icons/bug";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import SquareIcon from "@lucide/svelte/icons/square";
   import MicIcon from "@lucide/svelte/icons/mic";
@@ -12,9 +15,8 @@
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
   import { Purpose } from "$bindings/savedconnection";
   import { windowMaterial } from "$lib/platform";
-  import { onMount, tick, untrack } from "svelte";
-  import { Application, Events, Window } from "@wailsio/runtime";
-  import type { ConnectionManagerRequest } from "$bindings/windowing";
+  import { onMount, setContext, tick, untrack } from "svelte";
+  import { Application, Browser, Events, Window } from "@wailsio/runtime";
   import { ModeWatcher, setMode } from "mode-watcher";
   import * as WindowingService from "$bindings/windowing/service";
   import ActivityRail from "$lib/components/shell/ActivityRail.svelte";
@@ -46,7 +48,11 @@
     type PaneID,
     type WorkflowPane,
   } from "$lib/panes";
-  import { SETTINGS_KEYWORDS, SETTINGS_SECTIONS } from "$lib/navigation";
+  import {
+    SETTINGS_KEYWORDS,
+    SETTINGS_NAVIGATION,
+    SETTINGS_SECTIONS,
+  } from "$lib/navigation";
   import {
     GENERAL_SECTIONS,
     WORKFLOW_SECTIONS,
@@ -54,15 +60,17 @@
   } from "$lib/configuration-realms";
   import { shortcutText } from "$lib/utils/shortcuts";
   import { canToggleRecording, isFailure, isRecording } from "$lib/utils/status";
-  import { managedVoiceAvailability } from "$lib/utils/voiceCaptureAvailability";
-  import { ShellNavigation } from "$lib/shell-navigation.svelte";
+  import {
+    SERVER_NAVIGATION,
+    ShellNavigation,
+    type ConnectionManagerRequest,
+  } from "$lib/shell-navigation.svelte";
   import ConfigurationRecoveryDialog from "$lib/components/settings/ConfigurationRecoveryDialog.svelte";
   import type { SettingsSectionID } from "$lib/navigation";
   import {
     FileTranscriptionPhase,
     State,
     TTSPhase,
-    TTSSource,
     AppearanceMode,
   } from "$lib/state";
   import { levels } from "$lib/stores/levels.svelte";
@@ -89,6 +97,11 @@
   const navigation = new ShellNavigation();
   const layout = new WorkbenchLayout();
   provideWorkbenchLayout(layout);
+  // Any page can point at the settings page or server that fixes something.
+  setContext(SETTINGS_NAVIGATION, (id: SettingsSectionID) => openSettings(id));
+  setContext(SERVER_NAVIGATION, (request: ConnectionManagerRequest) =>
+    openConnection(request),
+  );
   let layoutRestored = $state(false);
   onMount(() => {
     layout.restore();
@@ -102,7 +115,7 @@
     "connections" | "runtimes" | "history" | "settings" | null
   >(null);
   let inspectorOpen = $state(false);
-  let inspectorRealm = $state<PaneID>("voice");
+  let inspectorRealm = $state<WorkflowPane>("voice");
   let aboutOpen = $state(false);
   let configuration = $state<SettingsPane>();
   let alive = true;
@@ -116,16 +129,16 @@
     if (inputMode === "voice") {
       const status = session.dictation.status;
       return isFailure(status) && !status.startRejected
-        ? (status.message ?? null)
+        ? status
         : null;
     }
     if (inputMode === "file")
       return session.files.status.phase ===
         FileTranscriptionPhase.FileTranscriptionFailed
-        ? (session.files.status.message ?? null)
+        ? session.files.status
         : null;
     return session.speech.status.phase === TTSPhase.Failed
-      ? (session.speech.status.message ?? null)
+      ? session.speech.status
       : null;
   });
   const footerStatus = $derived(
@@ -135,32 +148,7 @@
       lastRequestFailure,
     ),
   );
-  /** The shortcut cannot record until Voice's own local model is running. */
-  const voiceUnavailable = $derived.by((): {
-    label: string;
-    attention: boolean;
-  } => {
-    const id =
-      session.editor.applied?.voiceTranscription.managedInstanceID ?? "";
-    if (!id) {
-      const { missing } = taskConnectionDetails("voice", session.editor);
-      return {
-        label:
-          missing === "model"
-            ? "Choose a model"
-            : missing === "server"
-              ? "Choose a server"
-              : "",
-        attention: false,
-      };
-    }
-    return managedVoiceAvailability(session.runtime.statusFor(id)?.status, now, {
-      pending: session.runtime.pendingFor(id),
-      busy: session.runtime.isBusy(id),
-      checking: session.runtime.loading || !session.runtime.providers.length,
-      error: session.runtime.errorFor(id),
-    });
-  });
+  const voiceBlocked = $derived(session.voiceBlocked(now));
   // Endpoint freshness only needs a coarse tick, but the status bar now shows
   // a running clock, so pay for the fast timer only while capture is live.
   $effect(() => {
@@ -181,23 +169,16 @@
     auxPane === "settings" || auxPane === "connections",
   );
   const configurationOpen = $derived(settingsOpen || inspectorOpen);
-  const configurationEditing = $derived(
-    settingsOpen ||
-      (inspectorOpen &&
-        (session.editor.dirty ||
-          session.editor.saving ||
-          session.editor.quickSettingsPending.length > 0 ||
-          session.editor.connectionDraft !== null ||
-          shortcutCapture.capturing ||
-          layout.notificationsPaused)),
+  // Settings can change here at any time except while another change that
+  // depends on them is being made.
+  const settingsLocked = $derived(
+    !session.editor.applied ||
+      session.editor.busy ||
+      !!session.editor.applied.configuration.recoveryRequired,
   );
   const configurationSections = $derived(
     inspectorOpen
-      ? inspectorRealm === "history"
-        ? ["history" as const]
-        : WORKFLOW_SECTIONS[
-            isWorkflowPane(inspectorRealm) ? inspectorRealm : "voice"
-          ]
+      ? WORKFLOW_SECTIONS[inspectorRealm]
       : auxPane === "connections"
         ? ["connections" as const]
         : GENERAL_SECTIONS,
@@ -217,7 +198,6 @@
       layout.bottomAvailable.current &&
       !layout.bottomSuppressed,
   );
-  const composerVisible = $derived(auxPane === null && inputMode === "tts");
   const primaryAvailable = $derived(
     Boolean(layout.sidebars[auxPane ?? "workflow"]),
   );
@@ -277,32 +257,10 @@
     else finish();
   }
 
-  const fileWorking = $derived(
-    session.files.starting ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionUploading ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionProcessing ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionStreaming ||
-      session.files.status.phase ===
-        FileTranscriptionPhase.FileTranscriptionCancelling,
-  );
-  const voiceActive = $derived(
-    session.dictation.status.state !== State.Idle &&
-      session.dictation.status.state !== State.Failed,
-  );
+  const fileWorking = $derived(session.fileWorking);
+  const voiceActive = $derived(session.voiceActive);
 
-  const runtimeWorkBusy = $derived(
-    voiceActive ||
-      fileWorking ||
-      session.speech.submitting ||
-      session.speech.previewing ||
-      session.speech.listening !== null ||
-      session.speech.status.phase === TTSPhase.Generating,
-  );
-
-  // The same shutdown the tray uses, once unsaved edits are settled.
+  // The same shutdown the tray uses, once edits are saved.
   function quit() {
     leaveSettings(() => {
       void Application.Quit().catch((cause) => session.messages.fail(cause));
@@ -310,6 +268,7 @@
   }
 
   let commandsOpen = $state(false);
+  let historyQuestion = $state<"off" | "clear" | null>(null);
   const macOS = $derived(session.editor.applied?.platform === "darwin");
 
   const fileRuntimeID = $derived(session.editor.applied?.managedInstanceID);
@@ -359,7 +318,10 @@
         session.editor.applied?.platform,
       ),
       disabled: !canToggleRecording(session.dictation.status, fileWorking),
-      run: () => void session.dictation.toggleRecording(),
+      run: () =>
+        void session.dictation.toggleRecording().then((done) => {
+          if (!done) selectPane("voice");
+        }),
     },
     {
       id: "dictation:copy",
@@ -403,6 +365,33 @@
           if (copied) session.messages.announce("Copied.");
         }),
     },
+    {
+      id: "file:save",
+      icon: DownloadIcon,
+      group: "Audio file",
+      label: "Save the file transcript…",
+      keywords: "text export download txt",
+      disabled: fileWorking || !session.files.status.canCopy,
+      run: () =>
+        void session.files.saveFileTranscript().then((saved) => {
+          if (saved) session.messages.announce("Saved.");
+        }),
+    },
+    {
+      id: "history:clear",
+      icon: EraserIcon,
+      group: "History",
+      label: "Clear history…",
+      keywords: "transcripts remove delete all recent",
+      disabled: !session.history.entries.length,
+      run: () => {
+        navigationGeneration++;
+        leaveSettings(() => {
+          auxPane = "history";
+          historyQuestion = "clear";
+        });
+      },
+    },
     ...(
       [
         ["system", "System", AppearanceMode.AppearanceModeSystem],
@@ -416,14 +405,11 @@
       label: `Color mode: ${name}`,
       keywords: "theme appearance colour",
       disabled:
+        settingsLocked ||
         !session.editor.applied ||
         session.editor.applied.micaActive ||
         session.editor.applied.useMica ||
-        session.editor.applied.appearanceMode === appearanceMode ||
-        session.editor.dirty ||
-        session.editor.saving ||
-        session.editor.quickSettingsPending.length > 0 ||
-        !!session.editor.applied.configuration.recoveryRequired,
+        session.editor.applied.appearanceMode === appearanceMode,
       run: () =>
         void session.editor.updateQuickSettings(
           { appearanceMode },
@@ -439,12 +425,7 @@
         : "Turn cleanup on",
       keywords: "post processing tidy rewrite s1-mini",
       detail: session.editor.applied?.postProcessing.model ?? "",
-      disabled:
-        !session.editor.applied ||
-        configurationEditing ||
-        session.editor.saving ||
-        session.editor.quickSettingsPending.length > 0 ||
-        !!session.editor.applied.configuration.recoveryRequired,
+      disabled: settingsLocked,
       run: () =>
         void session.editor.updateQuickSettings(
           {
@@ -484,9 +465,26 @@
       icon: PanelBottomIcon,
       group: "Layout",
       label: "Toggle bottom panel",
-      keywords: "panel show hide recent output diagnostics",
+      keywords: "panel show hide recent output",
       disabled: !bottomAvailable,
       run: () => layout.toggleBottom(),
+    },
+    {
+      id: "help:docs",
+      icon: BookOpenIcon,
+      group: "Help",
+      label: "Documentation",
+      keywords: "help guide manual how to website",
+      run: () => openWebsite("https://tnware.github.io/freehand-stt/docs/"),
+    },
+    {
+      id: "help:problem",
+      icon: BugIcon,
+      group: "Help",
+      label: "Report a problem",
+      keywords: "help bug issue feedback github support",
+      run: () =>
+        openWebsite("https://github.com/tnware/freehand-stt/issues/new/choose"),
     },
     {
       id: "app:about",
@@ -579,7 +577,10 @@
     {
       id: "help",
       label: "Help",
-      groups: [[{ id: "help:about", label: "About Freehand", run: openAbout }]],
+      groups: [
+        commands.filter((command) => command.group === "Help"),
+        [{ id: "help:about", label: "About Freehand", run: openAbout }],
+      ],
     },
   ]);
 
@@ -587,23 +588,23 @@
     document.documentElement.dataset.material = windowMaterial(
       session.editor.applied,
     );
-    // A choice in Settings shows at once; discarding it changes back.
+    // A choice in Settings shows at once, before it is saved.
     const mode = pageAppearanceMode(
       session.editor.draft ?? session.editor.applied,
     );
     untrack(() => setMode(mode));
   });
 
-  // Managed metadata waits for model loading, then refreshes once per runtime
-  // lifecycle. Manual endpoint failures stay stable until an explicit retry.
+  // Each server is checked once, when something that uses it is on screen. A
+  // failure stays until someone asks again; a local model waits until it runs.
   $effect(() => {
     const settings = session.editor.applied;
     if (settings?.setupCompleted && inputMode === "file")
-      void session.editor.ensureConnectionMetadata(Purpose.Transcription);
+      void session.editor.checks.ensure(Purpose.Transcription);
   });
   $effect(() => {
     if (inputMode === "voice")
-      void session.editor.ensureConnectionMetadata(Purpose.Voice);
+      void session.editor.checks.ensure(Purpose.Voice);
   });
   $effect(() => {
     const settings = session.editor.applied;
@@ -612,7 +613,7 @@
       settings.textToSpeech.enabled &&
       inputMode === "tts"
     )
-      void session.editor.ensureConnectionMetadata(Purpose.Speech);
+      void session.editor.checks.ensure(Purpose.Speech);
   });
 
   onMount(() => {
@@ -643,12 +644,6 @@
     const offSettings = Events.On("settings:open", () => {
       void takeSettingsRequest();
     });
-    const offTask = Events.On(
-      "workspace:select-task",
-      (event: { data: string }) => {
-        if (isWorkflowPane(event.data)) selectPane(event.data);
-      },
-    );
     // Workspace shortcuts are local to this window; native dictation shortcuts
     // remain owned by Go.
     function commandKey(event: KeyboardEvent) {
@@ -723,13 +718,12 @@
       offLevel();
       offSecondInstance();
       offSettings();
-      offTask();
       window.removeEventListener("keydown", commandKey);
       window.removeEventListener("focus", focused);
       offClose();
       offHidden();
       offAboutVisibility();
-      session.editor.clearCredentialDraft();
+      session.editor.cancelConnectionEdit();
     };
   });
 
@@ -744,11 +738,10 @@
     const origin = navigation.origin || inputMode;
     if (!preserveDraft) navigation.done();
     navigation.openSettings(sectionID, realm === "settings" ? "" : origin);
-    inspectorOpen =
-      realm !== "settings" && realm !== "connections" && realm !== "runtimes";
-    inspectorRealm = realm;
     layout.compactPrimaryOpen = false;
+    inspectorOpen = isWorkflowPane(realm);
     if (isWorkflowPane(realm)) {
+      inspectorRealm = realm;
       inputMode = realm;
       auxPane = null;
     } else auxPane = realm;
@@ -792,9 +785,7 @@
   }
   function revealConfigurationSection(section: SettingsSectionID) {
     const realm =
-      inspectorOpen &&
-      isWorkflowPane(inspectorRealm) &&
-      WORKFLOW_SECTIONS[inspectorRealm].includes(section)
+      inspectorOpen && WORKFLOW_SECTIONS[inspectorRealm].includes(section)
         ? inspectorRealm
         : undefined;
     showSettings(section, true, realm);
@@ -867,32 +858,27 @@
       auxPane = null;
       if (isWorkflowPane(origin)) inputMode = origin;
     }
-    session.editor.discardSettingsDraft();
+    // Hiding is not a decision to drop a change that was just made.
+    if (session.editor.runtimeDirty) void session.editor.save();
     session.editor.cancelConnectionEdit();
-    session.editor.clearCredentialDraft();
   }
 
   async function takeSettingsRequest() {
     const generation = navigationGeneration;
     try {
-      const state = await WindowingService.TakeSettingsRequest();
-      if (!alive || generation !== navigationGeneration || !state.pending)
-        return;
-      const accepted =
-        configurationOpen && configuration
-          ? configuration.acceptRequest(state.request)
-          : navigation.acceptRequest(state.request, false);
-      if (!accepted) return;
-      navigationGeneration++;
-      if (isWorkflowPane(state.request.origin))
-        inputMode = state.request.origin;
-      if (state.request.connection) {
-        inspectorOpen = false;
-        auxPane = "connections";
-      } else showSettings(state.request.section as SettingsSectionID, true);
+      const section = await WindowingService.TakeSettingsRequest();
+      if (!alive || generation !== navigationGeneration) return;
+      const known = SETTINGS_SECTIONS.find(({ id }) => id === section);
+      if (known) openSettings(known.id);
     } catch (cause) {
       if (alive) session.messages.fail(cause);
     }
+  }
+
+  function openWebsite(url: string) {
+    void Browser.OpenURL(url).catch(() =>
+      session.messages.reportFailure("Your browser could not be opened."),
+    );
   }
 
   function openAbout() {
@@ -934,7 +920,7 @@
   </TitleBar>
 
   <CommandPalette bind:open={commandsOpen} {commands} />
-  {#if messages.length}<Notifications shell {messages} />{/if}
+  {#if messages.length}<Notifications {messages} />{/if}
 
   <div class="flex min-h-0 flex-1">
     <ActivityRail
@@ -952,9 +938,6 @@
       {#snippet panel()}
         <WorkbenchPanel
           {session}
-          {inputMode}
-          settingsOpen={configurationEditing}
-          onOpenHistorySettings={() => openSettings("history")}
         />
       {/snippet}
       {#snippet children()}
@@ -967,21 +950,17 @@
             {now}
             active={auxPane === null}
             bind:inputMode
-            onOpenHistorySettings={() => openSettings("history")}
             onOpenServerSettings={() => openSettings("server")}
-            onOpenProcessingSettings={() => openSettings("processing")}
             onOpenAudioSettings={() => openSettings("audio")}
             onOpenShortcutSettings={() => openSettings("shortcuts")}
             onOpenSpeechSettings={() => openSettings("speech")}
-            onOpenGeneralSettings={() => openSettings("general")}
-            onOpenDeliverySettings={() => openWorkflowSettings("general")}
             onOpenSettingsSection={openWorkflowSettings}
             openSection={inspectorOpen && auxPane === null
               ? navigation.active
               : null}
             onCloseSection={() => closeInspector()}
             onOpenConnection={openConnection}
-            quickSettingsDisabled={configurationEditing}
+            quickSettingsDisabled={settingsLocked}
           />
         </div>
 
@@ -1002,7 +981,6 @@
         {#if auxPane === "runtimes"}
           <RuntimesPane
             {session}
-            workBusy={runtimeWorkBusy}
             onOpenConnections={() => openSettings("connections")}
             workflow={runtimeWorkflow}
             onOpenTask={(task) =>
@@ -1015,10 +993,7 @@
             class="min-h-0 min-w-0 flex-1 flex-col"
             style:display={inspectorOpen ? "none" : "flex"}
           >
-            <HistoryPane
-              {session}
-              onOpenHistorySettings={() => openSettings("history")}
-            />
+            <HistoryPane {session} bind:asking={historyQuestion} />
           </div>
         {:else if auxPane !== null}
           <SettingsPane
@@ -1037,7 +1012,7 @@
             }}
           />
         {/if}
-        {#if (session.speech.status.source !== TTSSource.SourceCompose || !composerVisible) && session.speech.status.phase !== TTSPhase.Idle && session.speech.status.phase !== TTSPhase.Cancelled}
+        {#if session.speech.status.phase !== TTSPhase.Idle && session.speech.status.phase !== TTSPhase.Cancelled}
           <PlaybackBar
             status={session.speech.status}
             onPause={() => session.speech.pauseTTS()}
@@ -1063,15 +1038,13 @@
     toggleShortcut={(session.editor.applied ?? session.editor.draft)
       ?.toggleShortcut ?? ""}
     setupCompleted={session.editor.applied?.setupCompleted ?? true}
-    unavailable={voiceUnavailable.label}
-    unavailableAttention={voiceUnavailable.attention}
+    unavailable={voiceBlocked?.label}
+    unavailableAttention={voiceBlocked?.attention}
     connectionState={footerStatus}
     connectionDetails={footerConnection}
-    disabled={session.editor.saving ||
-      session.editor.quickSettingsPending.length > 0 ||
-      !!session.editor.applied?.configuration.recoveryRequired}
+    disabled={settingsLocked}
     onCheck={() =>
-      session.editor.testAppliedConnection(footerConnection.purpose)}
+      session.editor.checks.checkFor(footerConnection.purpose)}
     onEdit={() => {
       openConnection({
         id: footerConnection.selected?.id ?? "",

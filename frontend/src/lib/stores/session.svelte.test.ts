@@ -1,6 +1,7 @@
 import { CancellablePromise } from "@wailsio/runtime";
 import { describe, expect, it, vi } from "vitest";
-import { TTSPhase, type Status } from "$lib/state";
+import { Purpose } from "$bindings/savedconnection";
+import { TTSPhase, type Settings, type Status } from "$lib/state";
 
 import {
   Session,
@@ -8,6 +9,7 @@ import {
   idle,
   recording,
   serviceWithStatus,
+  settings,
 } from "./session-fixtures";
 
 describe("Session status loading", () => {
@@ -64,6 +66,52 @@ describe("Session status loading", () => {
     await session.load();
 
     expect(session.dictation.status).toEqual(recording);
+  });
+});
+
+describe("Whether dictation can start", () => {
+  function voice(change: (next: Settings) => void) {
+    const session = new Session(
+      serviceWithStatus(() => CancellablePromise.resolve(idle)),
+    );
+    const next = structuredClone(settings);
+    next.setupCompleted = true;
+    next.savedConnections.selected = { [Purpose.Voice]: "one" };
+    next.savedConnections.entries = [
+      {
+        id: "one",
+        name: "Workstation",
+        builtIn: false,
+        uses: [Purpose.Voice],
+        hasCredential: false,
+        details: { ...next.voiceTranscription, baseURL: "https://one.test/v1" },
+      },
+    ];
+    next.voiceTranscription.model = "stt";
+    change(next);
+    session.editor.applySettingsSnapshot(next);
+    session.editor.devices = [{ id: "mic", name: "Mic", default: true }];
+    session.editor.devicesListed = true;
+    return session;
+  }
+  it("does not count a server check still in flight as a reason", () => {
+    const session = voice(() => {});
+    expect(session.voiceAvailability(0).busy).toBe(true);
+    expect(session.voiceBlocked(0)).toBeNull();
+    session.dispose();
+  });
+  it.each<[string, (next: Settings) => void]>([
+    ["no model", (next) => (next.voiceTranscription.model = "")],
+    ["no server", (next) => (next.savedConnections.selected = {})],
+    ["the chosen microphone is gone", (next) => (next.microphoneID = "other")],
+    [
+      "the local model is unknown",
+      (next) => (next.voiceTranscription.managedInstanceID = "gone"),
+    ],
+  ])("is blocked with %s", (_, change) => {
+    const session = voice(change);
+    expect(session.voiceBlocked(0)).not.toBeNull();
+    session.dispose();
   });
 });
 
@@ -169,7 +217,7 @@ describe("Session owner composition", () => {
     expect(runtimeLoad).not.toHaveBeenCalled();
   });
 
-  it("disposes presentation timers and all credential drafts without stopping backend work", async () => {
+  it("disposes presentation timers and a typed key without stopping backend work", async () => {
     vi.useFakeTimers();
     const bindings = serviceWithStatus(() => CancellablePromise.resolve(idle));
     bindings.dictation.Cancel = vi.fn(bindings.dictation.Cancel);
@@ -181,19 +229,14 @@ describe("Session owner composition", () => {
         { autoInsert: false },
         "delivery",
       );
-      session.editor.apiKey = "stt-draft";
-      session.editor.processingAPIKey = "processing-draft";
-      session.editor.ttsAPIKey = "speech-draft";
+      session.editor.beginConnection();
+      session.editor.connectionDraft!.credentialDraft = "typed-key";
       session.messages.reportInfo("informational notice");
       session.messages.announce("saved notice");
-      expect(vi.getTimerCount()).toBe(3);
+      expect(vi.getTimerCount()).toBe(2);
       session.dispose();
       expect(vi.getTimerCount()).toBe(0);
-      expect([
-        session.editor.apiKey,
-        session.editor.processingAPIKey,
-        session.editor.ttsAPIKey,
-      ]).toEqual(["", "", ""]);
+      expect(session.editor.connectionDraft).toBeNull();
       expect(session.messages.info).toBe("");
       expect(session.messages.notice).toBe("");
       expect(bindings.dictation.Cancel).not.toHaveBeenCalled();

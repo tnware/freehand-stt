@@ -23,25 +23,20 @@ func TestProfileProbesRemainMetadataOnlyAndRejectPlannedSelections(t *testing.T)
 		w.Write([]byte(`{"data":[]}`))
 	}))
 	defer server.Close()
-	keys := &keyFake{}
-	service := NewService(keys, keys, keys, inference.New(), nil)
-	for _, planned := range []bool{false, true} {
-		sttID, chatID, ttsID := compatibility.Speaches, compatibility.LlamaCPP, compatibility.VLLMOmni
-		if planned {
-			sttID, chatID, ttsID = compatibility.LocalAI, compatibility.LocalAI, compatibility.LocalAI
+	service := NewService(inference.New(), nil, nil)
+	for purpose, profile := range map[savedconnection.Purpose]compatibility.ID{
+		savedconnection.Transcription: compatibility.Speaches,
+		savedconnection.Cleanup:       compatibility.LlamaCPP,
+		savedconnection.Speech:        compatibility.VLLMOmni,
+	} {
+		check := func(profile compatibility.ID) ConnectionResult {
+			return service.TestServer(ServerTestRequest{Purpose: purpose, Details: savedconnection.Details{CompatibilityProfile: profile, BaseURL: server.URL + "/v1", AllowInsecureHTTP: true, AuthenticationMode: config.AuthenticationModeNone}})
 		}
-		results := []ConnectionResult{
-			service.TestConnection(ConnectionTestRequest{CompatibilityProfile: sttID, BaseURL: server.URL + "/v1", AllowInsecureHTTP: true, AuthenticationMode: config.AuthenticationModeNone}),
-			service.TestPostProcessingConnection(PostProcessingConnectionTestRequest{CompatibilityProfile: chatID, BaseURL: server.URL + "/v1", AllowInsecureHTTP: true}),
-			service.TestTextToSpeechConnection(TextToSpeechConnectionTestRequest{CompatibilityProfile: ttsID, BaseURL: server.URL + "/v1", AllowInsecureHTTP: true, AuthenticationMode: config.AuthenticationModeNone}),
+		if result := check(profile); result.ErrorKind != "" || !result.Reachable {
+			t.Fatalf("%s: enabled profile failed metadata: %#v", purpose, result)
 		}
-		for _, result := range results {
-			if planned && (result.ErrorKind != ConnectionErrorInvalidSettings || result.Reachable) {
-				t.Fatalf("planned profile reached network: %#v", result)
-			}
-			if !planned && (result.ErrorKind != "" || !result.Reachable) {
-				t.Fatalf("enabled profile failed metadata: %#v", result)
-			}
+		if result := check(compatibility.LocalAI); result.ErrorKind != ConnectionErrorInvalidSettings || result.Reachable {
+			t.Fatalf("%s: planned profile reached network: %#v", purpose, result)
 		}
 	}
 	if calls != 3 {
@@ -63,17 +58,15 @@ func TestWhisperCPPUsesOnlyHealthAndPreservesCustomPrefix(t *testing.T) {
 			}
 			w.Write([]byte(`{"status":"ok"}`))
 		}))
-		keys := &keyFake{}
-		service := NewService(keys, keys, keys, inference.New(), nil)
-		result := service.TestConnection(ConnectionTestRequest{CompatibilityProfile: compatibility.WhisperCPP, BaseURL: server.URL + "/proxy", HealthPath: custom, AllowInsecureHTTP: true, AuthenticationMode: config.AuthenticationModeNone})
+		result := NewService(inference.New(), nil, nil).TestServer(ServerTestRequest{Purpose: savedconnection.Voice, Details: savedconnection.Details{CompatibilityProfile: compatibility.WhisperCPP, BaseURL: server.URL + "/proxy", HealthPath: custom, AllowInsecureHTTP: true, AuthenticationMode: config.AuthenticationModeNone}})
 		server.Close()
-		if calls != 1 || result.ErrorKind != "" || result.Probe != ConnectionProbeHealth || result.ModelPresence != ModelPresenceUnavailable || len(result.ModelIDs) != 0 {
+		if calls != 1 || result.ErrorKind != "" || result.Probe != ConnectionProbeHealth || len(result.ModelIDs) != 0 {
 			t.Fatalf("calls=%d result=%+v", calls, result)
 		}
 	}
 }
 
-func TestNeMoCombinedConnectionAndSpeechProbeKeepTheirScopes(t *testing.T) {
+func TestNeMoCheckListsEveryModelWithItsCapability(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
@@ -92,14 +85,8 @@ func TestNeMoCombinedConnectionAndSpeechProbeKeepTheirScopes(t *testing.T) {
 	}))
 	defer server.Close()
 	source := &savedSourceFake{connection: savedconnection.Connection{ID: "combined", Uses: []savedconnection.Purpose{savedconnection.Voice, savedconnection.Transcription, savedconnection.Speech}, Details: savedconnection.Details{BaseURL: server.URL + "/v1", CompatibilityProfile: compatibility.NeMoSpeechV1, AllowInsecureHTTP: true, AuthenticationMode: config.AuthenticationModeNone}}}
-	keys := &keyFake{}
-	service := NewService(keys, keys, keys, inference.New(), nil, source)
-	all := service.TestSavedConnection("combined")
-	if all.ErrorKind != "" || !slices.Equal(all.ModelIDs, []string{"asr", "magpietts"}) || len(all.Models) != 2 {
+	all := NewService(inference.New(), source, nil).TestSavedConnection("combined")
+	if all.ErrorKind != "" || !slices.Equal(all.ModelIDs, []string{"asr", "magpietts"}) || len(all.Models) != 2 || all.ServerVersion != "0.1.0" || calls != 2 {
 		t.Fatalf("combined catalog=%+v", all)
-	}
-	speech := service.TestTextToSpeechConnection(TextToSpeechConnectionTestRequest{CompatibilityProfile: compatibility.NeMoSpeechV1, BaseURL: server.URL + "/v1", AllowInsecureHTTP: true, AuthenticationMode: config.AuthenticationModeNone, Model: "magpietts"})
-	if speech.ErrorKind != "" || !slices.Equal(speech.ModelIDs, []string{"magpietts"}) || speech.ModelPresence != ModelPresenceListed || speech.ServerVersion != "0.1.0" || calls != 4 {
-		t.Fatalf("speech probe=%+v calls=%d", speech, calls)
 	}
 }

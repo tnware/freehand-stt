@@ -12,7 +12,6 @@ const profiles: ProfileDescriptor[] = [
     id: PostProcessingPreset.PostProcessingPresetGeneric,
     name: "Custom instruction",
     description: "Custom",
-    instructionEditable: true,
   },
 ];
 

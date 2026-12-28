@@ -1,56 +1,33 @@
 <script lang="ts">
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
-  import ManagedRuntimeControls from "$lib/components/home/ManagedRuntimeControls.svelte";
+  import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import { Purpose } from "$bindings/savedconnection";
-  import { rememberedModels } from "$lib/utils/modelSettings";
   import { ID, Role } from "$bindings/compatibility";
-  import RuntimeModelPicker from "$lib/components/settings/RuntimeModelPicker.svelte";
+  import TaskModel from "$lib/components/settings/TaskModel.svelte";
   import CleanupControls from "$lib/components/settings/CleanupControls.svelte";
   import CustomInstructionEditor from "$lib/components/settings/CustomInstructionEditor.svelte";
-  import ModelProfilePicker from "$lib/components/settings/ModelProfilePicker.svelte";
   import S1MiniProfileSettings from "$lib/components/settings/S1MiniProfileSettings.svelte";
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
   import SettingRow from "$lib/components/settings/SettingRow.svelte";
   import ValueRow from "$lib/components/settings/ValueRow.svelte";
   import ValueInput from "$lib/components/settings/ValueInput.svelte";
   import { Switch } from "$lib/components/ui/switch";
-  import {
-    PostProcessingPreset,
-    type Settings,
-    type ProfileDescriptor,
-    type ConnectionResult,
-  } from "$lib/state";
+  import { PostProcessingPreset, type Settings } from "$lib/state";
   import { processingProfile } from "$lib/utils/processingProfiles";
   import RequestSettings from "$lib/components/settings/RequestSettings.svelte";
   let {
-    settings = $bindable(),
+    editor,
     runtime,
-    onManageRuntime = () => {},
-    profiles,
-    connection,
-    busy = false,
-    draftModels = [],
-    onEnter,
-    metadataStatus = "idle",
-    onChooseModel,
-    onForgetModel,
-    connectionStale = false,
-    onTestConnection,
+    onManageRuntime,
+    disabled = false,
   }: {
-    settings: Settings;
-    runtime?: ManagedRuntimeState;
-    onManageRuntime?: () => void;
-    profiles: ProfileDescriptor[];
-    connection: ConnectionResult | null;
-    busy?: boolean;
-    draftModels?: string[];
-    onEnter?: () => void;
-    metadataStatus?: "idle" | "loading" | "ready" | "empty" | "failed";
-    onChooseModel: (model: string) => boolean;
-    onForgetModel: () => void;
-    connectionStale?: boolean;
-    onTestConnection: () => void;
+    editor: SettingsEditor;
+    runtime: ManagedRuntimeState;
+    onManageRuntime: () => void;
+    disabled?: boolean;
   } = $props();
+  const settings = $derived(editor.draft!);
+  const profiles = $derived(editor.processingProfiles);
   const processor = $derived(settings.postProcessing);
   const compatibility = $derived(
     settings.modelProfiles.postProcessing?.find(
@@ -81,45 +58,15 @@
           aria-label="Clean up transcripts"
         />{/snippet}</SettingRow
     >
-    {#if processor.managedInstanceID}
-      {#if runtime}
-        <ManagedRuntimeControls
-          {runtime}
-          role={Role.PostProcessing}
-          instanceID={processor.managedInstanceID}
-          disabled={busy}
-          onManage={onManageRuntime}
-        />
-      {/if}
-    {:else}
-      <RuntimeModelPicker
-        showProfileName={false}
-        profileName={compatibility?.name ?? processor.preset}
-        id="cleanup-model"
-        value={settings.postProcessing.model}
-        {draftModels}
-        {onEnter}
-        {metadataStatus}
-        onChoose={onChooseModel}
-        onForget={onForgetModel}
-        savedModels={rememberedModels(settings, Purpose.Cleanup).map(
-          (e) => e.model,
-        )}
-        models={connection?.modelIDs ?? []}
-        {busy}
-        onDiscover={onTestConnection}
-      />
-
-      <ModelProfilePicker
-        id="cleanup-model-profile"
-        value={processor.preset}
-        profiles={settings.modelProfiles.postProcessing ?? []}
-        onChange={(id) => {
-          const profile = profiles.find((p) => String(p.id) === id);
-          if (profile) settings.postProcessing.preset = profile.id;
-        }}
-      />
-    {/if}
+    <TaskModel
+      id="cleanup-model"
+      {editor}
+      purpose={Purpose.Cleanup}
+      role={Role.PostProcessing}
+      {runtime}
+      {onManageRuntime}
+      {disabled}
+    />
   </SettingsCard>
 
   {#if selectedProfile?.id === PostProcessingPreset.PostProcessingPresetS1Mini}
@@ -142,17 +89,12 @@
     s1Mini={!!compatibility?.reasoningOffRequired}
   />
 
-  <RequestSettings
-    {connection}
-    stale={connectionStale}
-    {busy}
-    onCheck={onTestConnection}
-  >
+  <RequestSettings {editor} purpose={Purpose.Cleanup}>
     <ValueRow
       id="cleanup-timeout"
       label="Request timeout"
-      hint="Maximum seconds for cleanup before falling back to the raw transcript."
-      >{#snippet control()}<ValueInput
+      hint="Longest wait before the original text is used instead."
+      >{#snippet action()}seconds{/snippet}{#snippet control()}<ValueInput
           id="cleanup-timeout"
           type="number"
           min={10}
@@ -161,10 +103,5 @@
           bind:value={settings.postProcessing.timeoutSeconds}
         />{/snippet}</ValueRow
     >
-    <p class="form-note">
-      Raw transcription completes before cleanup starts. With history enabled,
-      raw and cleaned text are saved together. Connection checks stop after 15
-      seconds. Cleanup requests are capped at 2 MiB and responses at 1 MiB.
-    </p>
   </RequestSettings>
 </div>

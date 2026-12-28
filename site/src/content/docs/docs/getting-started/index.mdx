@@ -73,14 +73,15 @@ The server can run on this computer, on your network, or with a hosted provider.
 
 <Steps>
 
-1. **Choose Connect to a server** on the setup page. In **Cleanup** and **Voice and
-   speed**, the same form is on the page itself.
+1. **Choose Connect to a server** on the setup page. In **Cleanup** and in Text to
+   speech's **Voice**, the same form is on the page itself.
 2. **Enter the server address** and, if needed, the key. Keep **Generic
    OpenAI-compatible** unless your server is listed under **Server type**.
 3. **Choose Connect.** Freehand reads the server's model list; nothing is saved
    and no audio is sent. If something is wrong, it says what to fix.
-4. **Pick a model** and choose **Use this server**. whisper.cpp uses the model it
-   already has loaded, so there is nothing to pick.
+4. **Pick a model and its type**, then choose **Use this server**. If your model is not
+   in the list of types, keep **Other model**. whisper.cpp uses the model it
+   already has loaded.
 
 </Steps>
 
@@ -98,13 +99,12 @@ transcription verifies inference.
 ### Change models later
 
 The left sidebar lists each workflow's pages with their current values. Open
-**Transcription** (or **Voice and speed** in Text to speech) to choose where
-it runs and which model it uses. **Save** applies your changes; a failed save leaves the
-previous selection active.
+**Transcription** (or **Voice** in Text to speech) to choose where
+it runs and which model it uses. Changes are saved as you make them.
 
 **Microphone**, **Cleanup**, **Vocabulary**, **Text delivery** and **Overlay**
-have their own pages in the same list. A **Model profile** describes supported
-options; changing it does not load another model.
+have their own pages in the same list. **Model type** decides which options you
+see; changing it does not load another model.
 
 Open **Local models** to see everything that can run on this computer.
 Choose **Download and use** or **Use** beside a model to switch to it; Freehand
@@ -175,16 +175,14 @@ See [recording and shortcut options](../guides/using-freehand/).
 
 Open **Audio file**, choose what transcribes it, then
 **Choose** a file. Selecting a file does not upload it; **Transcribe** starts
-the request. **Copy** the finished result yourself.
+the request. **Copy** the finished result, or **Save** it as a text file.
 
 <LinkCard title="Transcribe an audio file" href="../guides/audio-files/" description="Supported formats, file limits, streaming text, cancellation, and recovery." />
 
 ## Generate speech
 
-Open **Text to speech → Voice and speed** and choose a local model or a server.
-Select a voice, turn on **Enable text to speech**,
-and **Save**. Enter text and
-choose **Speak**. Playback is optional and off by default.
+Open **Text to speech → Voice** and choose a local model or a server, then
+select a voice. Enter text and choose **Speak**. Playback is optional and off by default.
 
 <LinkCard title="Generate and play speech" href="../guides/text-to-speech/" description="Choose a voice, preview it, listen to transcripts, and save generated audio." />
 

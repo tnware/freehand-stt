@@ -7,28 +7,21 @@ import (
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/config"
-	"github.com/tnware/freehand-stt/internal/credential"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/modelsettings"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
 )
 
-// SaveSettingsRequest groups the persisted settings and transient credential
-// changes into one binding argument. Credential drafts are never returned.
+// SaveSettingsRequest is one settings change. A key can only arrive with the
+// server it belongs to, and is never returned.
 type SaveSettingsRequest struct {
-	ModelEdits                    []modelsettings.Edit               `json:"modelEdits,omitempty"`
-	ForgetModel                   *modelsettings.Key                 `json:"forgetModel,omitempty"`
-	ConnectionCredentialDraft     string                             `json:"connectionCredentialDraft,omitempty"`
-	ClearConnectionCredential     bool                               `json:"clearConnectionCredential"`
-	ExpectedConnections           map[savedconnection.Purpose]string `json:"expectedConnections,omitempty"`
-	ConnectionChange              *savedconnection.Change            `json:"connectionChange,omitempty"`
-	Settings                      config.Settings                    `json:"settings"`
-	STTCredentialDraft            string                             `json:"sttCredentialDraft,omitempty"`
-	ClearSTTCredential            bool                               `json:"clearSTTCredential"`
-	PostProcessingCredentialDraft string                             `json:"postProcessingCredentialDraft,omitempty"`
-	ClearPostProcessingCredential bool                               `json:"clearPostProcessingCredential"`
-	TextToSpeechCredentialDraft   string                             `json:"textToSpeechCredentialDraft,omitempty"`
-	ClearTextToSpeechCredential   bool                               `json:"clearTextToSpeechCredential"`
+	ModelEdits                []modelsettings.Edit               `json:"modelEdits,omitempty"`
+	ForgetModel               *modelsettings.Key                 `json:"forgetModel,omitempty"`
+	ConnectionCredentialDraft string                             `json:"connectionCredentialDraft,omitempty"`
+	ClearConnectionCredential bool                               `json:"clearConnectionCredential,omitempty"`
+	ExpectedConnections       map[savedconnection.Purpose]string `json:"expectedConnections,omitempty"`
+	ConnectionChange          *savedconnection.Change            `json:"connectionChange,omitempty"`
+	Settings                  config.Settings                    `json:"settings"`
 }
 
 const MaxAPIKeyBytes = 2048
@@ -70,16 +63,13 @@ func shortcutFailure(err error) error {
 	return fmt.Errorf("shortcuts were not changed: %w", err)
 }
 
-// SaveSettings atomically applies one complete settings and credential change
-// request, rolling back native changes if persistence fails.
+// SaveSettings atomically applies one settings change, rolling back native changes if persistence fails.
 func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO, err error) {
 	s.publicationMu.Lock()
 	defer s.publicationMu.Unlock()
 	started := time.Now()
 	s.log().Info("settings save started",
-		"stt_credential_action", credentialLogAction(request.STTCredentialDraft, request.ClearSTTCredential),
-		"postprocess_credential_action", credentialLogAction(request.PostProcessingCredentialDraft, request.ClearPostProcessingCredential),
-		"tts_credential_action", credentialLogAction(request.TextToSpeechCredentialDraft, request.ClearTextToSpeechCredential),
+		"credential_action", credentialLogAction(request.ConnectionCredentialDraft, request.ClearConnectionCredential),
 	)
 	defer func() {
 		if err != nil {
@@ -89,12 +79,6 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 		s.log().Info("settings save completed", "duration_ms", time.Since(started).Milliseconds(), "outcome", "applied")
 	}()
 	v := request.Settings
-	newAPIKey := request.STTCredentialDraft
-	clearKey := request.ClearSTTCredential
-	newProcessingAPIKey := request.PostProcessingCredentialDraft
-	clearProcessingKey := request.ClearPostProcessingCredential
-	newTTSAPIKey := request.TextToSpeechCredentialDraft
-	clearTTSKey := request.ClearTextToSpeechCredential
 	var old config.Settings
 	result, err = func() (SettingsDTO, error) {
 		s.saveMu.Lock()
@@ -105,15 +89,6 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 		if s.configuration.RecoveryRequired {
 			return SettingsDTO{}, errors.New("saved settings must be recovered before changes can be applied")
 		}
-		if err := validateCredentialDraft(newAPIKey, clearKey, "API key"); err != nil {
-			return SettingsDTO{}, err
-		}
-		if err := validateCredentialDraft(newProcessingAPIKey, clearProcessingKey, "post-processing API key"); err != nil {
-			return SettingsDTO{}, err
-		}
-		if err := validateCredentialDraft(newTTSAPIKey, clearTTSKey, "speech playback API key"); err != nil {
-			return SettingsDTO{}, err
-		}
 		// Preserve authoritative inventory before connection projection and validation.
 		v.ManagedRuntimes = s.current().ManagedRuntimes
 		if request.ExpectedConnections != nil {
@@ -121,21 +96,21 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 				ConnectionCatalog() savedconnection.Catalog
 			})
 			if !ok {
-				return SettingsDTO{}, errors.New("saved connections are unavailable")
+				return SettingsDTO{}, errors.New("saved servers are unavailable")
 			}
 			selected := store.ConnectionCatalog().Selected
 			if len(request.ExpectedConnections) != len(selected) {
-				return SettingsDTO{}, errors.New("connections changed; reload settings before saving")
+				return SettingsDTO{}, errors.New("your servers changed while saving; try again")
 			}
 			for p, id := range selected {
 				if request.ExpectedConnections[p] != id {
-					return SettingsDTO{}, errors.New("connections changed; reload settings before saving")
+					return SettingsDTO{}, errors.New("your servers changed while saving; try again")
 				}
 			}
 		}
 
 		if request.ForgetModel != nil && request.ConnectionChange != nil {
-			return SettingsDTO{}, errors.New("model and connection changes must be separate")
+			return SettingsDTO{}, errors.New("change the model and the server one at a time")
 		}
 		if change := request.ConnectionChange; change != nil {
 			managedAlias := change.Action == savedconnection.Create && change.Details != nil && change.Details.ManagedInstanceID != ""
@@ -157,7 +132,7 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 				}
 			}
 			if managedAlias {
-				return SettingsDTO{}, errors.New("managed runtimes provide built-in connections automatically; select the runtime connection instead")
+				return SettingsDTO{}, errors.New("a local engine adds its own server; choose that one instead")
 			}
 			store, ok := s.store.(interface {
 				BeginConnectionChange(savedconnection.Change, config.Settings) (config.Settings, error)
@@ -165,12 +140,9 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 				DiscardCredentialChanges()
 			})
 			if !ok {
-				return SettingsDTO{}, errors.New("saved connections are unavailable")
+				return SettingsDTO{}, errors.New("saved servers are unavailable")
 			}
-			if newAPIKey != "" || newProcessingAPIKey != "" || newTTSAPIKey != "" || clearKey || clearProcessingKey || clearTTSKey {
-				return SettingsDTO{}, errors.New("connection edits use their own credential draft")
-			}
-			if err := validateCredentialDraft(request.ConnectionCredentialDraft, request.ClearConnectionCredential, "server API key"); err != nil {
+			if err := validateCredentialDraft(request.ConnectionCredentialDraft, request.ClearConnectionCredential); err != nil {
 				return SettingsDTO{}, err
 			}
 			var prepareErr error
@@ -184,11 +156,11 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 					return SettingsDTO{}, err
 				}
 			} else if request.ConnectionCredentialDraft != "" || request.ClearConnectionCredential {
-				return SettingsDTO{}, errors.New("credentials require an explicit connection edit")
+				return SettingsDTO{}, errors.New("change the key by editing its server")
 			}
 		} else {
 			if request.ConnectionCredentialDraft != "" || request.ClearConnectionCredential {
-				return SettingsDTO{}, errors.New("credentials require an explicit connection edit")
+				return SettingsDTO{}, errors.New("change the key by editing its server")
 			}
 			if store, ok := s.store.(interface {
 				ApplySelectedConnections(config.Settings) config.Settings
@@ -220,7 +192,7 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 		}
 		if len(request.ModelEdits) > 0 {
 			if request.ConnectionChange != nil || request.ForgetModel != nil {
-				return SettingsDTO{}, errors.New("model edits must be saved separately from connection changes")
+				return SettingsDTO{}, errors.New("change the model and the server one at a time")
 			}
 			store, ok := s.store.(interface {
 				BeginModelEdits([]modelsettings.Edit) error
@@ -242,7 +214,7 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 		}
 
 		old = s.current()
-		shortcutsChanged := old.ToggleShortcut != v.ToggleShortcut || old.ShowShortcut != v.ShowShortcut || old.HoldShortcut != v.HoldShortcut
+		shortcutsChanged := old.Shortcuts() != v.Shortcuts()
 		rollbackShortcuts := rollbackStep{name: "shortcuts"}
 		if shortcutsChanged && s.shortcutChanged != nil {
 			var shortcutErr error
@@ -265,114 +237,12 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 			}
 		}
 
-		credentialChanged := clearKey || strings.TrimSpace(newAPIKey) != ""
-		oldKey := ""
-		oldKeyPresent := false
-		rollbackCredential := rollbackStep{name: "STT credential", run: func() error {
-			defer func() { oldKey = "" }()
-			if !credentialChanged {
-				return nil
-			}
-			if oldKeyPresent {
-				return s.keys.Set(oldKey)
-			}
-			return s.keys.Delete()
-		}}
-		if credentialChanged {
-			var credentialErr error
-			oldKey, credentialErr = s.keys.Get()
-			if credentialErr == nil {
-				oldKeyPresent = true
-			} else if !errors.Is(credentialErr, credential.ErrNotFound) {
-				return SettingsDTO{}, rollback(errors.New("stored credential could not be read"), rollbackStartup, rollbackShortcuts)
-			}
-			if clearKey {
-				credentialErr = s.keys.Delete()
-			} else {
-				credentialErr = s.keys.Set(newAPIKey)
-			}
-			if credentialErr != nil {
-				return SettingsDTO{}, rollback(errors.New("credential could not be changed"), rollbackCredential, rollbackStartup, rollbackShortcuts)
-			}
-		}
-
-		processingCredentialChanged := clearProcessingKey || strings.TrimSpace(newProcessingAPIKey) != ""
-		oldProcessingKey := ""
-		oldProcessingKeyPresent := false
-		rollbackProcessingCredential := rollbackStep{name: "post-processing credential", run: func() error {
-			defer func() { oldProcessingKey = "" }()
-			if !processingCredentialChanged || s.processKeys == nil {
-				return nil
-			}
-			if oldProcessingKeyPresent {
-				return s.processKeys.Set(oldProcessingKey)
-			}
-			return s.processKeys.Delete()
-		}}
-		if processingCredentialChanged {
-			if s.processKeys == nil {
-				return SettingsDTO{}, rollback(errors.New("post-processing credential storage is unavailable"), rollbackCredential, rollbackStartup, rollbackShortcuts)
-			}
-			var processingCredentialErr error
-			oldProcessingKey, processingCredentialErr = s.processKeys.Get()
-			if processingCredentialErr == nil {
-				oldProcessingKeyPresent = true
-			} else if !errors.Is(processingCredentialErr, credential.ErrNotFound) {
-				return SettingsDTO{}, rollback(errors.New("stored post-processing credential could not be read"), rollbackCredential, rollbackStartup, rollbackShortcuts)
-			}
-			if clearProcessingKey {
-				processingCredentialErr = s.processKeys.Delete()
-			} else {
-				processingCredentialErr = s.processKeys.Set(newProcessingAPIKey)
-			}
-			if processingCredentialErr != nil {
-				return SettingsDTO{}, rollback(errors.New("post-processing credential could not be changed"), rollbackProcessingCredential, rollbackCredential, rollbackStartup, rollbackShortcuts)
-			}
-		}
-
-		ttsCredentialChanged := clearTTSKey || strings.TrimSpace(newTTSAPIKey) != ""
-		oldTTSKey := ""
-		oldTTSKeyPresent := false
-		rollbackTTSCredential := rollbackStep{name: "speech playback credential", run: func() error {
-			defer func() { oldTTSKey = "" }()
-			if !ttsCredentialChanged || s.ttsKeys == nil {
-				return nil
-			}
-			if oldTTSKeyPresent {
-				return s.ttsKeys.Set(oldTTSKey)
-			}
-			return s.ttsKeys.Delete()
-		}}
-		if ttsCredentialChanged {
-			if s.ttsKeys == nil {
-				return SettingsDTO{}, rollback(errors.New("speech playback credential storage is unavailable"), rollbackProcessingCredential, rollbackCredential, rollbackStartup, rollbackShortcuts)
-			}
-			var ttsCredentialErr error
-			oldTTSKey, ttsCredentialErr = s.ttsKeys.Get()
-			if ttsCredentialErr == nil {
-				oldTTSKeyPresent = true
-			} else if !errors.Is(ttsCredentialErr, credential.ErrNotFound) {
-				return SettingsDTO{}, rollback(errors.New("stored speech playback credential could not be read"), rollbackProcessingCredential, rollbackCredential, rollbackStartup, rollbackShortcuts)
-			}
-			if clearTTSKey {
-				ttsCredentialErr = s.ttsKeys.Delete()
-			} else {
-				ttsCredentialErr = s.ttsKeys.Set(newTTSAPIKey)
-			}
-			if ttsCredentialErr != nil {
-				return SettingsDTO{}, rollback(errors.New("speech playback credential could not be changed"), rollbackTTSCredential, rollbackProcessingCredential, rollbackCredential, rollbackStartup, rollbackShortcuts)
-			}
-		}
-
 		if persistErr := s.store.Save(v); persistErr != nil {
 			if failure := config.LoadFailureFor(persistErr); failure.Kind == "commit_uncertain" {
 				s.configuration = ConfigurationStatus{RecoveryRequired: true, ErrorKind: failure.Kind, Message: failure.Message}
 			}
-			return SettingsDTO{}, rollback(fmt.Errorf("settings were not persisted: %w", persistErr), rollbackTTSCredential, rollbackProcessingCredential, rollbackCredential, rollbackStartup, rollbackShortcuts)
+			return SettingsDTO{}, rollback(fmt.Errorf("settings were not persisted: %w", persistErr), rollbackStartup, rollbackShortcuts)
 		}
-		oldKey = ""
-		oldProcessingKey = ""
-		oldTTSKey = ""
 		s.mu.Lock()
 		s.cfg = v
 		s.mu.Unlock()
@@ -392,15 +262,15 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 	return result, nil
 }
 
-func validateCredentialDraft(draft string, clear bool, name string) error {
+func validateCredentialDraft(draft string, clear bool) error {
 	if len(draft) > MaxAPIKeyBytes {
-		return fmt.Errorf("%s must be at most %d bytes", name, MaxAPIKeyBytes)
+		return fmt.Errorf("server API key must be at most %d bytes", MaxAPIKeyBytes)
 	}
 	if strings.Trim(draft, " \t") != draft {
-		return fmt.Errorf("remove spaces or tabs from the beginning and end of the %s", name)
+		return errors.New("remove spaces or tabs from the beginning and end of the server API key")
 	}
 	if clear && strings.TrimSpace(draft) != "" {
-		return fmt.Errorf("cannot set and clear the %s together", name)
+		return errors.New("cannot set and clear the server API key together")
 	}
 	return nil
 }

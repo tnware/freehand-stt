@@ -1,38 +1,23 @@
-import { SETTINGS_SECTIONS, type SettingsSectionID } from "./navigation";
+import type { SettingsSectionID } from "./navigation";
 import { connectionSection } from "./utils/connectionChoices";
-import type {
-  ConnectionManagerRequest,
-  SettingsRequest,
-} from "$bindings/windowing";
 import type { Purpose } from "$bindings/savedconnection";
 
-export const TASK_CONNECTION_NAVIGATION = Symbol("task-connection-navigation");
+/** Where a server is opened from, and which one. It never carries an edit. */
+export type ConnectionManagerRequest = {
+  id: string;
+  /** The feature the server is wanted for, or "" from the list itself. */
+  purpose: Purpose;
+  create: boolean;
+};
+
+/** App provides this: `(request: ConnectionManagerRequest) => void`. */
+export const SERVER_NAVIGATION = Symbol("server-navigation");
 
 // Navigation contains no credentials. The shared Session remains the sole draft owner.
 export class ShellNavigation {
   open = $state(false);
   active = $state<SettingsSectionID>("general");
   origin = $state("");
-  get saveReturnsToTask() {
-    return this.origin !== "";
-  }
-  acceptRequest(request: SettingsRequest, blocked: boolean) {
-    if (
-      blocked ||
-      !SETTINGS_SECTIONS.some((section) => section.id === request.section)
-    )
-      return false;
-    if (request.origin && !["voice", "file", "tts"].includes(request.origin))
-      return false;
-    this.connection = null;
-    this.open = false;
-    this.origin = request.origin;
-    if (request.connection)
-      this.openConnection(request.connection, request.origin);
-    else
-      this.openSettings(request.section as SettingsSectionID, request.origin);
-    return true;
-  }
   connection = $state<ConnectionManagerRequest | null>(null);
   private returnSection: SettingsSectionID = "general";
   private connectionOrigin: "catalog" | "task" = "catalog";
@@ -74,10 +59,10 @@ export class ShellNavigation {
 }
 // Reject before the parent stores a continuation; the manager rejects the same busy states.
 export function acceptConnectionClose(
-  editor: { saving: boolean; managedConnectionTesting: boolean },
+  editor: { saving: boolean },
   accept: () => void,
 ) {
-  if (editor.saving || editor.managedConnectionTesting) return false;
+  if (editor.saving) return false;
   accept();
   return true;
 }

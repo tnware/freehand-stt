@@ -23,7 +23,7 @@ func TestNativeOverlayExtendedStyleIsNonActivatingAndHiddenFromShell(t *testing.
 var overlayVisibleKinds = []OverlayKind{
 	OverlayRecording, OverlayRecordingSpeech, OverlayRecordingSilence, OverlayRecordingCountdown,
 	OverlayTranscribing, OverlayPostProcessing, OverlayReady,
-	OverlayCopyRequired, OverlayFailed, OverlayCancelling,
+	OverlayCopyRequired, OverlayFailed, OverlayCancelling, OverlayNotice,
 }
 
 func viewForKind(kind OverlayKind) overlayView {
@@ -160,17 +160,7 @@ func TestOverlayOptionsComposeWithDPIAlphaAndGlow(t *testing.T) {
 	}
 }
 
-func TestScaleForDPI(t *testing.T) {
-	cases := []struct {
-		value int32
-		dpi   uint32
-		want  int32
-	}{{360, 96, 360}, {360, 144, 540}, {64, 192, 128}, {20, 0, 20}}
-	for _, tc := range cases {
-		if got := scaleForDPI(tc.value, tc.dpi); got != tc.want {
-			t.Fatalf("scaleForDPI(%d, %d) = %d, want %d", tc.value, tc.dpi, got, tc.want)
-		}
-	}
+func TestDPIScale(t *testing.T) {
 	for dpi, want := range map[uint32]float64{0: 1, 96: 1, 144: 1.5, 192: 2} {
 		if got := dpiScale(dpi); math.Abs(got-want) > 1e-9 {
 			t.Fatalf("dpiScale(%d) = %v, want %v", dpi, got, want)
@@ -303,5 +293,22 @@ func TestColourHelpers(t *testing.T) {
 	}
 	if got := argbColor(0x336699, -2); got != 0x00336699 {
 		t.Fatalf("argbColor did not clamp a negative alpha: %#x", got)
+	}
+}
+
+func TestOverlayNamesEveryPhase(t *testing.T) {
+	seen := map[string]OverlayKind{}
+	for _, kind := range overlayVisibleKinds {
+		phase, _ := overlayPhaseText(viewForKind(kind))
+		// Recording is listening whether or not speech detection is on.
+		if other, exists := seen[phase]; phase == "" || (exists && kind != OverlayRecordingSpeech) {
+			t.Errorf("kind %d shows %q, also used by kind %d", kind, phase, other)
+		}
+		seen[phase] = kind
+	}
+	_, hold := overlayPhaseText(overlayView{Kind: OverlayRecording, RecordingMode: OverlayRecordingHold})
+	_, toggle := overlayPhaseText(overlayView{Kind: OverlayRecording, RecordingMode: OverlayRecordingToggle})
+	if hold == toggle {
+		t.Error("hold and toggle recordings give the same instruction")
 	}
 }

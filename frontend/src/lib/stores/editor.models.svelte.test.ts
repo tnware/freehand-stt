@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { CancellablePromise } from "@wailsio/runtime";
 import { Purpose } from "$bindings/savedconnection";
-import { ID } from "$bindings/modelprofile";
-import { PostProcessingPreset } from "$lib/state";
+import { ID as Backend } from "$bindings/compatibility";
+import { ID, type Profile } from "$bindings/modelprofile";
+import type { SaveSettingsRequest } from "$bindings/settings";
+import { PostProcessingPreset, type Settings } from "$lib/state";
 import { applyModel, modelOptions } from "$lib/utils/modelSettings";
 import {
   createEditor,
@@ -146,22 +148,21 @@ describe("remembered model settings", () => {
       PostProcessingPreset.PostProcessingPresetS1Mini,
     );
   });
-  it("forgets using the current connection identity and refuses dirty drafts", async () => {
+  it("forgets a model on the server it was chosen from, after saving edits", async () => {
     const bindings = serviceWithStatus(() => CancellablePromise.resolve(idle));
-    bindings.settings.SaveSettings = vi.fn(() =>
-      CancellablePromise.resolve(configured()),
+    bindings.settings.SaveSettings = vi.fn((request) =>
+      CancellablePromise.resolve({ ...configured(), ...request.settings }),
     );
     const { editor } = createEditor(bindings);
     editor.applySettingsSnapshot(configured());
     editor.draft!.language = "ja";
-    expect(await editor.forgetModel(Purpose.Cleanup)).toBe(false);
-    expect(bindings.settings.SaveSettings).not.toHaveBeenCalled();
-    editor.discardSettingsDraft();
     expect(await editor.forgetModel(Purpose.Cleanup)).toBe(true);
-    expect(
-      vi.mocked(bindings.settings.SaveSettings).mock.calls[0][0].forgetModel
-        ?.connectionID,
-    ).toBe("shared");
+    const [edits, forget] = vi
+      .mocked(bindings.settings.SaveSettings)
+      .mock.calls.map(([request]) => request);
+    expect(edits.settings.language).toBe("ja");
+    expect(edits.forgetModel).toBeUndefined();
+    expect(forget.forgetModel?.connectionID).toBe("shared");
   });
   it("saves edits from multiple models together without changing their connection", async () => {
     const bindings = serviceWithStatus(() => CancellablePromise.resolve(idle));
@@ -198,7 +199,7 @@ describe("remembered model settings", () => {
 });
 
 describe("speech quick settings", () => {
-  it("restores the chosen model's voice, preserves task speed and saves no unrelated draft or credentials", async () => {
+  it("restores the chosen model's voice, preserves task speed and saves no unrelated edits", async () => {
     const bindings = serviceWithStatus(() => CancellablePromise.resolve(idle));
     bindings.settings.SaveSettings = vi.fn((request) =>
       CancellablePromise.resolve({ ...configured(), ...request.settings }),
@@ -206,7 +207,6 @@ describe("speech quick settings", () => {
     const { editor } = createEditor(bindings);
     editor.applySettingsSnapshot(configured());
     editor.draft!.language = "ja";
-    editor.ttsAPIKey = "unsaved-secret";
     expect(
       await editor.updateQuickSettings(
         { textToSpeech: { model: " voice-model " } },
@@ -220,8 +220,6 @@ describe("speech quick settings", () => {
       settings.textToSpeech.speed,
     );
     expect(request.settings.language).toBe(settings.language);
-    expect(request.textToSpeechCredentialDraft).toBe("");
-    expect(request.clearTextToSpeechCredential).toBe(false);
     expect(
       await editor.updateQuickSettings(
         { textToSpeech: { voice: "voice-b", speed: 1.25 } },
@@ -261,3 +259,60 @@ describe("speech quick settings", () => {
     expect(editor.applied!.textToSpeech.voice).toBe("replacement");
   });
 });
+
+it("turns a feature on together with its model, keeping unfinished edits", async () => {
+  const SaveSettings = vi.fn(({ settings }: SaveSettingsRequest) =>
+    CancellablePromise.resolve({
+      ...settings,
+      revision: 2,
+    } as Settings),
+  );
+  const { editor } = createEditor(
+    serviceWithStatus(() => CancellablePromise.resolve(idle), {
+      settings: { SaveSettings },
+    }),
+  );
+  const start = configured();
+  start.postProcessing.enabled = false;
+  start.modelProfiles.postProcessing = [{ id: ID.S1Mini }] as Profile[];
+  editor.applySettingsSnapshot(start);
+  editor.draft!.overlaySizePercent = 130;
+  expect(await editor.setUpModel(Purpose.Cleanup, "tidy", ID.S1Mini)).toBe(
+    true,
+  );
+  expect(editor.applied).toMatchObject({
+    overlaySizePercent: 130,
+    postProcessing: {
+      enabled: true,
+      model: "tidy",
+      preset: PostProcessingPreset.PostProcessingPresetS1Mini,
+    },
+  });
+  expect(editor.dirty).toBe(false);
+});
+
+it.each([true, false])(
+  "a live model starts live dictation unless text was wanted at the end (%s)",
+  async (liveInsert) => {
+    const SaveSettings = vi.fn(({ settings }: SaveSettingsRequest) =>
+      CancellablePromise.resolve({ ...settings, revision: 2 } as Settings),
+    );
+    const { editor } = createEditor(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        settings: { SaveSettings },
+      }),
+    );
+    const start = configured();
+    const live = { id: ID.Nemotron35, capabilities: { realtime: true } };
+    start.modelProfiles.voiceTranscription = [live] as Profile[];
+    start.liveInsert = liveInsert;
+    start.voiceTranscription.compatibilityProfile = Backend.NeMoSpeechV1;
+    start.compatibilityProfiles.transcription = [
+      { id: Backend.NeMoSpeechV1, capabilities: { realtime: true } },
+    ] as Settings["compatibilityProfiles"]["transcription"];
+    start.savedConnections.selected!.voice = "shared";
+    editor.applySettingsSnapshot(start);
+    await editor.setUpModel(Purpose.Voice, "nemotron", ID.Nemotron35);
+    expect(editor.applied!.voiceTranscription.realtime).toBe(liveInsert);
+  },
+);

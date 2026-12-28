@@ -1,3 +1,5 @@
+import { Source, type Failure as Reported } from "$bindings/failure";
+
 /** What went wrong with a request, in terms of what the user can do about it. */
 export type FailureCause =
   | "credential"
@@ -10,9 +12,10 @@ export type FailureCause =
   | "timeout"
   | "unreadable"
   | "microphone"
+  | "vocabulary"
   | "other";
 
-export interface Failure {
+interface Failure {
   cause: FailureCause;
   /** One line for deciding what to do next. */
   text: string;
@@ -133,39 +136,36 @@ const LIVE_KINDS: Record<string, Pick<Failure, "cause" | "text">> = {
   },
 };
 
+type Report = { failure?: Reported; message?: string };
+
 /**
- * Turns a bounded backend failure ("http (401): …") into a sentence. Messages
- * the application already wrote for people pass through unchanged.
+ * Turns a classified failure into a sentence. A failure without a
+ * classification has a message already written for people.
  */
 export function explainFailure(
-  message: string | undefined,
+  { failure, message }: Report,
   fallback = "Something went wrong. Try again.",
 ): Failure {
-  const text = message?.trim() ?? "";
-  if (!text) return { cause: "other", text: fallback, detail: "" };
-  const microphone = /^Microphone: (.+)$/s.exec(text)?.[1];
-  if (microphone)
+  const detail = message?.trim() ?? "";
+  if (failure?.source === Source.Microphone)
     return {
       cause: "microphone",
       text: "The microphone stopped or is unavailable. Check that it is connected.",
-      detail: microphone,
+      detail,
     };
-  const live = /^Live transcription: (.+)$/s.exec(text)?.[1];
-  const detail = live ?? text;
-  const match = /^([a-z_]+)(?: \((\d{3})\))?: /.exec(detail);
-  if (match) {
-    const kind = match[1];
-    const known =
-      kind === "http" && match[2]
-        ? httpFailure(Number(match[2]))
-        : (live ? LIVE_KINDS[kind] : undefined) ?? KINDS[kind];
-    if (known) return { ...known, detail };
-  }
+  if (failure?.source === Source.Vocabulary)
+    return { cause: "vocabulary", text: detail || fallback, detail: "" };
+  const kind = failure?.kind ?? "";
+  const live = failure?.source === Source.Live;
+  const known = failure?.httpStatus
+    ? httpFailure(failure.httpStatus)
+    : ((live ? LIVE_KINDS[kind] : undefined) ?? KINDS[kind]);
+  if (known) return { ...known, detail };
   if (live)
     return {
       cause: "unreachable",
       text: "Live transcription stopped. Check that the server is running, accepts your key, and supports live transcription for this model.",
-      detail: live,
+      detail,
     };
-  return { cause: "other", text, detail: "" };
+  return { cause: "other", text: detail || fallback, detail: "" };
 }

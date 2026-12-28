@@ -9,9 +9,7 @@ import {
   type Settings,
 } from "$lib/state";
 import {
-  connectionCancelled,
   connectionDescription,
-  connectionStatusLabel,
   connectionSucceeded,
 } from "$lib/utils/connection";
 import { endpointLabel } from "$lib/utils/endpoint";
@@ -90,7 +88,7 @@ export function appReadiness(
   // A picked name still says more than how the server loads it.
   const modelLabel =
     serverLoadedModel && !endpoint.model.trim()
-      ? "Server-loaded model"
+      ? "The server’s own model"
       : compactModel(endpoint.model);
   const credentialConfigured =
     endpoint.authenticationMode === AuthenticationMode.AuthenticationModeNone ||
@@ -108,31 +106,31 @@ export function appReadiness(
   const allSteps: ReadinessStep[] = [
     {
       id: "server",
-      label: "Speech-to-text server",
+      label: "Server",
       summary: serverConfigured
         ? `${endpointLabel(endpoint.baseURL)} · ${modelLabel}`
         : selectedConnection?.name,
       detail: serverConfigured
         ? `${endpointLabel(endpoint.baseURL)} · ${modelLabel}`
         : selectedConnection
-          ? `${selectedConnection.name} · ${endpoint.baseURL.trim() ? "Choose a model to continue." : "Review this connection’s endpoint."}`
+          ? `${selectedConnection.name} · ${endpoint.baseURL.trim() ? "Choose a model to continue." : "Check this server’s address."}`
           : serverLoadedModel
-            ? "Add a server endpoint."
-            : "Add an endpoint and model.",
+            ? "Add a server."
+            : "Add a server and a model.",
       status: serverConfigured ? "complete" : "attention",
       blocking: !serverConfigured,
       settingsSection: voice ? "voice-transcription" : "server",
     },
     {
       id: "credential",
-      label: "Authentication",
+      label: "API key",
       detail:
         endpoint.authenticationMode ===
         AuthenticationMode.AuthenticationModeNone
-          ? "This endpoint does not require a credential."
+          ? "This server does not need one."
           : hasCredential
-            ? `API key stored in ${native.credentialStore}.`
-            : "Add the API key required by this endpoint.",
+            ? `Stored in ${native.credentialStore}.`
+            : "This server needs an API key.",
       status: credentialConfigured ? "complete" : "attention",
       blocking: !credentialConfigured,
       settingsSection: voice ? "voice-transcription" : "server",
@@ -169,18 +167,12 @@ export function appReadiness(
     },
     {
       id: "connection",
-      label: "Connection check",
+      label: "Server check",
       detail: connectionVerified
-        ? connection!.latencyMilliseconds > 0
-          ? `${connectionStatusLabel(connection!)} in ${connection!.latencyMilliseconds.toLocaleString()} ms. No model was invoked.`
-          : `${connectionStatusLabel(connection!)}. No model was invoked.`
+        ? "The server answered."
         : connection
-          ? connectionCancelled(connection)
-            ? connectionDescription(connection)
-            : `${connectionStatusLabel(connection)}. Review the server settings and try again.`
-          : initialSetup
-            ? "Run one metadata-only check before finishing setup."
-            : "Not checked during this session.",
+          ? connectionDescription(connection, settings.platform, hasCredential)
+          : "Not checked yet.",
       status: connectionVerified
         ? "complete"
         : connection
@@ -232,7 +224,7 @@ export function appReadiness(
       id: "credential",
       label: "Local transcription",
       detail:
-        "No speech-provider API key is needed. No automatic fallback to a saved server.",
+        "Nothing leaves this computer, and Freehand never switches to a server on its own.",
       status: "complete",
       blocking: false,
     };
@@ -282,7 +274,6 @@ export function appReadiness(
           probe: connection.probe,
           httpStatus: connection.httpStatus,
           errorKind: connection.errorKind,
-          modelPresence: connection.modelPresence,
         }
       : null,
   });

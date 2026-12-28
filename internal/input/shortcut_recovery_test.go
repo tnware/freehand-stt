@@ -28,7 +28,7 @@ func (g *conflictGlobals) Unregister(value string) error {
 
 func TestCaptureReplacementThroughServiceAfterStartupConflict(t *testing.T) {
 	globals := &conflictGlobals{active: map[string]bool{}}
-	controller := shortcut.New(globals, nil, func() {}, func() {})
+	controller := shortcut.New(globals, nil, shortcut.Actions{})
 	cfg := config.Default()
 	cfg.ToggleShortcut = "Ctrl+Shift+Space"
 	if err := controller.Start(cfg); err == nil {

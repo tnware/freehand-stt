@@ -164,15 +164,6 @@ func (s *Store) FinalizeProcessing(id uint64, raw string, outcome postprocess.Ou
 	return details
 }
 
-func (s *Store) UpdateDetails(id uint64, details HistoryRunDetails) {
-	if id == 0 {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.buffer.update(id, func(entry *HistoryEntry) { entry.Details = details })
-}
-
 func (s *Store) Finalize(id uint64, outcome HistoryOutcome, details HistoryRunDetails, completedAt time.Time, durationLimitReached bool) {
 	if id == 0 {
 		return

@@ -13,7 +13,10 @@ export function liveDictationPatch(on: true): {
   liveInsert: true;
   voiceTranscription: { realtime: true; captions: true };
 };
-export function liveDictationPatch(on: boolean): QuickSettingsPatch;
+export function liveDictationPatch(on: boolean): {
+  liveInsert?: true;
+  voiceTranscription: { realtime: boolean; captions?: true };
+};
 export function liveDictationPatch(on: boolean): QuickSettingsPatch {
   return on
     ? {
@@ -41,7 +44,7 @@ export function typingWhileSpeakingBlocked(settings: Settings): string {
     (voice.compatibilityProfile === Backend.LlamaCPP &&
       voice.modelProfile === ModelProfile.VoxtralRealtime);
   if (!typeable && typingServer && !voice.managedInstanceID)
-    return "Typing as you speak needs Nemotron 3.5 on NeMo-Speech.cpp or Voxtral Mini Realtime on llama.cpp. If this server runs one of them, choose it under Model profile on the Transcription page.";
+    return "Typing as you speak needs Nemotron 3.5 on NeMo-Speech.cpp or Voxtral Mini Realtime on llama.cpp. If this server runs one of them, choose it as the model type on the Transcription page.";
   if (!typeable)
     return voice.managedInstanceID
       ? "This model gives its text when you stop. Nemotron 3.5 Streaming can type as you speak."
@@ -69,7 +72,7 @@ export function liveDictationBlocked(settings: Settings): string {
   if (voice.managedInstanceID)
     return "This model gives its text when you stop. Nemotron 3.5 Streaming shows words as you speak.";
   return server?.capabilities.realtime
-    ? "Needs a model that works while you speak. If yours does, choose it under Model profile."
+    ? "Needs a model that works while you speak. If yours does, choose it as the model type."
     : `This server’s type is ${serverType(settings)}, which has no live dictation. If it runs NeMo-Speech.cpp, llama.cpp or vLLM, edit the server and choose that type.`;
 }
 

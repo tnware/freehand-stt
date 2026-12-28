@@ -50,6 +50,8 @@ func TestOverlayForStatus(t *testing.T) {
 		{"ready", dictation.Status{State: dictation.Ready}, nativeoverlay.OverlayReady},
 		{"cancelling", dictation.Status{State: dictation.Cancelling}, nativeoverlay.OverlayCancelling},
 		{"ordinary failure", dictation.Status{State: dictation.Failed}, nativeoverlay.OverlayFailed},
+		{"nothing heard", dictation.Status{State: dictation.Idle, Outcome: dictation.NothingHeard}, nativeoverlay.OverlayNotice},
+		{"last dictation copied after a failure", dictation.Status{State: dictation.Failed, Outcome: dictation.CopiedLast}, nativeoverlay.OverlayNotice},
 		{"copy required", dictation.Status{State: dictation.Failed, CanCopy: true}, nativeoverlay.OverlayCopyRequired},
 	}
 	for _, test := range cases {
@@ -57,6 +59,17 @@ func TestOverlayForStatus(t *testing.T) {
 			got := overlayForStatus(test.status)
 			if got.Kind != test.kind {
 				t.Fatalf("overlay kind = %v, want %v", got.Kind, test.kind)
+			}
+			// Every ending that is not plain success explains itself.
+			switch got.Kind {
+			case nativeoverlay.OverlayNotice, nativeoverlay.OverlayCopyRequired, nativeoverlay.OverlayFailed:
+				if outcomeDetail(test.status) == "" {
+					t.Fatal("the ending is not explained")
+				}
+			default:
+				if outcomeDetail(test.status) != "" {
+					t.Fatal("ordinary progress claims to have ended")
+				}
 			}
 		})
 	}

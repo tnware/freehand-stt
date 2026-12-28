@@ -34,10 +34,10 @@ const maxPendingCredentials = 128
 
 var purposes = []string{"stt", "cleanup", "speech", "voice"}
 
-func (s *Store) STTCredentials() credential.Store     { return &credentialView{s, "stt"} }
-func (s *Store) CleanupCredentials() credential.Store { return &credentialView{s, "cleanup"} }
-func (s *Store) VoiceCredentials() credential.Store   { return &credentialView{s, "voice"} }
-func (s *Store) SpeechCredentials() credential.Store  { return &credentialView{s, "speech"} }
+func (s *Store) STTCredentials() credential.Reader     { return &credentialView{s, "stt"} }
+func (s *Store) CleanupCredentials() credential.Reader { return &credentialView{s, "cleanup"} }
+func (s *Store) VoiceCredentials() credential.Reader   { return &credentialView{s, "voice"} }
+func (s *Store) SpeechCredentials() credential.Reader  { return &credentialView{s, "speech"} }
 
 type credentialView struct {
 	s       *Store
@@ -57,32 +57,6 @@ func (v *credentialView) Get() (string, error) {
 	return v.s.vault.Get(account)
 }
 func (v *credentialView) Configured() bool { _, err := v.Get(); return err == nil }
-func (v *credentialView) Set(value string) error {
-	if value == "" || len(value) > 16*1024 {
-		return errors.New("invalid credential length")
-	}
-	s := v.s
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.pending == nil || s.db == nil || s.closed {
-		return errors.New("credential change requires a settings transaction")
-	}
-	if s.connections.selected[savedconnection.Purpose(v.purpose)] == "" {
-		return errors.New("credential change requires a selected connection")
-	}
-	state := s.connections
-	if s.pendingConnections != nil {
-		state = *s.pendingConnections
-	}
-	if c := state.entries[state.selected[savedconnection.Purpose(v.purpose)]]; c.Details.ManagedInstanceID != "" {
-		return errors.New("managed connections reject credential drafts")
-	}
-	account, err := s.stageCredential(v.purpose, value)
-	if err == nil {
-		s.setPendingCredential(v.purpose, account)
-	}
-	return err
-}
 
 // stageCredential is called with the store mutex held. It creates a fresh account,
 // with durable cleanup intent, so failed saves cannot overwrite a committed key.
@@ -111,16 +85,7 @@ func (s *Store) stageCredential(purpose, value string) (string, error) {
 	return account, nil
 }
 
-func (v *credentialView) Delete() error {
-	s := v.s
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.pending == nil {
-		return errors.New("credential change requires a settings transaction")
-	}
-	s.setPendingCredential(v.purpose, "")
-	return nil
-}
+// BeginCredentialChanges opens the transaction every settings save runs in.
 func (s *Store) BeginCredentialChanges() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -218,18 +183,4 @@ func connectionAccount(account string) bool {
 		}
 	}
 	return false
-}
-
-// Task credential views publish a coherent reference for every active use.
-func (s *Store) setPendingCredential(purpose, account string) {
-	s.pending[purpose] = account
-	id := s.connections.selected[savedconnection.Purpose(purpose)]
-	if id == "" {
-		return
-	}
-	for p, selected := range s.connections.selected {
-		if selected == id {
-			s.pending[string(p)] = account
-		}
-	}
 }

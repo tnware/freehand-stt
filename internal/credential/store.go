@@ -8,12 +8,12 @@ const service = "Freehand"
 
 var ErrNotFound = errors.New("credential not found")
 
-type Store interface {
+// Reader is one task's stored key. Keys change only with the server they belong to.
+type Reader interface {
 	Get() (string, error)
-	Set(string) error
-	Delete() error
 	Configured() bool
 }
+
 type Keyring struct{ Account string }
 
 func (k Keyring) Get() (string, error) {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CancellablePromise } from "@wailsio/runtime";
 import { ID } from "$bindings/compatibility";
+import { ID as ModelType } from "$bindings/modelprofile";
 import { Action, Purpose, type Change } from "$bindings/savedconnection";
 import {
   AuthenticationMode,
@@ -14,11 +15,7 @@ import {
   serviceWithStatus,
   settings,
 } from "./session-fixtures";
-import {
-  ServerSetup,
-  serverAddresses,
-  serverProblem,
-} from "./server-setup.svelte";
+import { ServerSetup, serverAddresses } from "./server-setup.svelte";
 
 const answer = (extra: Partial<ConnectionResult> = {}): ConnectionResult =>
   ({
@@ -39,10 +36,12 @@ function prepare(purpose = Purpose.Voice, answers = [answer()]) {
   applied.savedConnections = { entries: [], selected: {} };
   const editor = {
     applied,
+    checks: { record: vi.fn() },
     probeServer: vi.fn(async (..._: unknown[]) => answers.shift() ?? missing),
     changeConnection: vi.fn(async (..._: unknown[]) => true),
     reuseConnection: vi.fn(async (..._: unknown[]) => true),
-    updateQuickSettings: vi.fn(async (..._: unknown[]) => true),
+    modelTypesFor: vi.fn(async (..._: unknown[]): Promise<unknown[]> => []),
+    setUpModel: vi.fn(async (..._: unknown[]) => true),
   };
   const setup = new ServerSetup(editor as never, () => purpose);
   return { editor, setup };
@@ -72,12 +71,38 @@ describe("connecting a server", () => {
       }),
       "key",
     );
-    expect(editor.updateQuickSettings).toHaveBeenCalledWith(
-      { voiceTranscription: { model: "whisper-1" } },
-      "voice-transcription",
+    expect(editor.setUpModel).toHaveBeenCalledWith(
+      Purpose.Voice,
+      "whisper-1",
+      null,
     );
     expect(editor.reuseConnection).toHaveBeenCalledWith(Purpose.Transcription);
     expect(setup.apiKey).toBe("");
+  });
+
+  it("keeps every answer when its page goes away after the first save", async () => {
+    const { editor, setup } = prepare(Purpose.Voice, [
+      answer({ modelIDs: ["speech-model"] }),
+    ]);
+    editor.modelTypesFor.mockResolvedValue([
+      { id: ModelType.Generic },
+      { id: ModelType.Nemotron35 },
+    ]);
+    editor.changeConnection.mockImplementation(async () => {
+      setup.clear();
+      return true;
+    });
+    setup.address = "https://speech.example/v1";
+    await setup.connect();
+    setup.type = ModelType.Nemotron35;
+    expect(await setup.finish()).toBe(true);
+    expect(editor.setUpModel).toHaveBeenCalledWith(
+      Purpose.Voice,
+      "speech-model",
+      ModelType.Nemotron35,
+    );
+    expect(editor.reuseConnection).toHaveBeenCalledWith(Purpose.Transcription);
+    expect(editor.checks.record).toHaveBeenCalled();
   });
 
   it("can save a server that nothing uses yet", async () => {
@@ -92,13 +117,13 @@ describe("connecting a server", () => {
     const change = editor.changeConnection.mock.calls[0][0] as Change;
     expect(change.activateFor).toBeUndefined();
     expect(change.uses).toContain(Purpose.Voice);
-    expect(editor.updateQuickSettings).not.toHaveBeenCalled();
+    expect(editor.setUpModel).not.toHaveBeenCalled();
     expect(editor.reuseConnection).not.toHaveBeenCalled();
   });
 
   it("does not add the server twice when only its model failed to save", async () => {
     const { editor, setup } = prepare();
-    editor.updateQuickSettings.mockResolvedValueOnce(false);
+    editor.setUpModel.mockResolvedValueOnce(false);
     setup.address = "https://speech.example/v1";
     await setup.connect();
     setup.model = "other";
@@ -133,7 +158,6 @@ describe("connecting a server", () => {
     expect(setup.error).toBe("This server needs an API key.");
     // A refusal is an answer; no other address is tried with it.
     expect(editor.probeServer).toHaveBeenCalledTimes(1);
-    expect(serverProblem(refused, true)).toContain("did not accept");
   });
 
   it("needs permission before sending anything unencrypted over a network", async () => {
@@ -145,17 +169,32 @@ describe("connecting a server", () => {
     expect(await setup.connect()).toBe(true);
   });
 
-  it("turns cleanup on with its model", async () => {
-    const { editor, setup } = prepare(Purpose.Cleanup);
-    setup.address = "https://speech.example/v1";
+  it("asks which model it is when Freehand knows several, and never guesses", async () => {
+    const { editor, setup } = prepare(Purpose.Voice, [
+      answer({ modelIDs: ["nemotron-3.5"] }),
+    ]);
+    editor.modelTypesFor.mockResolvedValue([
+      { id: ModelType.Generic },
+      { id: ModelType.Nemotron35 },
+    ]);
+    setup.address = "http://127.0.0.1:8080";
+    setup.profile = ID.NeMoSpeechV1;
     await setup.connect();
-    setup.model = "other";
-    await setup.finish();
-    expect(editor.updateQuickSettings).toHaveBeenCalledWith(
-      { postProcessing: { model: "other", enabled: true } },
-      "processing-model",
+    expect(editor.modelTypesFor).toHaveBeenCalledWith(
+      ID.NeMoSpeechV1,
+      Purpose.Voice,
     );
-    expect(editor.reuseConnection).not.toHaveBeenCalled();
+    expect(setup.model).toBe("nemotron-3.5");
+    expect(setup.complete).toBe(false);
+    expect(await setup.finish()).toBe(false);
+
+    setup.type = ModelType.Nemotron35;
+    expect(await setup.finish()).toBe(true);
+    expect(editor.setUpModel).toHaveBeenCalledWith(
+      Purpose.Voice,
+      "nemotron-3.5",
+      ModelType.Nemotron35,
+    );
   });
 
   it("only guesses at an address without a path", () => {
@@ -171,28 +210,27 @@ describe("connecting a server", () => {
 });
 
 describe("checking a server nobody has saved", () => {
-  it("never falls back to a stored cleanup key", async () => {
-    const TestConnection = vi.fn(async (_: unknown) => answer());
-    const TestPostProcessingConnection = vi.fn(async (_: unknown) => answer());
+  it("sends only the address and key typed for it", async () => {
+    const TestServer = vi.fn((_: unknown) =>
+      CancellablePromise.resolve(answer()),
+    );
     const { editor } = createEditor(
       serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        connection: { TestConnection, TestPostProcessingConnection },
-      } as never),
+        connection: { TestServer },
+      }),
     );
     const details = {
-      ...settings.savedConnections.entries?.[0]?.details,
       baseURL: "https://new.example/v1",
       compatibilityProfile: ID.Generic,
       allowInsecureHTTP: false,
-    } as never;
-    await editor.probeServer(Purpose.Cleanup, details, "");
-    expect(TestPostProcessingConnection).not.toHaveBeenCalled();
-    expect(TestConnection.mock.calls[0][0]).toMatchObject({
-      authenticationMode: AuthenticationMode.AuthenticationModeNone,
-      credentialDraft: "",
-    });
+      authenticationMode: AuthenticationMode.AuthenticationModeAPIKey,
+      healthPath: "",
+      headers: {},
+    };
     await editor.probeServer(Purpose.Cleanup, details, "typed");
-    expect(TestPostProcessingConnection.mock.calls[0][0]).toMatchObject({
+    expect(TestServer).toHaveBeenCalledExactlyOnceWith({
+      purpose: Purpose.Cleanup,
+      details,
       credentialDraft: "typed",
     });
   });

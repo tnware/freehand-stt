@@ -59,6 +59,7 @@ export function completedLabel(completedAt: string, now = new Date()): string {
 export function needsAttention(entry: HistoryEntry): boolean {
   return (
     entry.outcome === HistoryOutcome.HistoryFailed ||
-    entry.outcome === HistoryOutcome.HistoryCopyRequired
+    entry.outcome === HistoryOutcome.HistoryCopyRequired ||
+    entry.outcome === HistoryOutcome.HistoryPartlyTyped
   );
 }

@@ -14,38 +14,39 @@ destination is still safe. Manual-copy mode leaves it ready to copy.
 
 ## Choose a model and backend
 
-| Model profile | Qualified backend | Live recognition controls |
+| Model type | Qualified backend | Live recognition controls |
 | --- | --- | --- |
 | [Nemotron 3.5 ASR streaming](../../models/nemotron/) | [NeMo-Speech.cpp v0.4.0](../../backends/nemo-speech/) | Automatic/explicit language; shared vocabulary and strength |
 | [Qwen3-ASR](../../models/qwen3-asr/) | [vLLM v0.28.0](../../backends/vllm/) | Automatic language detection |
 | [Voxtral Mini Realtime](../../models/voxtral-realtime/) | [llama.cpp b13171](../../backends/llama-cpp/) or [vLLM v0.28.0](../../backends/vllm/) | Automatic language detection |
 
 For local setup on Windows or macOS, [install Nemotron or Voxtral](../local-runtime/).
-For a server you manage elsewhere, follow the chosen model's guide. Select its
-explicit model profile; a compatible URL or model name alone does not enable live mode.
+For a server you manage elsewhere, follow the chosen model's guide. Choose its
+model type; a compatible URL or model name alone does not enable live mode.
 
 ## Enable live mode
 
 <Steps>
 
-1. **Open Voice transcription → Transcription** and select the connection and loaded model.
-2. **Select the model profile.** Local models set it for you.
-3. **Turn on Live dictation.** This one switch shows your words in Freehand and on
+1. **Open Voice transcription → Transcription** and choose a server or local model.
+2. **Choose the model type** if you added the server yourself. Local models set it for
+   you. Choosing a live model while you set up a server turns live dictation on.
+3. **Check Live dictation.** This one switch shows your words in Freehand and on
    the overlay, and types them as you speak. If it is unavailable, the page says why.
 4. **Read the two lines under the switch.** They say what happens in your app and
    on the overlay. **Change** opens the page for each.
-5. **Choose Save**, then focus the destination and start with your recording shortcut.
+5. **Focus the destination** and start with your recording shortcut.
 
 </Steps>
 
-Language and vocabulary controls follow the model profile. Unavailable completed
-controls remain saved. Edit shared terms under **Settings → Vocabulary** or
+Language and vocabulary controls follow the model type. Unavailable completed
+controls remain saved. Edit shared terms on
 Voice's **Vocabulary** page.
 
 ## Type words as you speak
 
-Turning on **Live dictation** also turns this on, and so does setting up a local
-Nemotron or Voxtral model. Upgrading does not change your saved choices. Voice's
+Turning on **Live dictation** also turns this on, and so does setting up
+Nemotron or Voxtral, unless you had chosen **When I stop**. Upgrading does not change your saved choices. Voice's
 **Text delivery** page has the three choices:
 
 | Choice | What happens |
@@ -55,7 +56,7 @@ Nemotron or Voxtral model. Upgrading does not change your saved choices. Voice's
 | **Copy myself** | Nothing is typed. The text waits in Freehand for you to copy. |
 
 **As you speak** needs Nemotron 3.5 on NeMo-Speech.cpp or Voxtral Mini Realtime on
-llama.cpp, with transcript cleanup off. Save before starting a recording.
+llama.cpp, with transcript cleanup off.
 
 Words are typed as the model recognizes them, and closing punctuation follows when you
 stop. Freehand only adds text; it never deletes or rewrites what it typed. If the
@@ -100,7 +101,8 @@ inserted. Cleanup and optional history always use finalized text. Freehand does 
 :::
 
 Live mode uses your toggle/hold shortcut and duration limit. Voxtral on llama.cpp
-stops after 10 minutes at most. Silence trimming,
+stops after 10 minutes at most. Other live models can use a limit of up to an
+hour. Silence trimming,
 checkpoints, and automatic stop are bypassed. Keep the destination focused until
 final delivery; [safe insertion rules](../privacy-and-safety/#safe-text-insertion)
 still apply.

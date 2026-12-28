@@ -40,11 +40,13 @@
     connectionCheckDisabled = false,
     microphone = "System default",
     toggleShortcut = "",
+    maxSeconds = 0,
     onToggle,
     onCancel,
     onOpenSettings,
     onOpenOptions,
     onOpenMicrophone = onOpenSettings,
+    onOpenVocabulary = onOpenSettings,
     optionsDisabled = false,
     showSettings = true,
     stage = false,
@@ -58,11 +60,14 @@
     connectionCheckDisabled?: boolean;
     microphone?: string;
     toggleShortcut?: string;
+    /** Recording stops by itself after this long. */
+    maxSeconds?: number;
     onToggle: () => Promise<void>;
     onCancel: () => Promise<void>;
     onOpenSettings: () => void;
     onOpenOptions: () => void;
     onOpenMicrophone?: () => void;
+    onOpenVocabulary?: () => void;
     optionsDisabled?: boolean;
     showSettings?: boolean;
     /** Fill the page as its one focal area while there is no transcript. */
@@ -73,7 +78,15 @@
   const recording = $derived(status.state === State.Recording);
   const failed = $derived(isFailure(status));
   const failure = $derived(
-    explainFailure(status.message, "The recording could not be transcribed."),
+    explainFailure(status, "The recording could not be transcribed."),
+  );
+  /** Where the failure can be put right. */
+  const fix = $derived(
+    failure.cause === "microphone"
+      ? { label: "Microphone settings", open: onOpenMicrophone }
+      : failure.cause === "vocabulary"
+        ? { label: "Open Vocabulary", open: onOpenVocabulary }
+        : { label: "Transcription settings", open: onOpenSettings },
   );
   const note = $derived(emptyOutcomeNote(status));
   const inactive = $derived(
@@ -100,10 +113,10 @@
   const checkpoint = $derived(
     status.segmentNumber &&
       status.segmentPhase === SegmentPhase.SegmentTranscribing
-      ? `Transcribing segment ${status.segmentNumber}`
+      ? `Transcribing part ${status.segmentNumber}`
       : status.segmentNumber &&
           status.segmentPhase === SegmentPhase.SegmentCompleted
-        ? `Segment ${status.segmentNumber} transcribed`
+        ? `Part ${status.segmentNumber} transcribed`
         : "",
   );
   async function run(action: () => Promise<void>) {
@@ -144,7 +157,10 @@
         {#if recording || (!inactive && captureClock.seconds > 0)}<span
             class="transport-clock"
             aria-label="Capture duration">{clock}</span
-          >{/if}
+          >{#if recording && maxSeconds}<span
+              title="The longest recording you allow, under Microphone"
+              >of {clockLabel(maxSeconds)}</span
+            >{/if}{/if}
         {#if recording && status.autoStopState === AutoStopState.AutoStopCountdown}
           <span>Silence detected. Speak again to keep recording.</span>
         {:else if recording && checkpoint}<span>{checkpoint}</span>
@@ -176,7 +192,7 @@
               type="button"
               class="text-accent-text hover:underline disabled:opacity-50"
               disabled={connectionCheckDisabled || availability.busy}
-              onclick={onCheckConnection}>Check connection</button
+              onclick={onCheckConnection}>Check server</button
             >{:else if availability?.action === "runtime"}<button
               type="button"
               class="text-accent-text hover:underline"
@@ -194,7 +210,6 @@
         {#if recording}
           <div class="min-w-0 flex-1">
             <Waveform
-              active
               quiet={status.vadState === VADState.VADSilence}
               history={levels.history}
             />
@@ -217,14 +232,10 @@
               title={label}
               label="Dictation error details"
               message={failure.detail}
-              actionLabel={failure.cause === "microphone"
-                ? "Microphone settings"
-                : "Transcription settings"}
-              onAction={failure.cause === "microphone"
-                ? onOpenMicrophone
-                : onOpenSettings}
-            />{:else}<Button variant="ghost" size="sm" onclick={onOpenSettings}
-              >Transcription settings</Button
+              actionLabel={fix.label}
+              onAction={fix.open}
+            />{:else}<Button variant="ghost" size="sm" onclick={fix.open}
+              >{fix.label}</Button
             >{/if}
         {/if}
         {#if status.canCancel}

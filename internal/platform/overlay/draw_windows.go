@@ -364,38 +364,6 @@ func drawDetailedOverlay(graphics uintptr, view overlayView, geometry overlayGeo
 	}, argbColor(view.AccentSoft, 0.7), stringAlignmentFar, stringAlignmentCenter)
 }
 
-func overlayPhaseText(view overlayView) (string, string) {
-	switch view.Kind {
-	case OverlayRecordingSpeech:
-		return "Listening", recordingInstruction(view.RecordingMode)
-	case OverlayRecordingSilence:
-		return "Silence detected", recordingInstruction(view.RecordingMode)
-	case OverlayRecordingCountdown:
-		return "Silence countdown", "Speak to keep recording"
-	case OverlayTranscribing:
-		return "Transcribing", "Turning speech into text"
-	case OverlayPostProcessing:
-		return "Cleaning up", "Applying your processing profile"
-	case OverlayReady:
-		return "Ready", "Transcript delivered"
-	case OverlayCopyRequired:
-		return "Copy required", "Open Freehand to copy the transcript"
-	case OverlayFailed:
-		return "Something went wrong", "Open Freehand for details"
-	case OverlayCancelling:
-		return "Cancelling", "Discarding this dictation"
-	default:
-		return "Listening", recordingInstruction(view.RecordingMode)
-	}
-}
-
-func recordingInstruction(mode OverlayRecordingMode) string {
-	if mode == OverlayRecordingHold {
-		return "Release the shortcut to finish"
-	}
-	return "Use the shortcut again to finish"
-}
-
 func formatOverlayElapsed(view overlayView, now time.Time) string {
 	if view.StartedAt.IsZero() || now.Before(view.StartedAt) {
 		return "0:00 elapsed"
@@ -410,11 +378,7 @@ func formatOverlayElapsed(view overlayView, now time.Time) string {
 func drawCaptionOverlay(graphics uintptr, view overlayView, geometry overlayGeometry, font func(float64, int) uintptr) {
 	scale := geometry.scale
 	left, top := geometry.pillX+16*scale, geometry.pillY
-	label := "Live"
-	if view.Kind == OverlayTranscribing {
-		label = "Finishing"
-	}
-	gpDrawText(graphics, label, font(11*scale, fontStyleBold), gpRectF{X: float32(left), Y: float32(top), Width: float32(62 * scale), Height: float32(geometry.pillHeight)}, argbColor(view.AccentSoft, 0.65), stringAlignmentNear, stringAlignmentCenter)
+	gpDrawText(graphics, overlayCaptionLabel(view.Kind), font(11*scale, fontStyleBold), gpRectF{X: float32(left), Y: float32(top), Width: float32(62 * scale), Height: float32(geometry.pillHeight)}, argbColor(view.AccentSoft, 0.65), stringAlignmentNear, stringAlignmentCenter)
 	width := geometry.pillWidth - 100*scale
 	gpDrawSingleLineText(graphics, view.Caption, font(16*scale, fontStyleRegular), gpRectF{X: float32(left + 68*scale), Y: float32(top), Width: float32(width), Height: float32(geometry.pillHeight)}, argbColor(view.AccentSoft, 1), stringAlignmentNear, stringAlignmentCenter)
 }

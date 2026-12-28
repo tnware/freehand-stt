@@ -31,7 +31,7 @@ get along, so we shut typescript up by casting `value` to `never`.
       data-slot="slider-track"
       data-orientation={orientation}
       class={cn(
-        "relative grow overflow-hidden rounded-full bg-muted data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5",
+        "relative grow overflow-hidden rounded-full bg-input data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5",
       )}
     >
       <SliderPrimitive.Range

@@ -15,8 +15,7 @@ func TestSaveSettingsFieldErrorPreservesAppliedSettings(t *testing.T) {
 		name, field string
 		mutate      func(*config.Settings)
 	}{
-		{"single recording limit", "maxDurationSeconds", func(s *config.Settings) { s.MaxDurationSeconds = 263 }},
-		{"split recording limit", "maxDurationSeconds", func(s *config.Settings) { s.SilenceSplitting = true; s.MaxDurationSeconds = 3601 }},
+		{"recording limit", "maxDurationSeconds", func(s *config.Settings) { s.MaxDurationSeconds = 3601 }},
 		{"transcription timeout", "transcriptionTimeoutSeconds", func(s *config.Settings) { s.TranscriptionTimeoutSeconds = 0 }},
 		{"cleanup timeout", "postProcessing.timeoutSeconds", func(s *config.Settings) { s.PostProcessing.TimeoutSeconds = 3601 }},
 		{"speech speed", "textToSpeech.speed", func(s *config.Settings) { s.TextToSpeech.Speed = 5 }},
@@ -27,7 +26,7 @@ func TestSaveSettingsFieldErrorPreservesAppliedSettings(t *testing.T) {
 			applied := config.Default()
 			applied.MaxDurationSeconds = 125
 			applied.ToggleShortcut = "Ctrl+Alt+A"
-			if _, err := service.SaveSettings(request(applied, "")); err != nil {
+			if _, err := service.SaveSettings(request(applied)); err != nil {
 				t.Fatal(err)
 			}
 			before := service.GetSettings()
@@ -38,9 +37,7 @@ func TestSaveSettingsFieldErrorPreservesAppliedSettings(t *testing.T) {
 			next.StartWithWindows = true
 			next.ToggleShortcut = "Ctrl+Alt+B"
 			tc.mutate(&next)
-			rejected := request(next, "rejected-secret")
-			rejected.PostProcessingCredentialDraft = "rejected-processing-secret"
-			_, err := service.SaveSettings(rejected)
+			_, err := service.SaveSettings(request(next))
 			var fieldErr *config.FieldError
 			if !errors.As(err, &fieldErr) || fieldErr.Field != tc.field {
 				t.Fatalf("SaveSettings error = %T %v, want field %s", err, err, tc.field)
@@ -58,7 +55,9 @@ func TestSaveSettingsFieldErrorPreservesAppliedSettings(t *testing.T) {
 			if !reflect.DeepEqual(wire, want) || strings.Contains(string(data), "rejected-") {
 				t.Fatalf("unsafe validation cause JSON = %s", data)
 			}
-			if !reflect.DeepEqual(service.GetSettings(), before) || !reflect.DeepEqual(service.current(), applied) {
+			after := service.GetSettings()
+			after.Revision = before.Revision
+			if !reflect.DeepEqual(after, before) || !reflect.DeepEqual(service.current(), applied) {
 				t.Fatal("rejection changed applied settings")
 			}
 			if len(*log) != 0 || startup.on || keys.value != "old-secret" || published {

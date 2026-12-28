@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/diagnostics"
+	"github.com/tnware/freehand-stt/internal/failure"
 )
 
 func (s *Service) monitor(ctx context.Context, generation uint64) {
@@ -29,7 +30,7 @@ func (s *Service) monitor(ctx context.Context, generation uint64) {
 			}
 			position, duration, done := s.player.Position()
 			if done {
-				s.finishLocked(generation, Completed, "Playback complete", "")
+				s.finishLocked(generation, Completed, "Playback complete", failure.Failure{})
 				s.control.Unlock()
 				s.logger.Info("speech playback completed", "generation", generation, "duration_ms", time.Since(started).Milliseconds(), "outcome", "played")
 				return
@@ -169,7 +170,7 @@ func (s *Service) Restart() error {
 	status := previous
 	status.Generation = generation
 	status.PositionMilliseconds, status.DurationMilliseconds, _ = s.player.Position()
-	status.Phase, status.Message, status.ErrorKind = Playing, "Playing transcript", ""
+	status.Phase, status.Message, status.Failure = Playing, "Playing transcript", failure.Failure{}
 	if playErr != nil {
 		status.Phase, status.Message = Paused, "Playback paused"
 	}
@@ -209,7 +210,7 @@ func (s *Service) Stop() error {
 	}
 	_ = s.player.Unload()
 	if active {
-		s.finishLocked(generation, Cancelled, "Speech playback stopped", "")
+		s.finishLocked(generation, Cancelled, "Speech playback stopped", failure.Failure{})
 	}
 	return nil
 }

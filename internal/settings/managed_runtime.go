@@ -14,7 +14,7 @@ import (
 )
 
 // ErrManagedUnavailable distinguishes runtime admission from credential failure.
-var ErrManagedUnavailable = errors.New("managed runtime is unavailable; start or repair the selected instance")
+var ErrManagedUnavailable = errors.New("the local model is not running; start it under Local models")
 
 func WithManagedRuntimes(resolve func(managedruntime.Instance, compatibility.Role) (managedruntime.ResolvedEndpoint, error), apply func([]managedruntime.Instance)) Option {
 	return func(s *Service) { s.managedResolve = resolve; s.managedChanged = apply }
@@ -54,7 +54,7 @@ func SaveManagedInstances(s *Service, instances []managedruntime.Instance) error
 	}
 	if s.closed.Load() || s.configuration.RecoveryRequired {
 		s.saveMu.Unlock()
-		return errors.New("settings are unavailable; recover settings before changing runtimes")
+		return errors.New("settings are unavailable; recover settings before changing local models")
 	}
 	old := s.current()
 	next := old
@@ -226,6 +226,7 @@ func (s *Service) managedCleanup(v config.Settings) (config.Settings, error) {
 	p.Preset = config.PostProcessingPreset(e.Contract.ModelProfile)
 	return v, nil
 }
+
 // managedSpeech also returns the endpoint, whose Voice names what to send.
 func (s *Service) managedSpeech(v config.Settings) (config.Settings, managedruntime.ResolvedEndpoint, error) {
 	p := &v.TextToSpeech
@@ -286,7 +287,7 @@ func (r *connectionResolver) ResolveSavedConnection(id string) (savedconnection.
 		ResolveSavedConnection(string) (savedconnection.Connection, string, error)
 	})
 	if !ok {
-		return savedconnection.Connection{}, "", errors.New("saved connections are unavailable")
+		return savedconnection.Connection{}, "", errors.New("saved servers are unavailable")
 	}
 	c, key, err := store.ResolveSavedConnection(id)
 	if err != nil {

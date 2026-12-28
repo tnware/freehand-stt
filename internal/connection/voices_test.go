@@ -23,11 +23,10 @@ func TestVoiceDiscoveryCapturesSavedConnectionAndCredential(t *testing.T) {
 	}))
 	defer server.Close()
 	source := &savedSourceFake{connection: savedconnection.Connection{ID: "saved", Uses: []savedconnection.Purpose{savedconnection.Speech}, Details: savedconnection.Details{BaseURL: server.URL + "/v1", CompatibilityProfile: compatibility.KokoroFastAPI, AuthenticationMode: config.AuthenticationModeAPIKey}}, key: "saved-key"}
-	active := &keyFake{value: "unrelated-key"}
-	service := NewService(active, active, active, inference.NewWithHTTPClient(server.Client()), nil, source)
+	service := NewService(inference.NewWithHTTPClient(server.Client()), source, nil)
 	request := VoiceListRequest{ConnectionID: "saved", Model: "kokoro"}
 	result := service.ListSpeechVoices(request)
-	if result.ErrorKind != "" || len(result.Voices) != 1 || calls != 1 || active.reads != 0 {
+	if result.ErrorKind != "" || len(result.Voices) != 1 || calls != 1 {
 		t.Fatal(result)
 	}
 	source.err = credential.ErrNotFound

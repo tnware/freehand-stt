@@ -18,7 +18,6 @@
   import { explainFailure } from "$lib/utils/failure";
   import { CopyFeedback } from "$lib/utils/copyFeedback.svelte";
   import { runtimePresentation } from "$lib/utils/managedRuntime";
-  import { appReadiness } from "$lib/utils/readiness";
   import BrandMark from "$lib/components/shell/BrandMark.svelte";
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
   import ShortcutKeys from "$lib/components/common/ShortcutKeys.svelte";
@@ -45,6 +44,12 @@
       "HideTrayPopover" | "OpenMain" | "OpenSettings"
     >;
   } = $props();
+  let now = $state(Date.now());
+  $effect(() => {
+    if (!blocked?.busy) return;
+    const timer = setInterval(() => (now = Date.now()), 1_000);
+    return () => clearInterval(timer);
+  });
   let loading = $state(true),
     cancelling = $state(false),
     copying = $state(false);
@@ -88,29 +93,15 @@
           runtime?.instance.model ||
           "No local model selected"
       : settings?.voiceTranscription.model ||
-          (serverLoaded ? "Server-loaded model" : "No model selected"),
+          (serverLoaded ? "The server’s own model" : "No model selected"),
   );
-  const readiness = $derived(
-    settings
-      ? appReadiness(
-          settings,
-          session.editor.currentVoiceConnection,
-          session.editor.devices,
-          session.editor.devicesBusy,
-          "voice",
-          runtime,
-        )
-      : null,
-  );
+  // This window never checks a server itself, so only what is missing, or a
+  // local model that is not running, counts against dictation here.
+  const blocked = $derived(session.voiceBlocked(now));
   const configured = $derived(
     !!settings?.setupCompleted &&
-      !!readiness &&
-      !readiness.recoveryNeeded &&
-      (instanceID
-        ? local.ready
-        : !!connection &&
-          !!settings.voiceTranscription.baseURL &&
-          (!!settings.voiceTranscription.model || serverLoaded)),
+      !settings.configuration.recoveryRequired &&
+      !blocked,
   );
   const text = $derived(
     recording || working
@@ -152,7 +143,8 @@
                     : error
                       ? "Needs attention"
                     : !configured
-                      ? "Voice setup needed"
+                      ? (settings?.setupCompleted && blocked?.label) ||
+                        "Voice setup needed"
                       : !shortcut
                         ? "Set a recording shortcut"
                         : emptyOutcomeNote(status) || "Ready to dictate",
@@ -182,11 +174,12 @@
               "Copy the result below. Check your destination for any text already inserted before pasting."
           : failed
             ? explainFailure(
-                status.message,
+                status,
                 "The recording could not be transcribed.",
               ).text
           : !configured
-            ? "Open Voice settings to finish setup or resolve the connection."
+            ? (settings?.setupCompleted && blocked?.detail) ||
+              "Open Freehand to finish setting up dictation."
             : !shortcut
               ? "Assign a shortcut to dictate into the app you’re using."
               : "Focus a text field in your app, then use your shortcut.",
@@ -362,7 +355,7 @@
           />
           <span class="min-w-0 flex-1 text-left"
             ><span class="block text-[13px] font-medium break-words"
-              >{connection?.name || "No Voice connection"}</span
+              >{connection?.name || "No dictation server"}</span
             ><span
               class="mt-0.5 block truncate text-xs text-muted-foreground"
               title={model}>{model}</span

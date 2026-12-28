@@ -1,6 +1,5 @@
 <script lang="ts">
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
-  import ChevronUpIcon from "@lucide/svelte/icons/chevron-up";
   import { Button } from "$lib/components/ui/button";
 
   export type PanelTab = { id: string; label: string };
@@ -8,24 +7,18 @@
   let {
     tabs,
     active = $bindable(),
-    collapsed = $bindable(false),
-    note = "",
-    collapsible = true,
+    onHide,
     panelID,
     label = "Panel",
   }: {
     tabs: PanelTab[];
     active: string;
-    collapsed?: boolean;
-    /** A quiet right-aligned fact about the panel, such as where output lives. */
-    note?: string;
-    collapsible?: boolean;
+    onHide: () => void;
     panelID?: string;
     label?: string;
   } = $props();
   function select(id: string) {
     active = id;
-    collapsed = false;
   }
   function navigate(event: KeyboardEvent, index: number) {
     let next: number;
@@ -70,27 +63,15 @@
     {/each}
   </div>
   <div class="flex shrink-0 items-center gap-2 pr-1.5">
-    {#if note}
-      <span class="hidden text-[11px] text-ink-quiet min-[900px]:inline"
-        >{note}</span
-      >
-    {/if}
-    {#if collapsible}
-      <Button
-        variant="ghost"
-        size="xs"
-        class="size-6 rounded-sm p-0"
-        aria-expanded={!collapsed}
-        aria-label={collapsed ? "Show panel" : "Hide panel"}
-        title={collapsed ? "Show panel" : "Hide panel"}
-        onclick={() => (collapsed = !collapsed)}
-      >
-        {#if collapsed}
-          <ChevronUpIcon class="size-3.5" />
-        {:else}
-          <ChevronDownIcon class="size-3.5" />
-        {/if}
-      </Button>
-    {/if}
+    <Button
+      variant="ghost"
+      size="xs"
+      class="size-6 rounded-sm p-0"
+      aria-label="Hide panel"
+      title="Hide panel"
+      onclick={onHide}
+    >
+      <ChevronDownIcon class="size-3.5" />
+    </Button>
   </div>
 </div>

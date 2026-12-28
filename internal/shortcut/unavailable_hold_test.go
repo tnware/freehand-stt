@@ -9,7 +9,7 @@ import (
 func TestStartupUnavailableHoldDoesNotBlockReplacementCapture(t *testing.T) {
 	hold := &failingHold{fail: true}
 	globals := &globalFake{active: map[string]bool{}, fail: "Ctrl+Shift+Space"}
-	c := New(globals, hold, func() {}, func() {})
+	c := New(globals, hold, Actions{})
 	cfg := config.Default()
 	cfg.ToggleShortcut, cfg.HoldShortcut = "Ctrl+Shift+Space", "Ctrl+Alt"
 	if err := c.Start(cfg); err == nil {

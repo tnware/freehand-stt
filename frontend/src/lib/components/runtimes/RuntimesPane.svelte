@@ -25,13 +25,11 @@
     onOpenConnections,
     workflow = "voice",
     onOpenTask,
-    workBusy = false,
   }: {
     session: Session;
     onOpenConnections: () => void;
     workflow?: WorkflowPane;
     onOpenTask: (task: LocalSetupTask) => void;
-    workBusy?: boolean;
   } = $props();
   const workbench = getWorkbenchLayout();
   const uid = $props.id();
@@ -94,8 +92,8 @@
   // Retain that selection: stopping one provider must not move the user to
   // another provider that happens to still be running.
   $effect(() => {
-    const requestedID = workbench?.runtimeInstanceID;
-    const requestedProviderID = workbench?.runtimeProviderID;
+    const requestedID = workbench.runtimeInstanceID;
+    const requestedProviderID = workbench.runtimeProviderID;
     if (runtime.loading && (requestedID || requestedProviderID)) return;
     if (requestedID) {
       if (runtime.loading) return;
@@ -113,7 +111,7 @@
         return;
       }
     }
-    const requestedProvider = workbench?.runtimeProviderID;
+    const requestedProvider = workbench.runtimeProviderID;
     if (requestedProvider) {
       if (runtime.loading) return;
       workbench.runtimeProviderID = "";
@@ -173,22 +171,20 @@
       >
         {#each rows as row (row.entry.id)}
           {const on = $derived(row.entry.id === active)}
-          <div
-            class="border-l-2 transition-colors {on
-              ? 'border-primary bg-accent-wash-strong'
-              : 'border-transparent hover:bg-subtle-fill-hover'}"
-          >
+          <div>
           <button
             type="button"
-            aria-pressed={on}
+            aria-current={on}
             aria-describedby={row.problem
               ? `${uid}-${row.entry.id}-error`
               : undefined}
-            class="flex min-h-11 w-full items-center gap-2.5 py-1.5 pl-2.5 pr-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            class="flex min-h-11 w-full items-start gap-2.5 border-l-2 py-1.5 pl-2.5 pr-3 text-left transition-colors {on
+              ? 'border-primary bg-accent-wash-strong'
+              : 'border-transparent hover:bg-subtle-fill-hover'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             onclick={() => {
                     selected = row.entry.id;
               recoveryID = "";
-              if (workbench?.compact.current && workbench.compactPrimaryOpen)
+              if (workbench.compact.current && workbench.compactPrimaryOpen)
                 workbench.closePrimary();
             }}
           >
@@ -268,7 +264,7 @@
           >
             <p class="text-[12px] text-secondary-foreground" role="status">
               Multiple saved installations need review. Reassign their
-              Connections and remove unwanted files before deleting duplicate
+              servers and remove unwanted files before deleting duplicate
               entries. Nothing is removed automatically.
             </p>
             <div class="flex flex-wrap gap-1.5">
@@ -281,7 +277,7 @@
                   onclick={() => {
                                       recoveryID = duplicate.instance.id;
                     if (
-                      workbench?.compact.current &&
+                      workbench.compact.current &&
                       workbench.compactPrimaryOpen
                     )
                       workbench.closePrimary();
@@ -297,8 +293,7 @@
           {session}
           row={currentInstance}
           entry={current.entry}
-          locked={workBusy || session.editor.saving || runtime.loading}
-          {workBusy}
+          locked={session.working || session.editor.saving || runtime.loading}
           {onOpenConnections}
           notice={recoveryNotice}
           task={providerTask(current.entry, task)}

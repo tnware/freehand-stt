@@ -14,7 +14,7 @@ service, separate from speech recognition; it does not send the original audio.
 | Desired result | Configuration |
 | --- | --- |
 | Leave transcription unchanged | Keep **Cleanup** off; no chat connection is needed |
-| Edit using your instructions | Choose a compatible chat connection/model and the **Generic** model profile |
+| Edit using your instructions | Choose a compatible chat connection/model and the **Other model** type |
 | Use English cleanup presets | Choose **S1-mini by Superwhisper**, through managed llama.cpp or a supported manual service |
 
 :::note[Raw text is the recovery result]
@@ -39,9 +39,9 @@ not require history.
    [server connection guide](../connect-a-server/).
 2. **Enable cleanup and choose a model.** **Refresh models** reads metadata;
    it does not test cleanup quality. You can also enter the exact model ID.
-3. **Choose Generic under Model profile.** Write the **Custom system instruction**,
+3. **Keep Other model under Model type.** Write the **Cleanup instruction**,
    or restore the recommended instruction as a starting point.
-4. **Save, then try a short transcription.** Review the cleaned result before
+4. **Try a short transcription.** Review the cleaned result before
    relying on it for longer text.
 
 </Steps>
@@ -50,8 +50,8 @@ Write how to edit the text without a transcript placeholder: Freehand sends the
 raw transcript separately with the selected connection's credentials. Instructions
 are saved locally; API keys stay in Windows Credential Manager or macOS Keychain.
 
-For manual connections, choose the model profile explicitly. Freehand does not
-identify S1-mini from its name. Switching profiles preserves custom instructions
+For manual connections, choose the model type yourself. Freehand does not
+identify S1-mini from its name. Switching types preserves custom instructions
 and S1-mini choices for when you switch back.
 
 ## S1-mini by Superwhisper with llama.cpp
@@ -66,8 +66,8 @@ platforms. Local transcription and cleanup use separate runtimes and can run tog
   </TabItem>
   <TabItem label="Manual service">
 
-Select **S1-mini by Superwhisper** as the model profile. Use a qualified llama.cpp
-or vLLM deployment; for an existing Generic endpoint, disable reasoning on the
+Select **S1-mini by Superwhisper** as the model type. Use a qualified llama.cpp
+or vLLM deployment; for an existing Generic OpenAI-compatible server, disable reasoning on the
 server. The [S1-mini guide](../../models/s1-mini/) links launch recipes and explains
 style, structure, and context controls.
 
@@ -79,22 +79,22 @@ below before using automatic language detection.
 
 ## Generation controls
 
-Open **Cleanup → Generation controls** and save before the next recording or
+Open **Cleanup → Generation controls**. Changes apply to the next recording or
 file job. Active work retains its settings even if cleanup has not started yet.
 
 | Control | Values and effect |
 | --- | --- |
-| **Limit output tokens** | Optional for Generic, llama.cpp, and vLLM; starts at 2,048 and accepts **1–65,536 whole tokens**, not words |
+| **Limit output tokens** | Optional for Generic OpenAI-compatible, llama.cpp, and vLLM; starts at 2,048 and accepts **1–65,536 whole tokens**, not words |
 | Output limit off | Uses the server's limit; keeps a valid value for later |
-| **Disable reasoning** with Generic model profile | Optional with llama.cpp/vLLM; asks for a result without a thinking phase. Off uses server behavior |
+| **Disable reasoning** with **Other model** | Optional with llama.cpp/vLLM; asks for a result without a thinking phase. Off uses server behavior |
 | S1-mini **Required off** | Freehand requests reasoning off with llama.cpp/vLLM |
-| S1-mini **Disable on server** | With a Generic backend, configure reasoning off yourself |
+| S1-mini **Disable on server** | With Generic OpenAI-compatible, configure reasoning off yourself |
 
 An output limit neither enlarges the context window nor splits long inputs;
 request timeout is independent. Allow room for the complete cleaned transcript.
 Support for optional reasoning control depends on the server and model template.
 Turn a saved custom reasoning override off before switching the backend from
-llama.cpp/vLLM to Generic.
+llama.cpp/vLLM to Generic OpenAI-compatible.
 
 :::caution[Review long or limited output]
 A provider rejection or reported truncation falls back to raw text without retrying

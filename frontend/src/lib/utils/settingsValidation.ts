@@ -43,7 +43,7 @@ const targets: Record<string, Pick<SettingsValidationIssue, "section" | "control
   },
   compatibilityProfile: { section: "server", control: "saved-connection-stt" },
   baseURL: { section: "server", control: "saved-connection-stt" },
-  modelProfile: { section: "server", control: "transcription-model-profile" },
+  modelProfile: { section: "server", control: "model-type" },
   language: { section: "server", control: "language" },
   postProcessing: { section: "processing", control: null },
   "postProcessing.compatibilityProfile": {
@@ -57,7 +57,7 @@ const targets: Record<string, Pick<SettingsValidationIssue, "section" | "control
   "postProcessing.model": { section: "processing", control: "cleanup-model" },
   "postProcessing.preset": {
     section: "processing",
-    control: "cleanup-model-profile",
+    control: "cleanup-model-type",
   },
   "postProcessing.timeoutSeconds": {
     section: "processing",
@@ -80,7 +80,7 @@ const targets: Record<string, Pick<SettingsValidationIssue, "section" | "control
   },
   "textToSpeech.modelProfile": {
     section: "speech",
-    control: "speech-model-profile",
+    control: "tts-model-type",
   },
   "textToSpeech.timeoutSeconds": { section: "speech", control: "tts-timeout" },
   "textToSpeech.voice": { section: "speech", control: "tts-voice" },
@@ -91,6 +91,7 @@ const targets: Record<string, Pick<SettingsValidationIssue, "section" | "control
   toggleShortcut: { section: "shortcuts", control: "toggle-shortcut" },
   showShortcut: { section: "shortcuts", control: "show-shortcut" },
   holdShortcut: { section: "shortcuts", control: "hold-shortcut" },
+  copyShortcut: { section: "shortcuts", control: "copy-shortcut" },
 };
 
 export function settingsValidationIssue(failure: unknown): SettingsValidationIssue | null {

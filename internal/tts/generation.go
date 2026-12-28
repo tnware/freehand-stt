@@ -9,16 +9,16 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
-	"github.com/tnware/freehand-stt/internal/history"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"go.tnw.sh/freehand/inference"
 )
 
-func (s *Service) start(text string, source Source, historyID uint64, version history.HistoryTextVersion) error {
-	return s.startWithPreview(text, source, historyID, version, nil)
+func (s *Service) start(text string, source Source, historyID uint64) error {
+	return s.startWithPreview(text, source, historyID, nil)
 }
 
-func (s *Service) startWithPreview(text string, source Source, historyID uint64, version history.HistoryTextVersion, draft *settings.TextToSpeechPreview) error {
+func (s *Service) startWithPreview(text string, source Source, historyID uint64, draft *settings.TextToSpeechPreview) error {
 	release, err := s.activity.BeginPlayback()
 	if err != nil {
 		return err
@@ -58,7 +58,7 @@ func (s *Service) startWithPreview(text string, source Source, historyID uint64,
 	generation := s.generation
 	ctx, cancel := s.operationContext()
 	s.operation = cancel
-	s.status = Status{Generation: generation, Phase: Generating, Source: source, HistoryID: historyID, HistoryVersion: version, Message: "Generating speech", CanStop: true}
+	s.status = Status{Generation: generation, Phase: Generating, Source: source, HistoryID: historyID, Message: "Generating speech", CanStop: true}
 	status := s.status
 	s.mu.Unlock()
 	s.publish(status)
@@ -88,11 +88,11 @@ func (s *Service) generate(ctx context.Context, generation uint64, profile setti
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
 			s.logger.Info("speech generation cancelled", "generation", generation, "duration_ms", time.Since(started).Milliseconds(), "outcome", "cancelled", "error_kind", "cancelled")
-			s.finish(generation, Cancelled, "Speech playback stopped", "")
+			s.finish(generation, Cancelled, "Speech playback stopped", failure.Failure{})
 			return
 		}
 		s.logger.Error("speech generation failed", "generation", generation, "duration_ms", time.Since(started).Milliseconds(), "outcome", "failed", "stage", "inference", "error_kind", diagnostics.ErrorKind(err))
-		s.finish(generation, Failed, err.Error(), diagnostics.ErrorKind(err))
+		s.finish(generation, Failed, err.Error(), failure.Of(failure.Request, err))
 		return
 	}
 	if ctx.Err() != nil || !s.isCurrent(generation) {
@@ -129,12 +129,12 @@ func (s *Service) generate(ctx context.Context, generation uint64, profile setti
 	if err != nil {
 		_ = s.player.Unload()
 		s.logger.Error("speech generation failed", "generation", generation, "duration_ms", time.Since(started).Milliseconds(), "outcome", "failed", "stage", stage, "error_kind", diagnostics.ErrorKind(err))
-		s.finishLocked(generation, Failed, err.Error(), diagnostics.ErrorKind(err))
+		s.finishLocked(generation, Failed, err.Error(), failure.Of(failure.Request, err))
 		s.control.Unlock()
 		return
 	}
 	position, duration, _ := s.player.Position()
-	s.update(generation, Status{Generation: generation, Phase: Playing, Source: s.source(generation), HistoryID: s.historyID(generation), HistoryVersion: s.historyVersion(generation), PositionMilliseconds: position, DurationMilliseconds: duration, Message: "Playing speech", CanPause: true, CanSeek: duration > 0, CanRestart: true, CanStop: true, CanSave: true, CanClear: true})
+	s.update(generation, Status{Generation: generation, Phase: Playing, Source: s.source(generation), HistoryID: s.historyID(generation), PositionMilliseconds: position, DurationMilliseconds: duration, Message: "Playing speech", CanPause: true, CanSeek: duration > 0, CanRestart: true, CanStop: true, CanSave: true, CanClear: true})
 	s.logger.Info("speech generation completed", "generation", generation, "duration_ms", time.Since(started).Milliseconds(), "outcome", "completed", "audio_ms", duration, "sample_rate", pcm.SampleRate, "channels", pcm.Channels, "pcm_bytes", pcmBytes)
 	s.control.Unlock()
 	s.monitor(ctx, generation)

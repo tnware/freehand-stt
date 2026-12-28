@@ -5,8 +5,6 @@ import {
   isDeliveryProblem,
   isFailure,
   canToggleRecording,
-  railPhase,
-  showIdleShortcutGuidance,
   statusMessage,
 } from "$lib/utils/status";
 
@@ -33,7 +31,6 @@ describe("status guidance", () => {
     };
     expect(isFailure(rejected)).toBe(true);
     expect(isCopyRequired(rejected)).toBe(false);
-    expect(railPhase(rejected)).toBe("error");
     expect(statusMessage(rejected)).toBe(rejected.message);
     expect(canToggleRecording(rejected, false)).toBe(true);
     expect(rejected.canCopy).toBe(true);
@@ -47,19 +44,6 @@ describe("status guidance", () => {
     expect(isCopyRequired(chosen)).toBe(true);
     expect(isDeliveryProblem(chosen)).toBe(false);
     expect(statusMessage(chosen)).toBe("");
-  });
-
-  it("shows the configured shortcut only while idle", () => {
-    const shortcut = "Ctrl+Shift+Space";
-
-    expect(showIdleShortcutGuidance(status(State.Idle), shortcut)).toBe(true);
-    expect(showIdleShortcutGuidance(status(State.Idle), "")).toBe(false);
-    expect(showIdleShortcutGuidance(status(State.Failed), shortcut)).toBe(
-      false,
-    );
-    expect(showIdleShortcutGuidance(status(State.Failed, true), shortcut)).toBe(
-      false,
-    );
   });
 
   // The transport's stage has room for a clause, not a sentence, so the reason
@@ -92,27 +76,5 @@ describe("status guidance", () => {
     expect(statusMessage(status(State.Recording))).toBe("");
     expect(statusMessage(status(State.Transcribing))).toBe("");
     expect(statusMessage(status(State.PostProcessing))).toBe("");
-  });
-});
-
-describe("progress rail", () => {
-  // The rail covers everything between the end of speech and the transcript
-  // landing, because from the outside that is one wait.
-  it("runs for the whole post-recording stretch", () => {
-    expect(railPhase(status(State.Transcribing))).toBe("working");
-    expect(railPhase(status(State.PostProcessing))).toBe("working");
-    expect(railPhase(status(State.Ready))).toBe("working");
-    expect(railPhase(status(State.Cancelling))).toBe("working");
-  });
-
-  it("stays out of the way while idle or recording", () => {
-    expect(railPhase(status(State.Idle))).toBe("hidden");
-    expect(railPhase(status(State.Recording))).toBe("hidden");
-  });
-
-  // A transcript waiting to be copied is a finished run, not a broken one.
-  it("completes for copy-required and marks a genuine failure", () => {
-    expect(railPhase(status(State.Failed, true))).toBe("done");
-    expect(railPhase(status(State.Failed, false))).toBe("error");
   });
 });

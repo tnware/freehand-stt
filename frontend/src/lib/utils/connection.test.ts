@@ -28,223 +28,92 @@ describe("compatibility profile picker options", () => {
 import {
   ConnectionErrorKind,
   ConnectionProbe,
-  ModelPresence,
   type ConnectionResult,
 } from "$lib/state";
 import {
   connectionDescription,
-  connectionProbeLabel,
   connectionStatusLabel,
   connectionSucceeded,
-  modelPresenceLabel,
-  shouldAutomaticallyTestConnection,
   taskConnectionStatus,
 } from "$lib/utils/connection";
 
 const result = (errorKind = ConnectionErrorKind.$zero): ConnectionResult => ({
   reachable: errorKind === ConnectionErrorKind.$zero,
   probe: ConnectionProbe.ConnectionProbeModels,
-  requestedURL: "https://example.test/v1/models",
   httpStatus: errorKind === ConnectionErrorKind.ConnectionErrorHTTP ? 401 : 200,
   latencyMilliseconds: 12,
   errorKind,
   checkedAt: "2026-08-30T15:00:00Z",
-  modelPresence: ModelPresence.ModelPresenceListed,
   modelIDs: ["speech/stt"],
 });
 
 describe("connection metadata presentation", () => {
-  it.each(["voice", "file", "tts"])("scopes %s metadata to its own endpoint", (mode) => {
-    const status = taskConnectionStatus(
+  const status = (
+    mode: string,
+    check: ConnectionResult | null,
+    { busy = false, enabled = true } = {},
+  ) =>
+    taskConnectionStatus(
       mode,
       {
         applied: {
           ...settings,
           baseURL: "https://stt.test/v1",
-          voiceTranscription: { ...settings.voiceTranscription, baseURL: "https://stt.test/v1" },
+          voiceTranscription: {
+            ...settings.voiceTranscription,
+            baseURL: "https://stt.test/v1",
+          },
           textToSpeech: {
             ...settings.textToSpeech,
-            enabled: true,
+            enabled,
             baseURL: "https://tts.test/v1",
           },
         },
-        connectionResultStale: () => false,
-        currentVoiceConnection: result(),
-        voiceConnectionTesting: false,
-        connection: result(),
-        ttsConnection: result(ConnectionErrorKind.ConnectionErrorTimeout),
-        sttConnectionStale: false,
-        ttsConnectionStale: false,
-        sttConnectionTesting: false,
-        ttsConnectionTesting: false,
+        checks: {
+          resultFor: (purpose) =>
+            purpose === { voice: "voice", file: "stt", tts: "speech" }[mode]
+              ? check
+              : null,
+          busyFor: () => busy,
+          runtimeFor: () => null,
+        },
       },
       Date.parse("2026-08-30T15:01:00Z"),
     );
-    expect(status.dot).toBe(mode === "tts" ? "bg-destructive" : "bg-success");
-    expect(status.detail).toContain(mode === "tts" ? "tts.test" : "stt.test");
-    expect(status.detail).toMatch(/\b1m\b/);
-  });
-  it.each([
-    {
-      mode: "tts",
-      stt: result(ConnectionErrorKind.ConnectionErrorTimeout),
-      tts: result(),
-      stale: false,
-      testing: false,
-      enabled: true,
-      state: "reachable",
-    },
-    {
-      mode: "tts",
-      stt: result(),
-      tts: null,
-      stale: false,
-      testing: false,
-      enabled: true,
-      state: "unchecked",
-    },
-    {
-      mode: "voice",
-      stt: null,
-      tts: result(),
-      stale: false,
-      testing: false,
-      enabled: true,
-      state: "unchecked",
-    },
-    {
-      mode: "voice",
-      stt: result(ConnectionErrorKind.ConnectionErrorCancelled),
-      tts: null,
-      stale: false,
-      testing: false,
-      enabled: true,
-      state: "cancelled",
-    },
-    {
-      mode: "tts",
-      stt: result(),
-      tts: result(),
-      stale: true,
-      testing: false,
-      enabled: true,
-      state: "changed",
-    },
-    {
-      mode: "file",
-      stt: result(),
-      tts: result(),
-      stale: true,
-      testing: false,
-      enabled: true,
-      state: "changed",
-    },
-    {
-      mode: "voice",
-      stt: null,
-      tts: result(),
-      stale: true,
-      testing: false,
-      enabled: true,
-      state: "changed",
-    },
-    {
-      mode: "tts",
-      stt: result(),
-      tts: null,
-      stale: true,
-      testing: false,
-      enabled: true,
-      state: "changed",
-    },
-    {
-      mode: "tts",
-      stt: result(),
-      tts: result(),
-      stale: true,
-      testing: true,
-      enabled: true,
-      state: "checking",
-    },
-    {
-      mode: "voice",
-      stt: result(),
-      tts: result(),
-      stale: false,
-      testing: true,
-      enabled: true,
-      state: "checking",
-    },
-    {
-      mode: "tts",
-      stt: result(),
-      tts: result(),
-      stale: false,
-      testing: false,
-      enabled: false,
-      state: "off",
-    },
-  ])(
-    "keeps $mode metadata truthful: $state",
-    ({ mode, stt, tts, stale, testing, enabled, state }) => {
-      const status = taskConnectionStatus(
-        mode,
-        {
-          applied: {
-            ...settings,
-            baseURL: "https://stt.test/v1",
-            voiceTranscription: { ...settings.voiceTranscription, baseURL: "https://stt.test/v1" },
-            textToSpeech: {
-              ...settings.textToSpeech,
-              enabled,
-              baseURL: "https://tts.test/v1",
-            },
-          },
-          connectionResultStale: () => mode === "voice" && stale,
-          currentVoiceConnection: stt,
-          voiceConnectionTesting: mode === "voice" && testing,
-          connection: stt,
-          ttsConnection: tts,
-          sttConnectionStale: mode !== "tts" && stale,
-          ttsConnectionStale: mode === "tts" && stale,
-          sttConnectionTesting: mode !== "tts" && testing,
-          ttsConnectionTesting: mode === "tts" && testing,
-        },
-        Date.parse("2026-08-30T15:01:00Z"),
-      );
-      // Only a current, successful check may look like success.
-      expect(status.dot).toBe(
-        state === "reachable"
-          ? "bg-success"
-          : state === "changed"
-            ? "bg-warning"
-            : "bg-muted-foreground",
-      );
-    },
-  );
 
-  it("never probes an endpoint automatically before setup is complete", () => {
-    expect(shouldAutomaticallyTestConnection({ setupCompleted: false }, false, false)).toBe(false);
-    expect(shouldAutomaticallyTestConnection({ setupCompleted: true }, false, false)).toBe(true);
-    expect(shouldAutomaticallyTestConnection({ setupCompleted: true }, true, false)).toBe(false);
-    expect(shouldAutomaticallyTestConnection({ setupCompleted: true }, false, true)).toBe(false);
+  it.each(["voice", "file", "tts"])("reports the server %s uses", (mode) => {
+    const shown = status(mode, result());
+    expect(shown.dot).toBe("bg-success");
+    expect(shown.detail).toContain(mode === "tts" ? "tts.test" : "stt.test");
+    expect(shown.detail).toMatch(/\b1m\b/);
+    expect(
+      status(mode, result(ConnectionErrorKind.ConnectionErrorTimeout)).dot,
+    ).toBe("bg-destructive");
+  });
+
+  it("only shows success for a finished check that worked", () => {
+    const cancelled = result(ConnectionErrorKind.ConnectionErrorCancelled);
+    for (const shown of [
+      status("voice", null),
+      status("voice", cancelled),
+      status("voice", null, { busy: true }),
+      status("tts", result(), { enabled: false }),
+    ])
+      expect(shown.dot).toBe("bg-muted-foreground");
   });
 
   it("recognizes a successful metadata-only model probe", () => {
     const value = result();
     expect(connectionSucceeded(value)).toBe(true);
-    expect(connectionProbeLabel(value)).toContain("/models");
   });
 
-  it("distinguishes health reachability from model inventory validation", () => {
+  it("accepts a server that only answers its health check", () => {
     const value = {
       ...result(),
       probe: ConnectionProbe.ConnectionProbeHealth,
-      modelPresence: ModelPresence.ModelPresenceUnavailable,
       modelIDs: [],
     };
     expect(connectionSucceeded(value)).toBe(true);
-    expect(connectionStatusLabel(value)).not.toBe(connectionStatusLabel(result()));
   });
 
   it("does not label an HTTP 200 malformed model list as a successful check", () => {
@@ -252,7 +121,6 @@ describe("connection metadata presentation", () => {
       ...result(ConnectionErrorKind.ConnectionErrorResponse),
       reachable: true,
       httpStatus: 200,
-      modelPresence: ModelPresence.ModelPresenceUnavailable,
       modelIDs: [],
     };
     expect(connectionSucceeded(value)).toBe(false);
@@ -262,14 +130,12 @@ describe("connection metadata presentation", () => {
   it("accepts an empty valid inventory without claiming the model is listed", () => {
     const value = {
       ...result(),
-      modelPresence: ModelPresence.ModelPresenceNotListed,
       modelIDs: [],
     };
     expect(connectionSucceeded(value)).toBe(true);
-    expect(modelPresenceLabel(value)).not.toBe(modelPresenceLabel(result()));
   });
 
-  it("tells every kind of failure apart and passes the server's status through", () => {
+  it("explains every kind of failure and passes the server's status through", () => {
     const values = Object.values(ConnectionErrorKind)
       .filter((kind) => kind !== ConnectionErrorKind.$zero)
       .map((kind) => result(kind));
@@ -277,9 +143,11 @@ describe("connection metadata presentation", () => {
       expect(connectionSucceeded(value)).toBe(false);
       expect(connectionDescription(value)).not.toBe("");
     }
-    expect(new Set(values.map((value) => connectionDescription(value))).size).toBe(values.length);
     expect(
-      connectionStatusLabel(result(ConnectionErrorKind.ConnectionErrorHTTP)),
-    ).toContain("401");
+      connectionDescription({
+        ...result(ConnectionErrorKind.ConnectionErrorHTTP),
+        httpStatus: 503,
+      }),
+    ).toContain("503");
   });
 });

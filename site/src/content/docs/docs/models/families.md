@@ -15,16 +15,16 @@ The families below also include models that require a service you manage yoursel
 
 ## Families with a Freehand path
 
-| Family | Backend | Freehand model profile |
+| Family | Backend | Freehand model type |
 | --- | --- | --- |
-| Whisper, Distil-Whisper | Speaches, whisper.cpp, compatible transcription servers | Generic |
+| Whisper, Distil-Whisper | Speaches, whisper.cpp, compatible transcription servers | Other model |
 | Nemotron 3.5 streaming | NeMo-Speech.cpp | [Nemotron](../nemotron/) |
 | Parakeet TDT v3 | NeMo-Speech.cpp | [Parakeet TDT v3](../parakeet/) |
 | Nemotron 3 Diarization, Streaming Sortformer v2 | NeMo-Speech.cpp | None to choose. They add [speaker labels](../../backends/nemo-speech/#speaker-labels) to Nemotron or Parakeet |
 | Qwen3-ASR | llama.cpp, vLLM | [Qwen3-ASR](../qwen3-asr/) |
 | Cohere Transcribe | vLLM | [Cohere Transcribe](../cohere-transcribe/) |
 | Voxtral Mini 4B Realtime | llama.cpp, vLLM | [Voxtral Mini Realtime](../voxtral-realtime/) |
-| Kokoro | Speaches, Kokoro-FastAPI | Generic |
+| Kokoro | Speaches, Kokoro-FastAPI | Other model |
 | MagpieTTS Multilingual 357M v2602 | NeMo-Speech.cpp | [MagpieTTS](../magpie-tts/) |
 | Qwen3-TTS 1.7B CustomVoice | vLLM-Omni | [Qwen3-TTS](../qwen3-tts/) |
 | S1-mini | llama.cpp, vLLM, compatible chat servers | [S1-mini](../s1-mini/) |
@@ -35,7 +35,7 @@ The families below also include models that require a service you manage yoursel
 Whisper is a model family; faster-whisper and whisper.cpp are different
 implementations. GGUF, ONNX, and MLX describe packaging rather than new Freehand
 behavior profiles. A different size, quantization, or alias still needs a
-compatible backend and model profile. The server can run on any machine
+compatible backend and model type. The server can run on any machine
 reachable from the Windows or macOS client.
 
 </details>
@@ -43,7 +43,7 @@ reachable from the Windows or macOS client.
 ## Other families to consider
 
 :::caution[Exploration, not a compatibility list]
-These families have **no dedicated Freehand model profile**. Check the serving
+These families have **no dedicated Freehand model type**. Check the serving
 API before choosing a connection; a model download is not an API endpoint.
 :::
 
@@ -63,8 +63,8 @@ voice, and language controls. XTTS, F5-TTS, CosyVoice, Piper, VoxCPM, and Higgs 
 also distinct families worth considering when choosing a speech server.
 
 Some servers can already provide ordinary transcription or speech generation
-through a [Generic connection](../../backends/generic/) if they accept its request
-fields and response formats. Generic does not enable a model's specialized
+through a [Generic OpenAI-compatible connection](../../backends/generic/) if they accept its request
+fields and response formats. It does not enable a model's specialized
 controls or an unrelated streaming API.
 
 ## Reading model directories

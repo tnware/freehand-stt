@@ -44,7 +44,7 @@ func TestFreshStartIgnoresAlphaArtifacts(t *testing.T) {
 	if len(s.ConnectionCatalog().Entries) != 0 {
 		t.Fatal("fresh baseline seeded alpha connections")
 	}
-	for _, view := range []credential.Store{s.STTCredentials(), s.CleanupCredentials(), s.VoiceCredentials(), s.SpeechCredentials()} {
+	for _, view := range []credential.Reader{s.STTCredentials(), s.CleanupCredentials(), s.VoiceCredentials(), s.SpeechCredentials()} {
 		if _, err := view.Get(); !errors.Is(err, credential.ErrNotFound) {
 			t.Fatalf("fresh baseline reused alpha credential: %v", err)
 		}
@@ -80,15 +80,15 @@ func TestCredentialAccountsDoNotAcceptAlphaNamespaces(t *testing.T) {
 	}
 }
 
-func TestUnselectedTaskCannotStageCredential(t *testing.T) {
+func TestCredentialNeedsAServerEdit(t *testing.T) {
 	s := testStore(t)
 	loadStore(t, s)
 	if err := s.BeginCredentialChanges(); err != nil {
 		t.Fatal(err)
 	}
 	defer s.DiscardCredentialChanges()
-	if err := s.STTCredentials().Set("unowned-key"); err == nil {
-		t.Fatal("staged credential without a selected connection")
+	if err := s.StageConnectionCredential("unowned-key", false); err == nil {
+		t.Fatal("staged credential without editing a server")
 	}
 	if len(s.vault.(*memoryVault).values) != 0 {
 		t.Fatal("unowned credential reached vault")

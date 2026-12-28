@@ -1,10 +1,7 @@
 <script lang="ts">
   import EmptyState from "$lib/components/common/EmptyState.svelte";
-  import type { SeekRequest } from "$bindings/tts";
   import HistoryIcon from "@lucide/svelte/icons/history";
-  import DisclosureHeader from "$lib/components/shell/DisclosureHeader.svelte";
   import HistoryList from "$lib/components/history/HistoryList.svelte";
-  import PlaybackBar from "$lib/components/home/PlaybackBar.svelte";
   import TurnOnHistory from "$lib/components/history/TurnOnHistory.svelte";
   import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import {
@@ -12,22 +9,16 @@
     type FileTranscriptionStatus,
     type HistoryEntry,
     type HistoryTextVersion,
-    TTSPhase,
     type TTSStatus,
   } from "$lib/state";
-  import {
-    readDisclosurePreference,
-    writeDisclosurePreference,
-  } from "$lib/utils/viewPreferences";
+  import { fileWorking } from "$lib/stores/files.svelte";
 
   let {
-    playbackVisibleElsewhere = false,
     enabled = false,
     entries,
     fileStatus,
     fileHistoryGeneration,
     editor,
-    onOpenSettings,
     onCopy,
     onCopyVersion,
     onDelete,
@@ -38,25 +29,12 @@
     ttsPending,
     onListen,
     onListenFile,
-    onPauseTTS,
-    onResumeTTS,
-    onRestartTTS,
-    onSeekTTS,
-    seeking = false,
-    saving = false,
-    onStopTTS,
-    onSaveTTS,
-    onClearTTS,
-    ttsWorkspaceVisible = false,
-    collapsible = true,
   }: {
-    playbackVisibleElsewhere?: boolean;
     enabled?: boolean;
     entries: HistoryEntry[];
     fileStatus: FileTranscriptionStatus;
     fileHistoryGeneration: number;
     editor: SettingsEditor;
-    onOpenSettings: () => void;
     onCopy: (id: number) => Promise<boolean>;
     onCopyVersion: (
       id: number,
@@ -70,30 +48,9 @@
     ttsPending?: Pick<TTSStatus, "source" | "historyID">;
     onListen: (id: number, version: HistoryTextVersion) => void;
     onListenFile: () => void;
-    onPauseTTS: () => void;
-    onResumeTTS: () => void;
-    onRestartTTS: () => void;
-    onSeekTTS?: (request: SeekRequest) => Promise<void>;
-    seeking?: boolean;
-    saving?: boolean;
-    onStopTTS: () => void;
-    onSaveTTS: () => void;
-    onClearTTS: () => void;
-    ttsWorkspaceVisible?: boolean;
-    /**
-     * False when the panel already fills a pane of its own. Its header would
-     * then only repeat the pane's name and offer a collapse that hides the
-     * whole view, so the panel drops the header and stays open.
-     */
-    collapsible?: boolean;
   } = $props();
 
-  const fileWorking = $derived(
-    fileStatus.phase === FileTranscriptionPhase.FileTranscriptionUploading ||
-      fileStatus.phase === FileTranscriptionPhase.FileTranscriptionProcessing ||
-      fileStatus.phase === FileTranscriptionPhase.FileTranscriptionStreaming ||
-      fileStatus.phase === FileTranscriptionPhase.FileTranscriptionCancelling,
-  );
+  const working = $derived(fileWorking(fileStatus.phase));
   const fileFinished = $derived(
     fileStatus.phase === FileTranscriptionPhase.FileTranscriptionCompleted ||
       fileStatus.phase === FileTranscriptionPhase.FileTranscriptionFailed,
@@ -104,7 +61,7 @@
       fileHistoryGeneration === fileStatus.generation,
   );
   const live = $derived.by(() => {
-    if ((!fileWorking && !fileFinished) || fileResultRetained) return undefined;
+    if ((!working && !fileFinished) || fileResultRetained) return undefined;
     if (
       fileStatus.phase === FileTranscriptionPhase.FileTranscriptionFailed &&
       !fileStatus.transcript
@@ -144,65 +101,18 @@
       fileName: fileStatus.fileName ?? "Audio file",
       status,
       characterCount: Array.from(text).length,
-      working: fileWorking,
-      canCopy: !fileWorking && fileStatus.canCopy,
+      working,
+      canCopy: !working && fileStatus.canCopy,
       failed:
         fileStatus.phase === FileTranscriptionPhase.FileTranscriptionFailed,
     };
   });
-
-  // The count stays on the header in both states: unlike Quick Settings,
-  // the body does not repeat it, and it is the one fact worth having while
-  // the list is folded away.
-  const summary = $derived.by(() => {
-    if (live?.working)
-      return enabled ? `live · ${entries.length} kept` : "live · not retained";
-    if (live)
-      return enabled
-        ? `result · ${entries.length} kept`
-        : "result · not retained";
-    if (!enabled) return "off";
-    return entries.length === 1
-      ? "1 kept · in memory"
-      : `${entries.length} kept · in memory`;
-  });
-  const showPlayback = $derived(
-    !playbackVisibleElsewhere &&
-      ttsStatus.phase !== TTSPhase.Idle &&
-      ttsStatus.phase !== TTSPhase.Cancelled &&
-      !(ttsWorkspaceVisible && ttsStatus.source === "compose"),
-  );
-
-  let stored = $state(readDisclosurePreference("history", true));
-  const open = $derived(collapsible ? stored : true);
-
-  function toggleOpen() {
-    stored = !stored;
-    writeDisclosurePreference("history", stored);
-  }
 </script>
 
-<!--
-  The list is the tallest thing on this screen, so it collapses the way the
-  Quick Settings does. It fills its column rather than sizing to its content,
-  which is why the height comes from flex-grow — that interpolates, where
-  swapping a flex child in and out of the layout would jump.
--->
 <section
-  class={["history-card rounded-sm border border-hairline bg-layer-fill", { open, bare: !collapsible }]}
+  class="flex min-h-0 flex-1 flex-col overflow-hidden"
   aria-label="Transcript history"
 >
-  {#if collapsible}
-    <DisclosureHeader
-      label="Recent history"
-      {summary}
-      {open}
-      controls="history-detail"
-      onToggle={toggleOpen}
-    />
-  {/if}
-
-  <div class="drawer" id="history-detail" inert={!open}>
     {#if enabled || entries.length > 0 || live}
       <HistoryList
         {entries}
@@ -227,70 +137,9 @@
           description="Keeps your recent transcripts until you quit."
         >
           {#snippet actions()}
-            <TurnOnHistory {editor} {onOpenSettings} />
+            <TurnOnHistory {editor} />
           {/snippet}
         </EmptyState>
       </div>
     {/if}
-    {#if showPlayback}
-      <div class="border-t border-hairline">
-        <PlaybackBar
-          embedded
-          status={ttsStatus}
-          onPause={onPauseTTS}
-          onResume={onResumeTTS}
-          onRestart={onRestartTTS}
-          onSeek={onSeekTTS}
-          {seeking}
-          {saving}
-          onStop={onStopTTS}
-          onSave={onSaveTTS}
-          onClear={onClearTTS}
-        />
-      </div>
-    {/if}
-  </div>
 </section>
-
-<style>
-  .history-card {
-    display: flex;
-    flex-direction: column;
-    /* Header plus the same two-pixel frame used by the other primary cards,
-       so flex-grow alone drives the collapse without clipping the shared row. */
-    flex: 0 1 calc(2.125rem + 2px);
-    min-height: 0;
-    overflow: hidden;
-    transition: flex-grow 260ms cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  .history-card.open {
-    flex-grow: 1;
-  }
-  /* Fill the bounded pane so HistoryList owns the only scrolling viewport. */
-  .history-card.bare {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    flex: 1;
-  }
-  .history-card.bare .drawer {
-    flex: 1;
-    box-shadow: none;
-  }
-
-  /* Inset rather than a border, so the hairline costs no height while closed. */
-  .drawer {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    box-shadow: inset 0 1px 0 var(--hairline);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .history-card {
-      transition: none;
-    }
-  }
-</style>

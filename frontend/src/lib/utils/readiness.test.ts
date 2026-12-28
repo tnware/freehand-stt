@@ -6,7 +6,6 @@ import {
   AppearanceMode,
   ConnectionErrorKind,
   ConnectionProbe,
-  ModelPresence,
   OverlayAnchor,
   OverlayLayout,
   OverlayMotion,
@@ -95,8 +94,10 @@ const devices: Device[] = [
 ];
 
 const settings = (overrides: Partial<Settings> = {}): Settings => ({
+  revision: 1,
+  vocabularyUse: { phrases: 0, voice: false, files: false },
   managedRuntimes: [],
-  vocabulary: { terms: "", voice: false, files: false, boost: 2 },
+  vocabulary: { terms: "", voice: false, files: false, boost: 1 },
   savedConnections: {
     entries: [
       {
@@ -147,7 +148,6 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
   },
   modelProfile: ModelProfileID.Generic,
   transcriptionLanguages: [],
-  realtimeLanguages: [],
   voiceTranscription: {
     realtime: false,
     healthPath: "",
@@ -252,8 +252,6 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
     recoveryRequired: false,
   },
   credentialConfigured: true,
-  postProcessingCredentialConfigured: false,
-  textToSpeechCredentialConfigured: false,
   holdAvailable: true,
   holdAvailabilityReason: "",
   micaActive: false,
@@ -265,12 +263,10 @@ const connection = (
 ): ConnectionResult => ({
   reachable: errorKind === ConnectionErrorKind.$zero,
   probe: ConnectionProbe.ConnectionProbeModels,
-  requestedURL: "https://example.test/v1/models",
   httpStatus: errorKind === ConnectionErrorKind.$zero ? 200 : 503,
   latencyMilliseconds: 18,
   errorKind,
   checkedAt: "2026-08-31T12:00:00Z",
-  modelPresence: ModelPresence.ModelPresenceListed,
   modelIDs: ["speech/stt"],
 });
 
@@ -280,7 +276,6 @@ describe("app readiness", () => {
       ...connection(ConnectionErrorKind.ConnectionErrorResponse),
       reachable: true,
       httpStatus: 200,
-      modelPresence: ModelPresence.ModelPresenceUnavailable,
       modelIDs: [],
     };
     const readiness = appReadiness(settings(), value, devices, false);

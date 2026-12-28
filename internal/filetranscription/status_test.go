@@ -12,7 +12,7 @@ import (
 func TestInitialFileCapabilityEventsMatchEmptyBindingSnapshot(t *testing.T) {
 	var events []FileTranscriptionStatus
 	service := NewService(nil, nil, nil, nil, nil, nil,
-		func() (string, error) { return "", nil },
+		func() (string, error) { return "", nil }, nil,
 		func(status FileTranscriptionStatus) { events = append(events, status) },
 		nil, nil, nil)
 	assertEmpty := func(status FileTranscriptionStatus) {

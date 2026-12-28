@@ -58,6 +58,47 @@ func (c *recorder) copyPending() error {
 	return errors.New("pending transcript changed before copy completed")
 }
 
+// copyLast puts the last finished dictation on the clipboard, for a shortcut
+// used from any app. It never types and never touches a recording in progress.
+func (c *recorder) copyLast() error {
+	c.mu.Lock()
+	pending := c.pending != "" && c.status.CanCopy
+	c.mu.Unlock()
+	if pending {
+		if err := c.copyPending(); err != nil {
+			return err
+		}
+	}
+	c.mu.Lock()
+	if c.closed.Load() {
+		c.mu.Unlock()
+		return errors.New("application is shutting down")
+	}
+	resting := c.status.State == Idle || c.status.State == Failed
+	text := c.status.Transcript
+	if !resting {
+		text = c.kept.status.Transcript
+	}
+	outcome := CopiedLast
+	if text == "" {
+		outcome = NothingToCopy
+	} else if !pending {
+		if err := c.targetPlatform.Copy(context.Background(), text); err != nil {
+			c.mu.Unlock()
+			return err
+		}
+	}
+	if !resting {
+		c.mu.Unlock()
+		return nil
+	}
+	c.status.Outcome = outcome
+	status := c.status
+	c.mu.Unlock()
+	c.publish(status)
+	return nil
+}
+
 // Explicit current-result commands never depend on optional history retention.
 func (c *recorder) copyCurrent(generation uint64) error {
 	c.mu.Lock()

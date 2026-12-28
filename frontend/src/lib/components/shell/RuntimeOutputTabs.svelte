@@ -115,7 +115,7 @@
     </button>
   {/each}
   {#if !instances.length && !unavailable}
-    <span class="empty-label">No runtime installed</span>
+    <span class="empty-label">No local engine installed</span>
   {/if}
 </div>
 

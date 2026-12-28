@@ -282,7 +282,7 @@ func (s *Service) CaptureShortcut(request ShortcutCaptureRequest) (result Shortc
 		return ShortcutCaptureResult{}, fmt.Errorf("shortcut capture finished but working shortcuts were not restored: %w", resumeErr)
 	}
 	if canceled {
-		return ShortcutCaptureResult{Outcome: ShortcutCancelled, Message: "Capture cancelled. The current shortcut was kept."}, nil
+		return ShortcutCaptureResult{Outcome: ShortcutCancelled}, nil
 	}
 	shortcut := chord.String()
 	if shortcut == "" {
@@ -307,7 +307,7 @@ func (s *Service) CaptureShortcut(request ShortcutCaptureRequest) (result Shortc
 		Outcome:  ShortcutCaptured,
 		Shortcut: shortcut,
 		Changed:  true,
-		Message:  "Captured. Save changes to register this shortcut with the operating system.",
+		Message:  "Captured.",
 	}, nil
 }
 

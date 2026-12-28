@@ -33,7 +33,7 @@ func testFrame(value byte) []byte {
 
 func TestSegmenterClosesOnlyAfterSustainedSilence(t *testing.T) {
 	detector := &decisions{values: []bool{false, true, true, true, false, false}}
-	segmenter, err := NewSegmenter(detector, 1, 40)
+	segmenter, err := newSegmenter(detector, 1, 40)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestSegmenterClosesOnlyAfterSustainedSilence(t *testing.T) {
 }
 
 func TestSegmenterFlushesSpeechAndDropsSilence(t *testing.T) {
-	speech, _ := NewSegmenter(&decisions{values: []bool{true}}, 1, 1000)
+	speech, _ := newSegmenter(&decisions{values: []bool{true}}, 1, 1000)
 	if _, err := speech.Push(testFrame(7)); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestSegmenterFlushesSpeechAndDropsSilence(t *testing.T) {
 		t.Fatalf("short speech flush = %d bytes", len(chunk))
 	}
 
-	silence, _ := NewSegmenter(&decisions{values: []bool{false, false}}, 1, 1000)
+	silence, _ := newSegmenter(&decisions{values: []bool{false, false}}, 1, 1000)
 	_, _ = silence.Push(testFrame(0))
 	_, _ = silence.Push(testFrame(0))
 	if chunk := silence.Flush(); chunk != nil {
@@ -75,14 +75,14 @@ func TestSegmenterFlushesSpeechAndDropsSilence(t *testing.T) {
 
 func TestSegmenterPropagatesDetectorFailure(t *testing.T) {
 	want := errors.New("detector failed")
-	segmenter, _ := NewSegmenter(&decisions{err: want}, 1, 1000)
+	segmenter, _ := newSegmenter(&decisions{err: want}, 1, 1000)
 	if _, err := segmenter.Push(testFrame(1)); !errors.Is(err, want) {
 		t.Fatalf("error = %v, want %v", err, want)
 	}
 }
 
 func TestSegmenterReportsStabilizedDetectorActivity(t *testing.T) {
-	segmenter, err := NewSegmenter(&decisions{values: []bool{
+	segmenter, err := newSegmenter(&decisions{values: []bool{
 		false, false, false,
 		true, true,
 		false, false, false,
@@ -255,4 +255,14 @@ func TestFramePipeReframesAndZeroesBuffers(t *testing.T) {
 	if _, ok := <-pipe.Frames(); ok {
 		t.Fatal("frame channel remained open")
 	}
+}
+
+// newSegmenter splits on silence with everything else at its default.
+func newSegmenter(detector VoiceDetector, targetSeconds, silenceMilliseconds int) (*Segmenter, error) {
+	return NewSpeechSegmenter(detector, SpeechSegmenterOptions{
+		TargetSeconds:               targetSeconds,
+		SegmentSilenceMilliseconds:  silenceMilliseconds,
+		ActivitySilenceMilliseconds: silenceMilliseconds,
+		SpeechPaddingMilliseconds:   defaultPreRollMilliseconds,
+	})
 }

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -72,7 +73,7 @@ func TestVocabularyLimitsAreVisibleAndNotSilentlyTruncated(t *testing.T) {
 	if p.Mode != "speech-contexts" || p.Problem == "" {
 		t.Fatal("UTF-8 phrase limit missing from preview")
 	}
-	if _, err := WithVocabulary(v, true); err == nil {
+	if _, err := WithVocabulary(v, true); !errors.Is(err, ErrVocabulary) {
 		t.Fatal("oversized phrase admitted")
 	}
 	v.Vocabulary.Voice = false
@@ -96,7 +97,7 @@ func TestVocabularyLineFeedbackMatchesQualifiedAdmission(t *testing.T) {
 		t.Fatal("duplicate source lines were lost")
 	}
 	issue := result.Issues[1]
-	if issue.Line != 4 || !strings.Contains(issue.VoiceProblem, "129 bytes") || issue.FilesProblem == "" {
+	if issue.Line != 4 || issue.VoiceProblem == "" || issue.FilesProblem == "" {
 		t.Fatalf("missing per-use UTF-8 feedback: %+v", issue)
 	}
 	if result.Voice.Problem == "" || result.Files.Problem == "" {

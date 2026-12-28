@@ -3,6 +3,7 @@ package shortcut
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/tnware/freehand-stt/internal/config"
@@ -19,40 +20,93 @@ type Hold interface {
 	Configure(string) error
 }
 
-type Controller struct {
-	mu     sync.Mutex
-	global Global
-	hold   Hold
-	active config.Settings
-	// Bound globals are separate from saved preferences: startup may be degraded.
-	boundToggle string
-	boundShow   string
-	boundHold   string
-	toggle      func()
-	show        func()
-	hasState    bool
-	suspended   bool
+// Actions holds what each global shortcut does when it is pressed.
+type Actions struct {
+	Toggle, Show, CopyLast func()
 }
 
-func New(global Global, hold Hold, toggle, show func()) *Controller {
-	return &Controller{global: global, hold: hold, toggle: toggle, show: show}
+// binding is one shortcut registered with the operating system.
+type binding struct {
+	action hotkey.ShortcutAction
+	value  string
+	run    func()
+}
+
+// bindings are the shortcuts in effect. They are separate from the saved
+// preferences because one can be unavailable at startup.
+type bindings struct {
+	global [globalCount]string
+	hold   string
+}
+
+// globalCount is the number of shortcuts registered with the operating system.
+// Hold-to-talk uses its own keyboard hook.
+const globalCount = 3
+
+type Controller struct {
+	mu        sync.Mutex
+	global    Global
+	hold      Hold
+	active    config.Settings
+	bound     bindings
+	actions   [globalCount]binding // values are unset
+	hasState  bool
+	suspended bool
+}
+
+func New(global Global, hold Hold, actions Actions) *Controller {
+	return &Controller{global: global, hold: hold, actions: [globalCount]binding{
+		{action: hotkey.ToggleRecording, run: actions.Toggle},
+		{action: hotkey.ShowFreehand, run: actions.Show},
+		{action: hotkey.CopyLast, run: actions.CopyLast},
+	}}
 }
 
 func normalize(settings config.Settings) (config.Settings, error) {
-	var err error
-	settings.ToggleShortcut, err = hotkey.NormalizeFor(hotkey.ToggleRecording, settings.ToggleShortcut)
-	if err != nil {
-		return config.Settings{}, err
+	next := settings.Shortcuts()
+	for action, value := range map[hotkey.ShortcutAction]*string{
+		hotkey.ToggleRecording: &next.ToggleRecording,
+		hotkey.ShowFreehand:    &next.ShowFreehand,
+		hotkey.HoldToTalk:      &next.HoldToTalk,
+		hotkey.CopyLast:        &next.CopyLast,
+	} {
+		normalized, err := hotkey.NormalizeFor(action, *value)
+		if err != nil {
+			return config.Settings{}, err
+		}
+		*value = normalized
 	}
-	settings.ShowShortcut, err = hotkey.NormalizeFor(hotkey.ShowFreehand, settings.ShowShortcut)
-	if err != nil {
-		return config.Settings{}, err
+	return settings.WithShortcuts(next), nil
+}
+
+// boundGlobals lists the global shortcuts that are registered right now.
+func (c *Controller) boundGlobals() []binding {
+	var list []binding
+	for i, item := range c.actions {
+		if item.value = c.bound.global[i]; item.value != "" {
+			list = append(list, item)
+		}
 	}
-	settings.HoldShortcut, err = hotkey.NormalizeFor(hotkey.HoldToTalk, settings.HoldShortcut)
-	if err != nil {
-		return config.Settings{}, err
+	return list
+}
+
+// registerAll registers every binding, or none of them.
+func (c *Controller) registerAll(list []binding) (binding, error) {
+	for i, item := range list {
+		if err := c.global.Register(item.value, item.run); err != nil {
+			return item, errors.Join(err, c.unregister(list[:i]))
+		}
 	}
-	return settings, nil
+	return binding{}, nil
+}
+
+// unregister releases the bindings in reverse order, continuing past failures.
+func (c *Controller) unregister(list []binding) error {
+	var failures error
+	for _, item := range slices.Backward(list) {
+		failures = errors.Join(failures, c.global.Unregister(item.value))
+	}
+	return failures
 }
 
 // Start tolerates unavailable bindings without dropping independent shortcuts
@@ -65,14 +119,6 @@ func (c *Controller) configure(next config.Settings, startup bool) error {
 	return c.configureLocked(next, startup)
 }
 
-type bindings struct {
-	toggle, show, hold string
-}
-
-func (c *Controller) bound() bindings {
-	return bindings{c.boundToggle, c.boundShow, c.boundHold}
-}
-
 // ConfigureWithRollback captures preferences and effective bindings atomically
 // with applying a change. The settings transaction owns the returned rollback;
 // restoring it never retries an unavailable saved startup chord.
@@ -82,7 +128,7 @@ func (c *Controller) ConfigureWithRollback(next config.Settings) (func() error, 
 	if !c.hasState {
 		return nil, errors.New("shortcuts are not configured yet")
 	}
-	previous, effective := c.active, c.bound()
+	previous, effective := c.active, c.bound
 	if err := c.configureLocked(next, false); err != nil {
 		return nil, err
 	}
@@ -100,15 +146,15 @@ func (c *Controller) configureLocked(next config.Settings, startup bool) error {
 		return fmt.Errorf("shortcut configuration is invalid: %w", err)
 	}
 	// An unchanged preference must not retry an unavailable startup binding.
-	target := c.bound()
-	if !c.hasState || next.ToggleShortcut != c.active.ToggleShortcut {
-		target.toggle = next.ToggleShortcut
+	target := c.bound
+	saved, wanted := c.active.Shortcuts(), next.Shortcuts()
+	for i, item := range c.actions {
+		if value := wanted.Value(item.action); !c.hasState || value != saved.Value(item.action) {
+			target.global[i] = value
+		}
 	}
-	if !c.hasState || next.ShowShortcut != c.active.ShowShortcut {
-		target.show = next.ShowShortcut
-	}
-	if !c.hasState || next.HoldShortcut != c.active.HoldShortcut {
-		target.hold = next.HoldShortcut
+	if !c.hasState || wanted.HoldToTalk != saved.HoldToTalk {
+		target.hold = wanted.HoldToTalk
 	}
 	return c.applyLocked(next, target, startup)
 }
@@ -117,100 +163,86 @@ func (c *Controller) applyLocked(next config.Settings, target bindings, startup 
 	if c.suspended {
 		return errors.New("shortcuts cannot be changed while shortcut capture is active")
 	}
-	if c.hasState && ((target.toggle != "" && target.toggle == c.boundShow && target.toggle != c.boundToggle) ||
-		(target.show != "" && target.show == c.boundToggle && target.show != c.boundShow)) {
-		return errors.New("toggle/show shortcut swap cannot be applied atomically; save an unused intermediate shortcut first")
-	}
-	type binding struct {
-		action hotkey.ShortcutAction
-		value  string
-		cb     func()
-	}
-	newBindings := []binding{}
-	oldBindings := []binding{}
-	if target.toggle != c.boundToggle {
-		if target.toggle != "" {
-			newBindings = append(newBindings, binding{hotkey.ToggleRecording, target.toggle, c.toggle})
+	starting := !c.hasState
+	bound := c.bound
+	var added, removed, moved []binding
+	for i, item := range c.actions {
+		value, current := target.global[i], c.bound.global[i]
+		if value == current {
+			continue
 		}
-		if c.boundToggle != "" {
-			oldBindings = append(oldBindings, binding{hotkey.ToggleRecording, c.boundToggle, c.toggle})
+		if value != "" {
+			added = append(added, binding{item.action, value, item.run})
 		}
+		// New shortcuts are registered before old ones are released. One that
+		// moves to another action has to be released first.
+		if old := (binding{item.action, current, item.run}); slices.Contains(target.global[:], current) && current != "" {
+			moved = append(moved, old)
+		} else if current != "" {
+			removed = append(removed, old)
+		}
+		bound.global[i] = value
 	}
-	if target.show != c.boundShow {
-		if target.show != "" {
-			newBindings = append(newBindings, binding{hotkey.ShowFreehand, target.show, c.show})
-		}
-		if c.hasState {
-			if c.boundShow != "" {
-				oldBindings = append(oldBindings, binding{hotkey.ShowFreehand, c.boundShow, c.show})
-			}
+	for i, item := range moved {
+		if err := c.global.Unregister(item.value); err != nil {
+			_, _ = c.registerAll(moved[:i])
+			return fmt.Errorf("old shortcut could not be released; previous bindings were restored: %w", err)
 		}
 	}
-	registered := []binding{}
 	var startupErr error
-	for _, item := range newBindings {
-		if err := c.global.Register(item.value, item.cb); err != nil {
-			if startup && !c.hasState {
-				startupErr = errors.Join(startupErr, fmt.Errorf("%s shortcut %q was rejected by the operating system; it may be reserved or already used by another application. Record a different shortcut or clear it in Settings > Shortcuts: %w", hotkey.ActionLabel(item.action), item.value, err))
-				continue
-			}
-			for i := len(registered) - 1; i >= 0; i-- {
-				_ = c.global.Unregister(registered[i].value)
-			}
-			return config.ShortcutFieldError(item.action, item.value+" is reserved or used by another app. Record a different shortcut.", err)
+	registered := make([]binding, 0, len(added))
+	restore := func() {
+		_ = c.unregister(registered)
+		_, _ = c.registerAll(moved)
+	}
+	for _, item := range added {
+		err := c.global.Register(item.value, item.run)
+		if err == nil {
+			registered = append(registered, item)
+			continue
 		}
-		registered = append(registered, item)
+		if startup && starting {
+			startupErr = errors.Join(startupErr, fmt.Errorf("%s shortcut %q was rejected by the operating system; it may be reserved or already used by another application. Record a different shortcut or clear it in Settings > Shortcuts: %w", hotkey.ActionLabel(item.action), item.value, err))
+			for i := range c.actions {
+				if c.actions[i].action == item.action {
+					bound.global[i] = ""
+				}
+			}
+			continue
+		}
+		restore()
+		return config.ShortcutFieldError(item.action, item.value+" is reserved or used by another app. Record a different shortcut.", err)
 	}
 	var holdErr error
-	boundHold := c.boundHold
-	if c.hold != nil && (!c.hasState || target.hold != c.boundHold || next.HoldShortcut != c.active.HoldShortcut) {
+	bound.hold = c.bound.hold
+	if c.hold != nil && (starting || target.hold != c.bound.hold || next.HoldShortcut != c.active.HoldShortcut) {
 		apply := c.hold.Configure
-		if !c.hasState {
+		if starting {
 			apply = c.hold.Start
 		}
 		if err := apply(target.hold); err != nil {
 			holdErr = fmt.Errorf("hold-to-talk is unavailable: %w", err)
-			if !startup || c.hasState {
-				for i := len(registered) - 1; i >= 0; i-- {
-					_ = c.global.Unregister(registered[i].value)
-				}
+			if !startup || !starting {
+				restore()
 				return holdErr
 			}
 		} else {
-			boundHold = target.hold
+			bound.hold = target.hold
 		}
 	}
-	for _, item := range oldBindings {
+	for _, item := range removed {
 		if err := c.global.Unregister(item.value); err != nil {
-			for _, prior := range oldBindings {
-				_ = c.global.Register(prior.value, prior.cb)
+			for _, prior := range removed {
+				_ = c.global.Register(prior.value, prior.run)
 			}
-			for i := len(registered) - 1; i >= 0; i-- {
-				_ = c.global.Unregister(registered[i].value)
-			}
+			restore()
 			if c.hold != nil {
-				_ = c.hold.Configure(c.boundHold)
+				_ = c.hold.Configure(c.bound.hold)
 			}
 			return fmt.Errorf("old shortcut could not be released; previous bindings were restored: %w", err)
 		}
 	}
-	for _, item := range oldBindings {
-		if item.action == hotkey.ToggleRecording {
-			c.boundToggle = ""
-		} else {
-			c.boundShow = ""
-		}
-	}
-	for _, item := range registered {
-		if item.action == hotkey.ToggleRecording {
-			c.boundToggle = item.value
-		} else {
-			c.boundShow = item.value
-		}
-	}
-	c.active = next
-	c.boundHold = boundHold
-	c.hasState = true
+	c.active, c.bound, c.hasState = next, bound, true
 	return errors.Join(startupErr, holdErr)
 }
 
@@ -230,7 +262,7 @@ func (c *Controller) RetryHold() error {
 	if err := c.hold.Configure(c.active.HoldShortcut); err != nil {
 		return err
 	}
-	c.boundHold = c.active.HoldShortcut
+	c.bound.hold = c.active.HoldShortcut
 	return nil
 }
 
@@ -243,44 +275,20 @@ func (c *Controller) Suspend() error {
 	if !c.hasState {
 		return errors.New("shortcuts are not configured yet")
 	}
-	bindings := []struct {
-		action hotkey.ShortcutAction
-		value  string
-		cb     func()
-	}{{hotkey.ToggleRecording, c.boundToggle, c.toggle}, {hotkey.ShowFreehand, c.boundShow, c.show}}
-	unregistered := 0
-	for index, binding := range bindings {
-		if binding.value == "" {
-			unregistered++
-			continue
+	globals := c.boundGlobals()
+	for i, item := range globals {
+		if err := c.global.Unregister(item.value); err != nil {
+			_, rollback := c.registerAll(globals[:i])
+			return errors.Join(fmt.Errorf("shortcut capture could not suspend %q: %w", item.value, err), rollback)
 		}
-		if err := c.global.Unregister(binding.value); err != nil {
-			var rollback error
-			for prior := index - 1; prior >= 0; prior-- {
-				if bindings[prior].value == "" {
-					continue
-				}
-				rollback = errors.Join(rollback, c.global.Register(bindings[prior].value, bindings[prior].cb))
-			}
-			return errors.Join(fmt.Errorf("shortcut capture could not suspend %q: %w", binding.value, err), rollback)
-		}
-		unregistered++
 	}
 	if c.hold != nil {
 		if err := c.hold.Configure(""); err != nil {
-			var rollback error
-			for _, binding := range bindings {
-				if binding.value == "" {
-					continue
-				}
-				rollback = errors.Join(rollback, c.global.Register(binding.value, binding.cb))
-			}
+			_, rollback := c.registerAll(globals)
 			return errors.Join(fmt.Errorf("hold-to-talk could not be suspended for shortcut capture: %w", err), rollback)
 		}
 	}
-	if unregistered == len(bindings) {
-		c.suspended = true
-	}
+	c.suspended = true
 	return nil
 }
 
@@ -290,46 +298,24 @@ func (c *Controller) Resume() error {
 	if !c.suspended {
 		return nil
 	}
-	bindings := []struct {
-		action hotkey.ShortcutAction
-		value  string
-		cb     func()
-	}{{hotkey.ToggleRecording, c.boundToggle, c.toggle}, {hotkey.ShowFreehand, c.boundShow, c.show}}
-
 	// Capture has ended even if held keys or lost permission prevent the optional
 	// hook from rearming. Restore the independent globals before reporting that.
 	var holdErr error
 	if c.hold != nil {
-		if err := c.hold.Configure(c.boundHold); err != nil {
+		if err := c.hold.Configure(c.bound.hold); err != nil {
 			holdErr = fmt.Errorf("hold-to-talk could not be restored after shortcut capture: %w", err)
 		}
 	}
-	registered := 0
-	for index, binding := range bindings {
-		if binding.value == "" {
-			registered++
-			continue
+	if failed, err := c.registerAll(c.boundGlobals()); err != nil {
+		var rollback error
+		if c.hold != nil {
+			rollback = c.hold.Configure("")
 		}
-		if err := c.global.Register(binding.value, binding.cb); err != nil {
-			var rollback error
-			for prior := index - 1; prior >= 0; prior-- {
-				if bindings[prior].value == "" {
-					continue
-				}
-				rollback = errors.Join(rollback, c.global.Unregister(bindings[prior].value))
-			}
-			if c.hold != nil {
-				rollback = errors.Join(rollback, c.hold.Configure(""))
-			}
-			return errors.Join(fmt.Errorf("shortcut capture ended but the %s shortcut %q could not be restored: %w", hotkey.ActionLabel(binding.action), binding.value, err), holdErr, rollback)
-		}
-		registered++
+		return errors.Join(fmt.Errorf("shortcut capture ended but the %s shortcut %q could not be restored: %w", hotkey.ActionLabel(failed.action), failed.value, err), holdErr, rollback)
 	}
-	if registered == len(bindings) {
-		c.suspended = false
-		if holdErr != nil {
-			c.boundHold = ""
-		}
+	c.suspended = false
+	if holdErr != nil {
+		c.bound.hold = ""
 	}
 	return holdErr
 }

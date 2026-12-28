@@ -1,15 +1,10 @@
 <script lang="ts">
   let {
-    active = false,
     quiet = false,
-    held = false,
     history,
   }: {
-    active?: boolean;
     /** True when the native VAD has stabilized on silence. */
     quiet?: boolean;
-    /** The take is captured and in flight: it is history now, not a level. */
-    held?: boolean;
     /** Capture amplitude, oldest first. Each entry is one reading. */
     history: number[];
   } = $props();
@@ -18,9 +13,7 @@
   // one. No transition: the bars scroll, so consecutive values belong to
   // different moments and animating between them is meaningless.
   const height = (level: number) => (0.04 + 0.96 * level) * 100;
-  const fill = $derived(
-    held ? "bg-meter-rest/60" : !active ? "bg-meter-rest" : quiet ? "bg-meter-rest" : "bg-meter",
-  );
+  const fill = $derived(quiet ? "bg-meter-rest" : "bg-meter");
 </script>
 
 <!-- The transport owns the meter's height so a narrow window can shorten it

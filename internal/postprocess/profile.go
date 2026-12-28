@@ -20,7 +20,6 @@ type ProfileDescriptor struct {
 	ID                      config.PostProcessingPreset `json:"id"`
 	Name                    string                      `json:"name"`
 	Description             string                      `json:"description"`
-	InstructionEditable     bool                        `json:"instructionEditable"`
 	RecommendedInstruction  string                      `json:"recommendedInstruction,omitempty"`
 	SystemInstruction       string                      `json:"systemInstruction,omitempty"`
 	MaximumInstructionBytes int                         `json:"maximumInstructionBytes,omitempty"`
@@ -45,7 +44,6 @@ func Profiles() []ProfileDescriptor {
 			ID:                      config.PostProcessingPresetGeneric,
 			Name:                    catalog[0].Name,
 			Description:             catalog[0].Description,
-			InstructionEditable:     true,
 			RecommendedInstruction:  config.DefaultPostProcessingInstruction,
 			MaximumInstructionBytes: config.MaxPromptBytes,
 		},

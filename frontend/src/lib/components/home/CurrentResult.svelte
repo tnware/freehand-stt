@@ -3,6 +3,7 @@
   import ButtonIcon from "$lib/components/ui/button/ButtonIcon.svelte";
   import Volume2Icon from "@lucide/svelte/icons/volume-2";
   import CopyIcon from "@lucide/svelte/icons/copy";
+  import DownloadIcon from "@lucide/svelte/icons/download";
   import CheckIcon from "@lucide/svelte/icons/check";
   import EraserIcon from "@lucide/svelte/icons/eraser";
 
@@ -36,6 +37,7 @@
     message = "",
     failed = false,
     onCopy,
+    onSave,
     onClear,
     onListen,
     listenBusy = false,
@@ -62,19 +64,28 @@
     message?: string;
     failed?: boolean;
     onCopy: () => Promise<boolean>;
+    /** Offered where keeping the text as a file makes sense. */
+    onSave?: () => Promise<boolean>;
     onClear: () => void;
     onListen?: () => void;
     listenBusy?: boolean;
     listenDisabled?: boolean;
   } = $props();
   const feedback = new CopyFeedback();
-  onDestroy(() => feedback.dispose());
+  const saved = new CopyFeedback();
+  onDestroy(() => {
+    feedback.dispose();
+    saved.dispose();
+  });
   let following = $state(true);
   let jump = $state(0);
   const copyKey = $derived(
     speakers?.result
       ? `${resultKey}:${speakers.result.revision}:${speakers.view}:${speakers.timestamps}`
       : resultKey,
+  );
+  const undeliverable = $derived(
+    working || !canCopy || !!speakers?.loading || !!speakers?.measuredSilence,
   );
   async function copy() {
     const selected = speakers?.result ? speakers : undefined;
@@ -161,13 +172,21 @@
         <Button variant="ghost" size="xs" disabled={working} onclick={onClear}
           ><ButtonIcon icon={EraserIcon} />Clear</Button
         >
+        {#if onSave}<Button
+            variant="outline"
+            size="xs"
+            class="min-w-18"
+            disabled={undeliverable}
+            title="Save this transcript as a text file"
+            onclick={() => void saved.copy(copyKey, onSave)}
+            ><ButtonIcon
+              icon={saved.key === copyKey ? CheckIcon : DownloadIcon}
+            />{saved.key === copyKey ? "Saved" : "Save"}</Button
+          >{/if}
         <Button
           size="xs"
           class="min-w-20"
-          disabled={working ||
-            !canCopy ||
-            speakers?.loading ||
-            speakers?.measuredSilence}
+          disabled={undeliverable}
           onclick={copy}
           ><ButtonIcon
             icon={feedback.key === copyKey ? CheckIcon : CopyIcon}
@@ -279,7 +298,6 @@
 
 <style>
   /* Keep the reading measure and make room for the speaker and time columns. */
-  .speaker-result > .result-toolbar,
   .speaker-result :global(.speaker-transcript) {
     max-width: calc(76ch + 15rem + var(--l-inset) * 2);
   }

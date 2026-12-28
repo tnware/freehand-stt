@@ -3,7 +3,13 @@
 // frontend bindings (from the repository root: wails3 generate bindings -ts -i).
 import { chromium } from "../../frontend/node_modules/playwright/index.mjs";
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { join, basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
@@ -40,7 +46,7 @@ server.stderr.on("data", (chunk) => {
 });
 let browser;
 try {
-  for (const name of ["homepage.html", "homepage.ts"]) {
+  for (const name of ["homepage.html", "homepage.ts", "local.ts"]) {
     copyFileSync(
       new URL(`./app-preview/${name}`, import.meta.url),
       join(fixture, name),
@@ -70,33 +76,19 @@ try {
       ? route.continue()
       : route.abort(),
   );
-  await context.route("**/wails/runtime", async (route) => {
-    const call = route.request().postDataJSON();
-    // Native window visibility reads are fixture responses, not OS interaction.
-    if (call?.object === 6 && [14, 15].includes(call.method))
-      await route.fulfill({ contentType: "application/json", body: "false" });
-    else await route.abort();
-  });
-  await context.route("**/bindings/**/internal/windowing/service.*", (route) =>
-    route.fulfill({
-      contentType: "application/javascript",
-      body: `
-      export const SettingsVisible = async () => true;
-      export const AboutVisible = async () => false;
-      export const ShellReady = async () => {};
-      export const OpenSettings = async () => {};
-      export const OpenTaskSettings = async () => {};
-      export const OpenTaskConnection = async () => {};
-      export const OpenConnectionManager = async () => {};
-      export const OpenAbout = async () => {};
-      export const TakeSettingsRequest = async () => ({section: '', origin: ''});
-    `,
-    }),
+  // Window, menu and shortcut requests have no owner in a browser. The window
+  // counts as visible, so the status bar reads the computer's resources.
+  const windowing = readFileSync(
+    join(
+      frontend,
+      "bindings/github.com/tnware/freehand-stt/internal/windowing/service.ts",
+    ),
+    "utf8",
   );
-  await context.route("**/bindings/**/internal/buildinfo/service.*", (route) =>
+  const mainVisible = windowing.match(/MainVisible\(\)[^}]*ByID\((\d+)/)[1];
+  await context.route("**/wails/**", (route) =>
     route.fulfill({
-      contentType: "application/javascript",
-      body: 'export const Current = async () => ({version: ""});',
+      json: (route.request().postData() ?? "").includes(mainVisible) || null,
     }),
   );
   for (const task of ["transcription", "speech"]) {
@@ -106,7 +98,7 @@ try {
       errors.push(error.message);
       console.error(error.message);
     });
-    await page.goto(`${fixtureURL}?task=${task}&runtime-combined`);
+    await page.goto(`${fixtureURL}?task=${task}`);
     await page
       .getByRole("navigation", { name: "Workspace", exact: true })
       .getByRole("button", {
@@ -132,14 +124,14 @@ try {
       );
       await page.getByRole("button", { name: /Resume/ }).waitFor();
       await page
-        .getByRole("button", { name: /^Text to speech connection status:/ })
+        .getByRole("button", { name: /^Text to speech server status:/ })
         .click();
       await page
         .getByRole("button", { name: /^Check (again|now)$/ })
         .click();
       await page
         .getByRole("button", {
-          name: "Text to speech connection status: Reachable",
+          name: "Text to speech server status: Reachable",
           exact: true,
         })
         .waitFor();

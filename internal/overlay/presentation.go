@@ -5,6 +5,7 @@ import (
 
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/dictation"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/hotkey"
 	nativeoverlay "github.com/tnware/freehand-stt/internal/platform/overlay"
 )
@@ -30,13 +31,13 @@ func (s *Service) trackRunLocked(status dictation.Status) {
 	if status.State == dictation.Recording && status.SegmentNumber > s.run.checkpoints {
 		s.run.checkpoints = status.SegmentNumber
 	}
-	if (status.State == dictation.Ready || status.State == dictation.Failed) && s.run.finishedAt.IsZero() {
+	if (status.State == dictation.Ready || status.State == dictation.Failed || status.Outcome != "") && s.run.finishedAt.IsZero() {
 		s.run.finishedAt = time.Now()
 	}
 }
 
 func (s *Service) presentationLocked(status dictation.Status) nativeoverlay.OverlayStatus {
-	presentation := overlayForStatus(status)
+	presentation := describe(overlayForStatus(status), outcomeDetail(status), s.settings.OverlayLayout)
 	if s.outcomeDismissed || !visibilityIncludes(s.settings.OverlayVisibility, presentation.Kind) {
 		presentation.Kind = nativeoverlay.OverlayHidden
 	}
@@ -76,6 +77,10 @@ func overlayForStatus(status dictation.Status) nativeoverlay.OverlayStatus {
 		kind = nativeoverlay.OverlayPostProcessing
 	case dictation.Ready:
 		kind = nativeoverlay.OverlayReady
+	case dictation.Idle:
+		if status.Outcome != "" {
+			kind = nativeoverlay.OverlayNotice
+		}
 	case dictation.Cancelling:
 		kind = nativeoverlay.OverlayCancelling
 	case dictation.Failed:
@@ -84,6 +89,9 @@ func overlayForStatus(status dictation.Status) nativeoverlay.OverlayStatus {
 		} else {
 			kind = nativeoverlay.OverlayFailed
 		}
+	}
+	if copyAnswer(status) != "" {
+		kind = nativeoverlay.OverlayNotice
 	}
 	captionEnabled := status.Live && status.LiveCaptions && (status.State == dictation.Recording || status.State == dictation.Transcribing)
 	caption := ""
@@ -98,6 +106,64 @@ func overlayForStatus(status dictation.Status) nativeoverlay.OverlayStatus {
 		CountdownDeadline: status.AutoStopDeadline,
 		CountdownDuration: time.Duration(status.AutoStopDurationMilliseconds) * time.Millisecond,
 	}
+}
+
+// copyAnswer replies to the copy shortcut, whatever the last run ended as.
+func copyAnswer(status dictation.Status) string {
+	switch status.Outcome {
+	case dictation.CopiedLast:
+		return "Last dictation copied"
+	case dictation.NothingToCopy:
+		return "There is no dictation to copy yet"
+	}
+	return ""
+}
+
+// outcomeDetail says why a run ended without its text simply being typed. A
+// glyph alone cannot, and Freehand's window is usually hidden.
+func outcomeDetail(status dictation.Status) string {
+	if answer := copyAnswer(status); answer != "" {
+		return answer
+	}
+	switch status.State {
+	case dictation.Idle:
+		switch status.Outcome {
+		case dictation.NothingHeard:
+			return "Nothing was heard, so nothing was typed"
+		case dictation.TimeLimit:
+			return "Recording reached its time limit. Your words were typed"
+		case dictation.CleanupEmpty:
+			return "Cleanup left no text, so nothing was typed"
+		case dictation.CleanupSkipped:
+			return "Cleanup did not work. Your words were typed as spoken"
+		}
+	case dictation.Failed:
+		switch {
+		case status.StartRejected:
+			return "Recording did not start. Open Freehand to see why"
+		case status.CanCopy && status.CopyExpected:
+			return "Your text is in Freehand, ready to copy"
+		case status.PartlyTyped:
+			return "Typing stopped part way. Copy the full text in Freehand"
+		case status.CanCopy:
+			return "Your text could not be typed. Copy it in Freehand"
+		case status.Failure.Source == failure.Microphone:
+			return "The microphone stopped. Open Freehand for details"
+		default:
+			return "Your words were not transcribed. Open Freehand for details"
+		}
+	}
+	return ""
+}
+
+// describe puts the detail on the overlay's text line. Detailed already has
+// room for it beside the rest.
+func describe(status nativeoverlay.OverlayStatus, detail string, layout config.OverlayLayout) nativeoverlay.OverlayStatus {
+	status.Detail = detail
+	if detail != "" && layout != config.OverlayLayoutDetailed {
+		status.CaptionEnabled, status.Caption = true, detail
+	}
+	return status
 }
 
 func optionsFromPreferences(preferences config.OverlayPreferences) nativeoverlay.OverlayOptions {
@@ -210,7 +276,7 @@ func visibilityIncludes(visibility config.OverlayVisibility, kind nativeoverlay.
 		return true
 	case nativeoverlay.OverlayTranscribing, nativeoverlay.OverlayPostProcessing, nativeoverlay.OverlayCancelling:
 		return visibility != config.OverlayVisibilityRecording
-	case nativeoverlay.OverlayReady, nativeoverlay.OverlayCopyRequired, nativeoverlay.OverlayFailed:
+	case nativeoverlay.OverlayReady, nativeoverlay.OverlayCopyRequired, nativeoverlay.OverlayFailed, nativeoverlay.OverlayNotice:
 		return visibility == config.OverlayVisibilityAll
 	default:
 		return false

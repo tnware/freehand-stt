@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/tnware/freehand-stt/internal/credential"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -20,9 +19,6 @@ type SavedConnectionSource interface {
 
 type Service struct {
 	savedConnections SavedConnectionSource
-	keys             credential.Store
-	processKeys      credential.Store
-	ttsKeys          credential.Store
 	client           *inference.Client
 	logger           *slog.Logger
 	lifecycleMu      sync.RWMutex
@@ -31,15 +27,11 @@ type Service struct {
 	closed           atomic.Bool
 }
 
-func NewService(keys, processKeys, ttsKeys credential.Store, client *inference.Client, logger *slog.Logger, sources ...SavedConnectionSource) *Service {
+func NewService(client *inference.Client, source SavedConnectionSource, logger *slog.Logger) *Service {
 	if logger == nil {
 		logger = diagnostics.DiscardLogger()
 	}
-	s := &Service{keys: keys, processKeys: processKeys, ttsKeys: ttsKeys, client: client, logger: logger.With("component", "connection")}
-	if len(sources) > 0 {
-		s.savedConnections = sources[0]
-	}
-	return s
+	return &Service{savedConnections: source, client: client, logger: logger.With("component", "connection")}
 }
 
 func (s *Service) operationContext(timeout time.Duration) (context.Context, context.CancelFunc) {
@@ -57,10 +49,7 @@ func (s *Service) operationContext(timeout time.Duration) (context.Context, cont
 }
 
 func (s *Service) log() *slog.Logger {
-	if s.logger != nil {
-		return s.logger
-	}
-	return diagnostics.DiscardLogger()
+	return s.logger
 }
 
 func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {

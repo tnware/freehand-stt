@@ -13,7 +13,6 @@ import {
   FileTranscriptionPhase,
   ConnectionErrorKind,
   ConnectionProbe,
-  ModelPresence,
   State,
   AppearanceMode,
   AuthenticationMode,
@@ -32,11 +31,13 @@ import {
   type Settings,
   type Status,
 } from "$lib/state";
-import { Session, type SessionServices } from "$lib/stores/session.svelte";
+import type { SessionServices } from "$lib/stores/session.svelte";
 
 const settings: Settings = {
+  revision: 1,
+  vocabularyUse: { phrases: 0, voice: false, files: false },
   managedRuntimes: [],
-  vocabulary: { terms: "", voice: false, files: false, boost: 2 },
+  vocabulary: { terms: "", voice: false, files: false, boost: 1 },
   modelProfile: ModelProfileID.Generic,
   rememberedModels: { entries: [], defaults: {} },
   modelProfiles: {
@@ -67,7 +68,6 @@ const settings: Settings = {
     realtime: [],
   },
   transcriptionLanguages: [],
-  realtimeLanguages: [],
   voiceTranscription: {
     realtime: false,
     healthPath: "",
@@ -171,8 +171,6 @@ const settings: Settings = {
     recoveryRequired: false,
   },
   credentialConfigured: false,
-  postProcessingCredentialConfigured: false,
-  textToSpeechCredentialConfigured: false,
   holdAvailable: true,
   holdAvailabilityReason: "",
   micaActive: false,
@@ -189,7 +187,6 @@ const processingProfiles: ProfileDescriptor[] = [
     id: PostProcessingPreset.PostProcessingPresetGeneric,
     name: "Custom instruction",
     description: "Use any OpenAI-compatible chat model.",
-    instructionEditable: true,
     recommendedInstruction: "Clean the transcript.",
     maximumInstructionBytes: 8192,
   },
@@ -197,7 +194,6 @@ const processingProfiles: ProfileDescriptor[] = [
     id: PostProcessingPreset.PostProcessingPresetS1Mini,
     name: "S1-mini by Superwhisper",
     description: "Use the fixed S1-mini normalization contract.",
-    instructionEditable: false,
     systemInstruction: "Built-in S1-mini instruction.",
     controls: {
       styling: ["casual", "semi-casual", "semi-formal", "formal"],
@@ -266,12 +262,10 @@ const historyEntry: HistoryEntry = {
 const connectionResult: ConnectionResult = {
   reachable: true,
   probe: ConnectionProbe.ConnectionProbeModels,
-  requestedURL: "https://example.test/v1/models",
   httpStatus: 200,
   latencyMilliseconds: 42,
   errorKind: ConnectionErrorKind.$zero,
   checkedAt: "2026-08-30T15:00:00Z",
-  modelPresence: ModelPresence.ModelPresenceListed,
   modelIDs: ["speech/stt", "speech/alternate"],
 };
 
@@ -295,6 +289,7 @@ const serviceWithStatus = (
     GetSettings: () => CancellablePromise.resolve(settings),
     GetPostProcessingProfiles: () =>
       CancellablePromise.resolve(processingProfiles),
+    ModelProfilesFor: () => CancellablePromise.resolve([]),
     RetryConfiguration: () => CancellablePromise.resolve(settings),
     ResetConfiguration: () => CancellablePromise.resolve(settings),
     SaveSettings: () => CancellablePromise.resolve(settings),
@@ -315,11 +310,7 @@ const serviceWithStatus = (
         truncated: false,
       }),
     TestSavedConnection: () => CancellablePromise.resolve(connectionResult),
-    TestConnection: () => CancellablePromise.resolve(connectionResult),
-    TestPostProcessingConnection: () =>
-      CancellablePromise.resolve(connectionResult),
-    TestTextToSpeechConnection: () =>
-      CancellablePromise.resolve(connectionResult),
+    TestServer: () => CancellablePromise.resolve(connectionResult),
     ...overrides.connection,
   },
   history: {
@@ -352,6 +343,8 @@ const serviceWithStatus = (
     EditFileSpeakers: () => CancellablePromise.reject(new Error("not used")),
     PreviewFileSpeakers: () => CancellablePromise.reject(new Error("not used")),
     CopyFileSpeakers: () => CancellablePromise.reject(new Error("not used")),
+    SaveFileSpeakers: () => CancellablePromise.reject(new Error("not used")),
+    SaveFileTranscript: () => CancellablePromise.resolve(true),
     TryFileStreamingAgain: () => CancellablePromise.resolve(),
     CancelFileTranscription: () => CancellablePromise.resolve(),
     CopyFileTranscript: () => CancellablePromise.resolve(),

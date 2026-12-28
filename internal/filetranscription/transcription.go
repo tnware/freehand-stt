@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tnware/freehand-stt/internal/diagnostics"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
@@ -358,6 +359,7 @@ func (s *Service) runFileTranscription(ctx context.Context, job fileJob) {
 				}
 			} else {
 				s.fileStatus.Message = err.Error()
+				s.fileStatus.Failure = failure.Of(failure.Request, err)
 				s.restoreKeptTranscriptLocked()
 			}
 			s.fileStatus.CanStart = true

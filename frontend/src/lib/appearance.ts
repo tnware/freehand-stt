@@ -1,7 +1,7 @@
 import { platformPresentation } from "$lib/platform";
 import { AppearanceMode, type Settings } from "$lib/state";
 
-export type RendererAppearanceMode = "system" | "light" | "dark";
+type RendererAppearanceMode = "system" | "light" | "dark";
 
 /** The mode pages show now. Mica is system material, so its pages follow it. */
 export function pageAppearanceMode(

@@ -8,17 +8,12 @@ import (
 	"github.com/tnware/freehand-stt/internal/audio"
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/diagnostics"
+	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/history"
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/settings"
 	"go.tnw.sh/freehand/realtime"
 )
-
-// Start begins a toggle-controlled recording. Native hold-to-talk starts use
-// StartWithMode so releasing the key remains their sole automatic boundary.
-func (c *recorder) start(mode RecordingMode) error {
-	return c.startWithMode(mode)
-}
 
 type startAttempt struct {
 	epoch      uint64
@@ -30,10 +25,6 @@ func (c *recorder) prepareStart() startAttempt {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return startAttempt{epoch: c.cancelEpoch, generation: c.status.Generation}
-}
-
-func (c *recorder) startWithMode(mode RecordingMode) error {
-	return c.startWithAttempt(mode, c.prepareStart())
 }
 
 func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) error {
@@ -59,9 +50,12 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 	c.mu.Unlock()
 	profile, err := c.captureRequestProfile()
 	if err != nil {
-		message := "Cannot start recording. Check Voice settings, connection, and credentials."
-		if errors.Is(err, settings.ErrManagedUnavailable) {
-			message = "Managed runtime is unavailable. Start or repair the selected runtime, then try again."
+		message := "Freehand could not read the settings or API key it needs. Check the model and server under Speech to text."
+		switch {
+		case errors.Is(err, settings.ErrManagedUnavailable):
+			message = "The local model is not running. Start it under Local models, then try again."
+		case errors.Is(err, config.ErrVocabulary):
+			message = "Your vocabulary list can’t be used with this model. Change the marked lines, or turn it off for Voice."
 		}
 		c.rejectStartLocked(attempt, err, message)
 		return err
@@ -95,12 +89,12 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 	c.keepFinishedLocked()
 	c.typing = nil
 	cfg := profile.Settings
+	cfg.MaxDurationSeconds = config.RecordingLimit(cfg)
 	if cfg.VoiceTranscription.Realtime {
 		cfg.VADEnabled = false
 		cfg.SilenceTrimming = false
 		cfg.AutoStopEnabled = false
 		cfg.SilenceSplitting = false
-		cfg.MaxDurationSeconds = config.VoiceRecordingLimit(cfg.VoiceTranscription, cfg.MaxDurationSeconds)
 	}
 	autoStopActive := cfg.AutoStopEnabled && mode == RecordingToggle
 	runCfg := cfg
@@ -165,6 +159,9 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 		c.mu.Lock()
 		c.typing = typing
 		c.status.Message = liveTypingMessage
+		if !target.Valid() {
+			c.status.Message = liveNoFieldMessage
+		}
 		c.status.LiveTyping = true
 		c.mu.Unlock()
 	}
@@ -192,7 +189,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 	var segmented *segmentedRun
 	var live *realtime.Session
 	var e error
-	failureSource := ""
+	failureSource := failure.Request
 	captureStarted := time.Now()
 	if cfg.VoiceTranscription.Realtime {
 		streamCapture, ok := c.capture.(audio.StreamCapture)
@@ -203,9 +200,9 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 				func(update realtime.Update) { c.publishLive(gen, update) },
 				func() { c.abortLiveTyping(gen) },
 			)
-			failureSource = liveFailure
+			failureSource = failure.Live
 			if e == nil {
-				failureSource = microphoneFailure
+				failureSource = failure.Microphone
 				c.mu.Lock()
 				c.realtime = live
 				c.mu.Unlock()
@@ -229,7 +226,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 				})
 			}
 			if e == nil {
-				failureSource = microphoneFailure
+				failureSource = failure.Microphone
 				c.mu.Lock()
 				c.segmented = segmented
 				c.mu.Unlock()
@@ -237,7 +234,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 			}
 		}
 	} else {
-		failureSource = microphoneFailure
+		failureSource = failure.Microphone
 		interruptions, e = c.capture.Start(c.ctx, cfg.MicrophoneID, cfg.MaxDurationSeconds)
 	}
 	if e != nil {
@@ -305,10 +302,51 @@ func (c *recorder) rejectStartLocked(attempt startAttempt, err error, message st
 		c.mu.Unlock()
 		return
 	}
+	if !c.status.StartRejected {
+		c.rejected.before = c.status
+	}
+	c.rejected.cause = err
 	c.status.State = Failed
 	c.status.StartRejected = true
 	c.status.Message = message
+	c.status.Failure = failure.Failure{}
+	if errors.Is(err, config.ErrVocabulary) {
+		c.status.Failure.Source = failure.Vocabulary
+	}
 	status := c.status
 	c.mu.Unlock()
 	c.publish(status)
+}
+
+// rejectedStart remembers what a refused start covered up.
+type rejectedStart struct {
+	before Status
+	cause  error
+}
+
+// dropRejection takes back a refused start once its cause may be gone. A nil
+// cause matches any refusal.
+func (c *recorder) dropRejection(cause error) {
+	c.mu.Lock()
+	if c.closed.Load() || !c.status.StartRejected || cause != nil && !errors.Is(c.rejected.cause, cause) {
+		c.mu.Unlock()
+		return
+	}
+	c.dropRejectionLocked()
+	status := c.status
+	c.mu.Unlock()
+	c.publish(status)
+}
+
+func (c *recorder) dropRejectionLocked() {
+	if !c.status.StartRejected {
+		return
+	}
+	status := c.rejected.before
+	c.rejected = rejectedStart{}
+	if status.State == Failed && !status.CanCopy {
+		// An older failure is not news again. Its transcript still is.
+		status = Status{State: Idle, Generation: status.Generation, Transcript: status.Transcript, TranscriptKept: status.TranscriptKept}
+	}
+	c.status = status
 }

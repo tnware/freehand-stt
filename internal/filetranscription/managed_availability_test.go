@@ -83,7 +83,7 @@ func newAvailabilityFixture(t *testing.T) *availabilityFixture {
 			return f.manager.ReserveInstances(rows)
 		}),
 	)
-	f.files = NewService(settings.CurrentSource(f.settings), settings.RequestProfiles(f.settings), nil, nil, nil, nil, nil,
+	f.files = NewService(settings.CurrentSource(f.settings), settings.RequestProfiles(f.settings), nil, nil, nil, nil, nil, nil,
 		func(status FileTranscriptionStatus) { f.events = append(f.events, status) }, nil, nil, nil)
 	path := filepath.Join(t.TempDir(), "selected.wav")
 	if err := os.WriteFile(path, []byte("RIFF fixture"), 0600); err != nil {

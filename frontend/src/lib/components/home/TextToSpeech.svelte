@@ -3,10 +3,7 @@
   import EraserIcon from "@lucide/svelte/icons/eraser";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
-  import type { SeekRequest } from "$bindings/tts";
-  import type { Snippet } from "svelte";
   import Volume2Icon from "@lucide/svelte/icons/volume-2";
-  import PlaybackBar from "$lib/components/home/PlaybackBar.svelte";
   import WorkflowSettingsButton from "./WorkflowSettingsButton.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Textarea } from "$lib/components/ui/textarea";
@@ -34,21 +31,11 @@
 
   let {
     text = $bindable(""),
-    quickSettings,
     settings,
     status,
     unavailable = false,
     submitting = false,
-    seeking = false,
-    saving = false,
-    onSeek,
     onSpeak,
-    onPause,
-    onResume,
-    onRestart,
-    onStop,
-    onSave,
-    onClear,
     onOpenSettings,
     onTurnOn,
     turningOn = false,
@@ -56,21 +43,11 @@
     showSettings = true,
   }: {
     text?: string;
-    quickSettings?: Snippet;
     settings: Settings["textToSpeech"];
     status: TTSStatus;
     unavailable?: boolean;
     submitting?: boolean;
-    seeking?: boolean;
-    saving?: boolean;
-    onSeek?: (request: SeekRequest) => Promise<void>;
     onSpeak: (text: string) => void;
-    onPause: () => void;
-    onResume: () => void;
-    onRestart: () => void;
-    onStop: () => void;
-    onSave: () => void;
-    onClear: () => void;
     onOpenSettings: () => void;
     /** Everything is chosen and only the switch is off. */
     onTurnOn?: () => void;
@@ -93,11 +70,6 @@
     submitting || (isOwnSession && status.phase === TTSPhase.Generating),
   );
   const generating = $derived(status.phase === TTSPhase.Generating);
-  const showPlayback = $derived(
-    isOwnSession &&
-      status.phase !== TTSPhase.Idle &&
-      status.phase !== TTSPhase.Cancelled,
-  );
   const complete = $derived(
     Boolean(
       (settings.managedInstanceID || settings.baseURL.trim()) &&
@@ -115,17 +87,6 @@
       characterCount > 0 &&
       characterCount <= maximumCharacters,
   );
-  const stateLabel = $derived.by(() => {
-    if (!configured) return "Setup needed";
-    if (!isOwnSession) return "Ready to generate";
-    if (status.phase === TTSPhase.Generating) return "Generating";
-    if (status.phase === TTSPhase.Playing) return "Speaking";
-    if (status.phase === TTSPhase.Paused) return "Paused";
-    if (status.phase === TTSPhase.Completed) return "Complete";
-    if (status.phase === TTSPhase.Failed) return "Failed";
-    return "Ready to generate";
-  });
-
   function composerKey(event: KeyboardEvent) {
     if (
       event.key !== "Enter" ||
@@ -148,14 +109,13 @@
   aria-label="Speech composer"
 >
   <h2 class="sr-only">Compose</h2>
-  {#if quickSettings || showSettings}
+  {#if showSettings}
     <div class="workbench-toolbar justify-end">
-      {#if quickSettings}{@render quickSettings()}{/if}
-      {#if showSettings}<WorkflowSettingsButton
-          label="Text to speech settings"
-          disabled={optionsDisabled}
-          onclick={onOpenSettings}
-        />{/if}
+      <WorkflowSettingsButton
+        label="Text to speech settings"
+        disabled={optionsDisabled}
+        onclick={onOpenSettings}
+      />
     </div>
   {/if}
   <div class="flex min-h-24 flex-1 flex-col overflow-y-auto">
@@ -218,12 +178,6 @@
           · Shorten text to speak</span
         >{/if}
     </span>
-    {#if configured && (working || failed || (isOwnSession && status.phase === TTSPhase.Completed))}
-      <span
-        class="text-xs {failed ? 'text-destructive' : 'text-muted-foreground'}"
-        role="status">{stateLabel}</span
-      >
-    {/if}
     <div class="ml-auto flex shrink-0 items-center gap-2">
       <Button
         variant="ghost"
@@ -253,25 +207,4 @@
       </Button>
     </div>
   </div>
-  {#if showPlayback}
-    <div
-      class="flex min-h-20 max-h-32 shrink-0 flex-col justify-center overflow-y-auto border-t border-hairline bg-layer-fill"
-      aria-label="Generated audio"
-    >
-      <PlaybackBar
-        {status}
-        {onPause}
-        {onResume}
-        {onRestart}
-        {onSeek}
-        {seeking}
-        {saving}
-        {onStop}
-        {onSave}
-        {onClear}
-        {onOpenSettings}
-        embedded
-      />
-    </div>
-  {/if}
 </section>

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { Purpose } from "$bindings/savedconnection";
 import { settings } from "$lib/stores/session-fixtures";
-import { applyModelOptions, modelOptions } from "./modelSettings";
+import { ID, type Profile } from "$bindings/modelprofile";
+import {
+  applyModelOptions,
+  applyModelType,
+  modelOptions,
+} from "./modelSettings";
 
 const purposes = [
   Purpose.Voice,
@@ -74,4 +79,55 @@ describe("model preference ownership", () => {
       expect(modelOptions(current, purpose)).toEqual(options);
     },
   );
+});
+
+describe("choosing what kind of model it is", () => {
+  const type = (id: ID, extra: Partial<Profile> = {}) =>
+    ({ id, capabilities: {}, ...extra }) as Profile;
+
+  it("moves to a language and mode the model has", () => {
+    const current = structuredClone(settings);
+    current.voiceTranscription.language = "ja";
+    current.voiceTranscription.realtime = false;
+    current.modelProfiles.voiceTranscription = [
+      type(ID.Generic),
+      type(ID.VoxtralRealtime, {
+        languages: [{ code: "auto", label: "Automatic" }],
+      }),
+    ];
+    current.modelProfiles.voiceLiveOnly = [ID.VoxtralRealtime];
+    expect(applyModelType(current, Purpose.Voice, ID.VoxtralRealtime)).toBe(
+      true,
+    );
+    expect(current.voiceTranscription).toMatchObject({
+      modelProfile: ID.VoxtralRealtime,
+      language: "auto",
+      realtime: true,
+    });
+  });
+
+  it("starts with a voice the speech model has", () => {
+    const current = structuredClone(settings);
+    current.textToSpeech.voice = "alloy";
+    current.modelProfiles.speech = [
+      type(ID.Generic),
+      type(ID.MagpieTTS, { voices: ["Jason", "Aria"] }),
+    ];
+    applyModelType(current, Purpose.Speech, ID.MagpieTTS);
+    expect(current.textToSpeech.voice).toBe("default");
+    current.textToSpeech.voice = "Aria";
+    applyModelType(current, Purpose.Speech, ID.MagpieTTS);
+    expect(current.textToSpeech.voice).toBe("Aria");
+  });
+
+  it("refuses a kind this server cannot run", () => {
+    const current = structuredClone(settings);
+    const before = structuredClone(current);
+    current.modelProfiles.transcription = [type(ID.Generic)];
+    before.modelProfiles.transcription = [type(ID.Generic)];
+    expect(applyModelType(current, Purpose.Transcription, ID.Nemotron35)).toBe(
+      false,
+    );
+    expect(current).toEqual(before);
+  });
 });

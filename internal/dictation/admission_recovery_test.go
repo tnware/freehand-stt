@@ -96,6 +96,18 @@ func TestAdmissionFailurePreservesCompletedResultAndCopyRecovery(t *testing.T) {
 							t.Fatal("rejection captured a target, copied, inserted, or invoked inference")
 						}
 					}
+					if boundary == "profile" {
+						ForgetRejection(service, config.ErrVocabulary)
+						if !service.CurrentStatus().StartRejected {
+							t.Fatal("an unrelated change cleared the refusal")
+						}
+						ForgetRejection(service, settings.ErrManagedUnavailable)
+					} else {
+						ForgetRejection(service, nil)
+					}
+					if status := service.CurrentStatus(); status != previous {
+						t.Fatalf("a lifted refusal did not give the result back: %+v", status)
+					}
 					if text, err := PlaybackTranscript(service, previous.Generation); err != nil || text != previous.Transcript {
 						t.Fatalf("result playback capability lost: %q %v", text, err)
 					}

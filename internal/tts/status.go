@@ -1,7 +1,7 @@
 package tts
 
 import (
-	"github.com/tnware/freehand-stt/internal/history"
+	"github.com/tnware/freehand-stt/internal/failure"
 )
 
 type Phase string
@@ -26,22 +26,21 @@ const (
 )
 
 type Status struct {
-	Generation           uint64                     `json:"generation"`
-	Phase                Phase                      `json:"phase"`
-	Source               Source                     `json:"source,omitempty"`
-	HistoryID            uint64                     `json:"historyID,omitempty"`
-	HistoryVersion       history.HistoryTextVersion `json:"historyVersion,omitempty"`
-	PositionMilliseconds int64                      `json:"positionMilliseconds"`
-	DurationMilliseconds int64                      `json:"durationMilliseconds"`
-	Message              string                     `json:"message,omitempty"`
-	ErrorKind            string                     `json:"errorKind,omitempty"`
-	CanPause             bool                       `json:"canPause"`
-	CanResume            bool                       `json:"canResume"`
-	CanSeek              bool                       `json:"canSeek"`
-	CanRestart           bool                       `json:"canRestart"`
-	CanStop              bool                       `json:"canStop"`
-	CanSave              bool                       `json:"canSave"`
-	CanClear             bool                       `json:"canClear"`
+	Generation           uint64          `json:"generation"`
+	Phase                Phase           `json:"phase"`
+	Source               Source          `json:"source,omitempty"`
+	HistoryID            uint64          `json:"historyID,omitempty"`
+	PositionMilliseconds int64           `json:"positionMilliseconds"`
+	DurationMilliseconds int64           `json:"durationMilliseconds"`
+	Message              string          `json:"message,omitempty"`
+	Failure              failure.Failure `json:"failure,omitzero"`
+	CanPause             bool            `json:"canPause"`
+	CanResume            bool            `json:"canResume"`
+	CanSeek              bool            `json:"canSeek"`
+	CanRestart           bool            `json:"canRestart"`
+	CanStop              bool            `json:"canStop"`
+	CanSave              bool            `json:"canSave"`
+	CanClear             bool            `json:"canClear"`
 }
 
 func (s *Service) CurrentStatus() Status {
@@ -66,15 +65,6 @@ func (s *Service) historyID(generation uint64) uint64 {
 	}
 	return 0
 }
-func (s *Service) historyVersion(generation uint64) history.HistoryTextVersion {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.status.Generation == generation {
-		return s.status.HistoryVersion
-	}
-	return ""
-}
-
 func (s *Service) update(generation uint64, status Status) {
 	s.mu.Lock()
 	if s.closed.Load() || s.status.Generation != generation {
@@ -92,14 +82,14 @@ func (s *Service) isCurrent(generation uint64) bool {
 	return s.status.Generation == generation
 }
 
-func (s *Service) finish(generation uint64, phase Phase, message, errorKind string) {
+func (s *Service) finish(generation uint64, phase Phase, message string, reason failure.Failure) {
 	s.control.Lock()
 	defer s.control.Unlock()
-	s.finishLocked(generation, phase, message, errorKind)
+	s.finishLocked(generation, phase, message, reason)
 }
 
 // Caller owns control; stale work must never touch the shared player.
-func (s *Service) finishLocked(generation uint64, phase Phase, message, errorKind string) {
+func (s *Service) finishLocked(generation uint64, phase Phase, message string, reason failure.Failure) {
 	if s.closed.Load() || !s.isCurrent(generation) {
 		return
 	}
@@ -119,7 +109,7 @@ func (s *Service) finishLocked(generation uint64, phase Phase, message, errorKin
 		return
 	}
 	s.operation = nil
-	s.status.Phase, s.status.Message, s.status.ErrorKind = phase, message, errorKind
+	s.status.Phase, s.status.Message, s.status.Failure = phase, message, reason
 	s.status.PositionMilliseconds, s.status.DurationMilliseconds = position, duration
 	s.status.CanPause, s.status.CanResume, s.status.CanStop = false, false, false
 	s.status.CanSeek = phase == Completed && duration > 0

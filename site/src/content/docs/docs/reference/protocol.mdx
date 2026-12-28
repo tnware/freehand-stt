@@ -16,7 +16,7 @@ For connection setup, start with [Connect a server](../../guides/connect-a-serve
 | Shared behavior | [Headers](#headers), [metadata checks](#metadata-only-connection-check), [budgets and ceilings](#request-budgets-and-safety-ceilings), [language](#language-selection-contract) |
 
 :::caution[Profiles define client contracts, not every served model]
-The selected backend and model profile must both support an operation. Model
+The selected backend and model type must both support an operation. Model
 lists and health checks are GET-only metadata; they never establish capabilities
 through inference.
 :::
@@ -26,7 +26,7 @@ through inference.
 Voice shares one connection/model/profile between completed and qualified
 realtime transcription. Audio files, cleanup, and speech have independent
 selections. Profiles are explicit; URLs and model IDs never select one
-automatically. See [Model profiles](../../models/) for model-specific restrictions.
+automatically. See [Model types](../../models/) for model-specific restrictions.
 
 | Profile ID    | Implemented operations    | Contract                                                                                               |
 | ------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -257,7 +257,7 @@ playback.
 | Model, voice, options, request budget | Independent of transcription and cleanup |
 | Reused saved connection | Deliberately shares endpoint, authentication, plaintext-HTTP policy, and credential |
 | Voice lists | Generic has no portable discovery endpoint; qualified backends add [metadata discovery](#speech-voice-discovery) |
-| Manual voice ID | Allowed where the model profile permits it; Qwen3-TTS CustomVoice admits only qualified preset voices |
+| Manual voice ID | Allowed where the model type permits it; Qwen3-TTS CustomVoice admits only qualified preset voices |
 
 Example self-hosted values:
 
@@ -396,7 +396,7 @@ llama.cpp and vLLM.
 ## Language selection contract
 
 `voiceTranscription.language` and root `language` independently select microphone
-and file languages. Model profiles can further restrict languages and defaults.
+and file languages. Model types can further restrict languages and defaults.
 
 | Selection and contract | Request behavior |
 | --- | --- |
@@ -441,7 +441,7 @@ Discovery invokes no inference. Reflected credentials are omitted, redirects are
 rejected, and raw response bodies never appear in diagnostics. Names/languages
 are bounded display metadata, not capability evidence. Lists are transient and
 scoped to the connection/model; a saved voice's absence alone does not block it,
-subject to the model profile's voice restrictions.
+subject to the model type's voice restrictions.
 
 ### Qualified speech request fields
 
@@ -463,5 +463,5 @@ playback are outside this contract.
 
 <CardGrid>
   <LinkCard title="Backend compatibility" href="../../backends/" description="Find setup and limitations for a specific server." />
-  <LinkCard title="Model profiles" href="../../models/" description="Check model-specific controls and restrictions." />
+  <LinkCard title="Model types" href="../../models/" description="Check model-specific controls and restrictions." />
 </CardGrid>

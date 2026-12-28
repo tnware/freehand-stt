@@ -11,6 +11,7 @@ export { ShortcutAction };
 export const shortcutLabel = (action: ShortcutAction): string => {
   if (action === ShortcutAction.ToggleRecording) return "Toggle recording";
   if (action === ShortcutAction.ShowFreehand) return "Show Freehand";
+  if (action === ShortcutAction.CopyLast) return "Copy last dictation";
   return "Hold to talk";
 };
 
@@ -20,6 +21,9 @@ export const shortcutDescription = (action: ShortcutAction): string => {
   }
   if (action === ShortcutAction.ShowFreehand) {
     return "Reveal and focus Freehand from anywhere.";
+  }
+  if (action === ShortcutAction.CopyLast) {
+    return "Put your last dictation on the clipboard from anywhere.";
   }
   return "Hold the keys to record, then release them to finish.";
 };
@@ -89,6 +93,7 @@ export const shortcutValue = (
 ): string => {
   if (action === ShortcutAction.ToggleRecording) return settings.toggleShortcut;
   if (action === ShortcutAction.ShowFreehand) return settings.showShortcut;
+  if (action === ShortcutAction.CopyLast) return settings.copyShortcut ?? "";
   return settings.holdShortcut ?? "";
 };
 
@@ -101,6 +106,7 @@ export const setShortcutValue = (
     settings.toggleShortcut = value;
   else if (action === ShortcutAction.ShowFreehand)
     settings.showShortcut = value;
+  else if (action === ShortcutAction.CopyLast) settings.copyShortcut = value;
   else settings.holdShortcut = value;
 };
 
@@ -110,6 +116,7 @@ export const shortcutAssignments = (
   toggleRecording: settings.toggleShortcut,
   showFreehand: settings.showShortcut,
   holdToTalk: settings.holdShortcut ?? "",
+  copyLast: settings.copyShortcut ?? "",
 });
 
 const groupList = (groups: string[] | null): string => groups?.join(", ") ?? "";

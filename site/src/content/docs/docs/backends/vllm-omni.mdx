@@ -24,11 +24,11 @@ expose its HTTP API. Configure model loading and the GPU on that server.
    such as `http://127.0.0.1:8091/v1` for a local service on port 8091.
 3. Configure authentication. For `http://` to another computer on a trusted
    network, turn on **Allow an unencrypted connection**. Then save.
-4. Open **Text to speech → Voice and speed**, then select the connection and model.
-5. Choose the [Qwen3-TTS model profile](../../models/qwen3-tts/) to use its preset
+4. Open **Text to speech → Voice**, then select the connection and model.
+5. Choose the [Qwen3-TTS model type](../../models/qwen3-tts/) to use its preset
    speakers, ten languages, and voice-style instructions.
-6. Turn on **Enable text to speech**, choose a preset voice, and use **Preview**
-   to hear it. Choose **Save**.
+6. Choose a preset voice, and use **Preview**
+   to hear it.
 
 </Steps>
 
@@ -41,8 +41,8 @@ expose its HTTP API. Configure model loading and the GPU on that server.
 | Speech generation | `POST /v1/audio/speech`, `response_format: "wav"`, `stream: false`, then native playback |
 | Qwen CustomVoice controls | Adds `task_type: "CustomVoice"`, language name, and optional `instructions` |
 
-Generic model behavior offers standard voice-ID and speed fields when the
-loaded model accepts them. Choose the Qwen profile only for its matching
+**Other model** offers standard voice-ID and speed fields when the
+loaded model accepts them. Choose the Qwen type only for its matching
 checkpoint. Reference-voice uploads and voice-cloning tasks are unavailable.
 
 <CardGrid>

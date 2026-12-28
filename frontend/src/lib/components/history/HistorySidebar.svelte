@@ -19,7 +19,7 @@
     query = $bindable(""),
     source = $bindable<HistorySourceFilter>("all"),
     onSelect,
-    onOpenSettings,
+    onTurnOff,
     onClear,
   }: {
     entries: HistoryEntry[];
@@ -29,7 +29,7 @@
     query?: string;
     source?: HistorySourceFilter;
     onSelect: (id: number) => void;
-    onOpenSettings: () => void;
+    onTurnOff: () => void;
     onClear: () => void;
   } = $props();
   const uid = $props.id();
@@ -185,15 +185,14 @@
 
   <footer class="shrink-0 space-y-2 border-t border-hairline px-3 py-3">
     <div class="flex flex-wrap items-center gap-1">
-      <Button variant="outline" size="xs" onclick={onOpenSettings}
-        >History settings</Button
-      >
       <Button
-        variant="ghost"
+        variant="outline"
         size="xs"
         disabled={clearing || totalEntries.length === 0}
-        aria-busy={clearing}
         onclick={onClear}>Clear history</Button
+      >
+      <Button variant="ghost" size="xs" disabled={clearing} onclick={onTurnOff}
+        >Turn off</Button
       >
     </div>
   </footer>

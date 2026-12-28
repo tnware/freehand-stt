@@ -2,7 +2,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { Clipboard, Events, Window } from "@wailsio/runtime";
   import * as Manager from "$bindings/managedruntime/manager";
-  import { SettingsVisible } from "$bindings/windowing/service";
+  import { MainVisible } from "$bindings/windowing/service";
   import { Button } from "$lib/components/ui/button";
   import ProcessOutputTerminal from "$lib/components/ProcessOutputTerminal.svelte";
   import { ProcessOutputState } from "$lib/stores/process-output.svelte";
@@ -58,10 +58,9 @@
         return;
       }
       try {
-        // SettingsVisible is the existing main-window visibility binding;
-        // minimization is separately excluded from its reusable-window state.
+        // A minimized window still counts as open, so ask about that too.
         const [shown, minimized] = await Promise.all([
-          SettingsVisible(),
+          MainVisible(),
           Window.IsMinimised(),
         ]);
         if (!alive || request !== revision) return;

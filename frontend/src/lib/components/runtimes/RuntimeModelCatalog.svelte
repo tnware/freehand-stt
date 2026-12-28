@@ -118,9 +118,6 @@
   const supported = $derived(
     entry.supported && row?.status.supported !== false,
   );
-  const unavailableReason = $derived(
-    entry.unavailableReason || "This engine cannot run on this computer",
-  );
   const controlsLocked = $derived(!supported || locked || running);
   // The current speaker model is about to be replaced, so it may be missing.
   const canAddSpeakers = $derived(

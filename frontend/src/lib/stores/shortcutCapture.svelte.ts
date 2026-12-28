@@ -16,11 +16,7 @@ export type ShortcutFeedback = {
   message: string;
 };
 
-const emptyFeedback = (): Partial<Record<ShortcutAction, ShortcutFeedback | null>> => ({
-  [ShortcutAction.ToggleRecording]: null,
-  [ShortcutAction.ShowFreehand]: null,
-  [ShortcutAction.HoldToTalk]: null,
-});
+type Feedback = Partial<Record<ShortcutAction, ShortcutFeedback | null>>;
 
 type ShortcutService = Pick<
   typeof Service,
@@ -33,7 +29,7 @@ export class ShortcutCapture {
   preview = $state("");
   policies = $state<ShortcutPolicy[]>([]);
   policyError = $state("");
-  feedback = $state<Partial<Record<ShortcutAction, ShortcutFeedback | null>>>(emptyFeedback());
+  feedback = $state<Feedback>({});
 
   readonly #service: ShortcutService;
   #policyRequest: Promise<void> | null = null;
@@ -90,8 +86,10 @@ export class ShortcutCapture {
     this.preview = progress.shortcut;
   }
 
-  async record(settings: Settings, action: ShortcutAction) {
-    if (this.capturing) return;
+  /** The settings are asked for again at the end: a save may replace them. */
+  async record(current: () => Settings | null, action: ShortcutAction) {
+    const settings = current();
+    if (this.capturing || !settings) return;
     const generation = ++this.#captureGeneration;
     this.feedback[action] = null;
     this.preview = "";
@@ -104,15 +102,15 @@ export class ShortcutCapture {
       if (generation !== this.#captureGeneration) return;
       if (result.outcome === ShortcutCaptureOutcome.ShortcutCaptured) {
         if (!result.shortcut) throw new Error("Native shortcut capture returned no chord.");
-        setShortcutValue(settings, action, result.shortcut);
+        setShortcutValue(current() ?? settings, action, result.shortcut);
         this.feedback[action] = {
           state: "captured",
-          message: result.message || "Captured. Save changes to apply this shortcut.",
+          message: result.message || "Captured.",
         };
       } else if (result.outcome === ShortcutCaptureOutcome.ShortcutCancelled) {
         this.feedback[action] = {
           state: "cancelled",
-          message: result.message || "Capture cancelled. The current shortcut was kept.",
+          message: "Nothing was changed.",
         };
       } else {
         this.feedback[action] = {
@@ -142,7 +140,7 @@ export class ShortcutCapture {
     setShortcutValue(settings, action, "");
     this.feedback[action] = {
       state: "captured",
-      message: "Cleared. Save changes to leave this action without a shortcut.",
+      message: "Cleared.",
     };
   }
 
@@ -150,14 +148,14 @@ export class ShortcutCapture {
     setShortcutValue(settings, policy.action, policy.defaultShortcut ?? "");
     this.feedback[policy.action] = {
       state: "captured",
-      message: "Recommended shortcut restored. Save changes to apply it.",
+      message: "Recommended shortcut restored.",
     };
   }
 
   markSaved() {
     for (const { action } of this.policies) {
       if (this.feedback[action]?.state === "captured") {
-        this.feedback[action] = { state: "saved", message: "Saved and active." };
+        this.feedback[action] = { state: "saved", message: "Saved. It works now." };
       }
     }
   }
@@ -166,7 +164,7 @@ export class ShortcutCapture {
     this.#captureGeneration++;
     this.active = null;
     this.preview = "";
-    this.feedback = emptyFeedback();
+    this.feedback = {};
   }
 }
 

@@ -199,7 +199,7 @@
       class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-3"
     >
       <section
-        class="content-summary flex min-w-0 flex-col gap-3"
+        class="flex min-w-0 flex-col gap-3"
         aria-labelledby={`${uid}-run-details-heading`}
       >
         <div class="flex items-center gap-2">
@@ -270,7 +270,7 @@
         <dl class="details-grid">
           <dt class="text-muted-foreground">Server</dt>
           <dd>{@render endpointValue(details.server)}</dd>
-          <dt class="text-muted-foreground">Route</dt>
+          <dt class="text-muted-foreground">API path</dt>
           <dd class="break-all">{details.route}</dd>
           <dt class="text-muted-foreground">Authentication</dt>
           <dd>
@@ -312,7 +312,7 @@
             </dd>
           {/if}
           {#if details.errorKind}
-            <dt class="text-muted-foreground">Terminal error</dt>
+            <dt class="text-muted-foreground">Error</dt>
             <dd>{details.errorKind}</dd>
           {/if}
         </dl>
@@ -380,7 +380,7 @@
             <dd>
               {@render durationValue(details.captureDurationMilliseconds)}
             </dd>
-            <dt class="text-muted-foreground">VAD</dt>
+            <dt class="text-muted-foreground">Speech detection</dt>
             <dd>
               {@render statusValue(
                 details.vadEnabled ? details.vadMode || "On" : "Off",
@@ -448,7 +448,7 @@
                 details.silenceSplitting ? "positive" : "inactive",
               )}
             </dd>
-            <dt class="text-muted-foreground">Checkpoints</dt>
+            <dt class="text-muted-foreground">Parts</dt>
             <dd>
               {details.segmentCount?.toLocaleString() ?? "None"}
             </dd>
@@ -469,7 +469,7 @@
               >
                 <span>#</span>
                 <span>Audio</span>
-                <span>Boundary</span>
+                <span>Split at</span>
                 <span class="text-right">Request</span>
               </div>
               {#each details.segments as segment (segment.number)}
@@ -478,7 +478,7 @@
                 >
                   <div class="min-w-0">
                     <dt class="checkpoint-label text-muted-foreground">
-                      Checkpoint
+                      Part
                     </dt>
                     <dd>{segment.number}</dd>
                   </div>
@@ -490,7 +490,7 @@
                   </div>
                   <div class="min-w-0">
                     <dt class="checkpoint-label text-muted-foreground">
-                      Boundary
+                      Split at
                     </dt>
                     <dd class="[overflow-wrap:anywhere]">
                       {segment.boundary.replaceAll("_", " ")}
@@ -509,7 +509,7 @@
             </div>
             {#if details.segmentsTruncated}
               <p class="text-xs text-muted-foreground">
-                Only the first 128 checkpoint summaries are retained.
+                Only the first 128 parts are listed.
               </p>
             {/if}
           {/if}
@@ -531,7 +531,7 @@
                 id={`${uid}-processing-details-heading`}
                 class="content-section-title"
               >
-                Post-processing
+                Cleanup
               </svelte:element>
             </div>
             <Badge
@@ -548,7 +548,7 @@
             </dd>
             <dt class="text-muted-foreground">Model</dt>
             <dd>{@render modelValue(processing.model)}</dd>
-            <dt class="text-muted-foreground">Profile</dt>
+            <dt class="text-muted-foreground">Model type</dt>
             <dd>
               {processingProfileName([], processing.preset)}
             </dd>

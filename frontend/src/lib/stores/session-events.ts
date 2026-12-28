@@ -8,7 +8,7 @@ import {
   type Status,
   type TTSStatus,
 } from "$lib/state";
-import { explainFailure } from "$lib/utils/failure";
+import { Source } from "$bindings/failure";
 import { fileWorking } from "./files.svelte";
 import type { Session } from "./session.svelte";
 
@@ -57,7 +57,7 @@ export function subscribeSessionEvents(
       if (data.state === State.Idle || data.state === State.Failed) {
         void session.history.refresh();
         void session.editor.recheckDevices(
-          explainFailure(data.message).cause === "microphone",
+          data.failure?.source === Source.Microphone,
         );
       }
       dictationChanged(data, previous);
@@ -102,11 +102,6 @@ export function subscribeSessionEvents(
     subscribe("managed-runtime:status", ({ data }) => {
       const previous = session.runtime.statusFor(data.instance.id);
       session.runtime.applyStatus(data);
-      if (
-        data.status.state === "running" &&
-        previous?.status.state !== "running"
-      )
-        session.dictation.dismissRejection();
       // A file picked during a catalog check can see a temporarily fenced
       // endpoint. Recheck once on completion, never on check progress.
       const recoverSpeakers =
@@ -129,10 +124,9 @@ export function subscribeSessionEvents(
         void session.files.refresh();
     });
     subscribe("tts:status", ({ data }) => session.speech.applyStatus(data));
-    subscribe("settings:changed", ({ data }) => {
-      session.editor.applySettingsSnapshot(data);
-      session.dictation.dismissRejection();
-    });
+    subscribe("settings:changed", ({ data }) =>
+      session.editor.applySettingsSnapshot(data),
+    );
   } catch (cause) {
     dispose();
     throw cause;

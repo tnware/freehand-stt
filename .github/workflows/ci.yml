@@ -141,6 +141,10 @@ jobs:
       - run: npm --prefix frontend test
       - run: npm --prefix frontend run check
       - run: npm --prefix frontend run build
+      - name: Install Chromium for the interface journeys
+        working-directory: frontend
+        run: npx playwright install --with-deps --only-shell chromium
+      - run: npm --prefix frontend run test:browser
 
   windows:
     name: Windows ${{ matrix.arch }} package

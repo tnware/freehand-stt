@@ -8,7 +8,6 @@ describe("model provenance labels", () => {
     );
     expect(modelSources("one", [], ["one"])).toBe("Used before");
     expect(modelSources("one", ["one"], [])).toBe("On this server");
-    expect(modelSources("one", [], [], ["one"])).toBe("Unsaved changes");
   });
   it("does not label an unlisted current or manually entered model as a server result", () => {
     expect(modelSources("private/model", ["other/model"], [])).toBe(

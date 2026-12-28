@@ -10,7 +10,9 @@
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
   import ValueInput from "$lib/components/settings/ValueInput.svelte";
   import ValueRow from "$lib/components/settings/ValueRow.svelte";
-  import { VADMode, type Device, type Settings } from "$lib/state";
+  import { VADMode } from "$lib/state";
+  import { longestRecording, recordingLimit } from "$lib/utils/recordingLimit";
+  import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import {
     SYSTEM_DEFAULT_LABEL,
     SYSTEM_DEFAULT_MICROPHONE,
@@ -18,21 +20,10 @@
     microphoneMissing,
   } from "$lib/utils/microphone";
 
-  let {
-    settings = $bindable(),
-    devices,
-    microphoneChoice,
-    busy = false,
-    onChooseMicrophone,
-    onRefreshDevices,
-  }: {
-    settings: Settings;
-    devices: Device[];
-    microphoneChoice: string;
-    busy?: boolean;
-    onChooseMicrophone: (choice: string) => void;
-    onRefreshDevices: () => void;
-  } = $props();
+  let { editor }: { editor: SettingsEditor } = $props();
+  const settings = $derived(editor.draft!);
+  const devices = $derived(editor.devices);
+  const microphoneChoice = $derived(editor.microphoneChoice);
 
   const VAD_MODES = [
     {
@@ -62,7 +53,7 @@
   const vadMode = $derived(
     VAD_MODES.find((mode) => mode.value === settings.vadMode),
   );
-  const maximumDuration = $derived(settings.silenceSplitting ? 3600 : 262);
+  const maximumDuration = $derived(longestRecording(settings));
 
   function toggleVAD(enabled: boolean) {
     settings.vadEnabled = enabled;
@@ -104,8 +95,6 @@
   function toggleSilenceSplitting(enabled: boolean) {
     if (enabled) settings.vadEnabled = true;
     settings.silenceSplitting = enabled;
-    if (!enabled && settings.maxDurationSeconds > 262)
-      settings.maxDurationSeconds = 262;
   }
 
   function chooseVADMode(value: string) {
@@ -130,7 +119,7 @@
         <Select.Root
           type="single"
           value={microphoneChoice}
-          onValueChange={onChooseMicrophone}
+          onValueChange={(choice) => editor.chooseMicrophone(choice)}
         >
           <Select.Trigger id="microphone-select" class="w-full">
             <span class="flex min-w-0 items-center gap-2">
@@ -158,21 +147,21 @@
         <Button
           variant="ghost"
           size="icon-sm"
-          disabled={busy}
+          disabled={editor.devicesBusy}
           aria-label="Refresh microphones"
           title="Refresh microphones"
-          onclick={onRefreshDevices}
+          onclick={() => void editor.refreshDevices()}
         >
-          <RefreshCwIcon class={busy ? "animate-spin" : ""} />
+          <RefreshCwIcon class={editor.devicesBusy ? "animate-spin" : ""} />
         </Button>
       {/snippet}
     </ValueRow>
     <SettingRow
       controlID="max-duration"
       title="Maximum duration"
-      description={settings.silenceSplitting
+      description={maximumDuration > 262
         ? "Recording stops after this many seconds, up to 3,600 (one hour)."
-        : "Recording stops after this many seconds, up to 262. Turn on silence splitting for longer recordings."}
+        : "Recording stops after this many seconds. One request can hold 262. For longer recordings, use live dictation or turn on splitting below."}
     >
       {#snippet control()}
           <ValueInput
@@ -181,7 +170,12 @@
             min="1"
             max={maximumDuration}
             class="w-20"
-            bind:value={settings.maxDurationSeconds}
+            bind:value={
+              () => recordingLimit(settings),
+              (seconds) =>
+                (settings.maxDurationSeconds =
+                  seconds > maximumDuration ? maximumDuration : seconds)
+            }
           />
           <span class="form-value">seconds</span>
       {/snippet}
@@ -190,21 +184,22 @@
   <SettingsCard title="Silence">
     {#if settings.voiceTranscription.realtime}
       <p class="form-note">
-        Not used while live dictation is on. These apply when Freehand
-        transcribes after you stop.
+        Live dictation sends everything you say, so nothing here is used.
+        Trimming, automatic stop and splitting come back when you turn live
+        dictation off.
       </p>
-    {/if}
+    {:else}
     <SettingRow
       controlID="vad-enabled"
-      title="Voice activity detection"
-      description="Detect speech locally to trim silence, stop automatically, or split long recordings."
+      title="Notice when I am speaking"
+      description="Lets Freehand trim silence, stop by itself, or split long recordings. It listens on this computer only."
     >
       {#snippet control()}
         <Switch
           id="vad-enabled"
           checked={settings.vadEnabled}
           onCheckedChange={toggleVAD}
-          aria-label="Enable voice activity detection"
+          aria-label="Notice when I am speaking"
         />
       {/snippet}
     </SettingRow>
@@ -277,8 +272,9 @@
         {/snippet}
       </SettingRow>
     {/if}
+    {/if}
   </SettingsCard>
-  {#if settings.vadEnabled}
+  {#if settings.vadEnabled && !settings.voiceTranscription.realtime}
     <SettingsDisclosure
       title="Speech detection tuning"
       description="Sensitivity, silence padding and pause timing"
@@ -293,7 +289,7 @@
           value={settings.vadMode}
           onValueChange={chooseVADMode}
         >
-          <Select.Trigger class="w-full" aria-label="Voice activity detection mode"
+          <Select.Trigger class="w-full" aria-label="Detection mode"
             >{vadMode?.label ?? "Choose a mode"}</Select.Trigger
           >
           <Select.Content>
@@ -354,8 +350,8 @@
       {/if}
       {#if settings.autoStopEnabled}
         <SettingRow
-          title="Speech required to arm"
-          description="Ignore brief noises before starting an automatic-stop countdown."
+          title="Speech needed first"
+          description="How long you must have spoken before a pause can stop the recording."
         >
           {#snippet control()}
             {settings.autoStopMinimumSpeechMilliseconds} ms
@@ -369,7 +365,7 @@
             value={settings.autoStopMinimumSpeechMilliseconds}
             onValueChange={(value) =>
               (settings.autoStopMinimumSpeechMilliseconds = value)}
-            aria-label="Speech required to arm automatic stop"
+            aria-label="Speech needed before stopping automatically"
           />
           <div class="form-scale">
             <span>100 ms</span>

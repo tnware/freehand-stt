@@ -150,7 +150,7 @@ func (s *Service) StartRecording(mode RecordingMode) error {
 		return s.recorder.rejectStart(attempt, err, "Complete setup before starting a recording.")
 	}
 	if err := config.ValidateVoiceRecording(s.settings.Current().VoiceTranscription); err != nil {
-		return s.recorder.rejectStart(attempt, err, "Cannot start recording. Check the Voice connection, model, and settings.")
+		return s.recorder.rejectStart(attempt, err, "Cannot start recording. Check the dictation server and model.")
 	}
 	release, err := s.activity.BeginRecording()
 	if err != nil {
@@ -176,6 +176,17 @@ func (s *Service) StopRecording() error {
 func (s *Service) Cancel() error { return s.recorder.cancelRecording() }
 
 func (s *Service) CopyPending() error { return s.recorder.copyPending() }
+
+// CopyLast copies the last finished dictation. Only the shortcut uses it.
+func CopyLast(service *Service) error { return service.recorder.copyLast() }
+
+// ForgetRejection clears a refused start after what refused it changed: any
+// setting for a nil cause, otherwise only a refusal for that cause.
+func ForgetRejection(service *Service, cause error) {
+	if service != nil && service.recorder != nil {
+		service.recorder.dropRejection(cause)
+	}
+}
 
 func (s *Service) CurrentStatus() Status { return s.recorder.currentStatus() }
 

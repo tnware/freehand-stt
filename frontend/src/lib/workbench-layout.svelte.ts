@@ -3,7 +3,7 @@ import { MediaQuery, SvelteSet } from "svelte/reactivity";
 
 export type SidebarID =
   "workflow" | "settings" | "history" | "runtimes" | "connections";
-export type WorkbenchTab = "recent" | "output" | "diagnostics";
+type WorkbenchTab = "recent" | "output";
 const key = Symbol("workbench-layout");
 const storageKey = "freehand-workbench-layout-v1";
 
@@ -16,7 +16,7 @@ export class WorkbenchLayout {
   notificationsPaused = $derived(this.#modalNotificationOwners.size > 0);
   errorOwned = $derived(this.#inlineErrorOwners.size > 0);
   primaryOpen = $state(true);
-  /** Closed until asked for: it holds history and diagnostics, not the task. */
+  /** Closed until asked for: it holds recent transcripts and engine output, not the task. */
   bottomOpen = $state(false);
   compactPrimaryOpen = $state(false);
   tab = $state<WorkbenchTab>("recent");
@@ -26,8 +26,6 @@ export class WorkbenchLayout {
   runtimeInstanceID = $state("");
   /** An explicit setup recommendation; navigation only, never installation. */
   runtimeProviderID = $state("");
-  /** One-use navigation intent. Never persisted or applied to runtime settings. */
-  diagnosticWorkflow = $state<"voice" | "file">("voice");
   sidebars = $state<Partial<Record<SidebarID, Snippet>>>({});
   compact = new MediaQuery("(max-width: 699px)");
   bottomAvailable = new MediaQuery("(min-height: 560px)");
@@ -89,8 +87,7 @@ export class WorkbenchLayout {
       if (!value || typeof value !== "object") return;
       for (const field of ["primaryOpen", "bottomOpen"] as const)
         if (typeof value[field] === "boolean") this[field] = value[field];
-      if (["recent", "output", "diagnostics"].includes(value.tab))
-        this.tab = value.tab;
+      if (["recent", "output"].includes(value.tab)) this.tab = value.tab;
       if (Number.isFinite(value.bottomSize))
         this.bottomSize = Math.max(18, Math.min(55, value.bottomSize));
     } catch {
@@ -115,6 +112,9 @@ export class WorkbenchLayout {
 export function provideWorkbenchLayout(layout: WorkbenchLayout) {
   setContext(key, layout);
 }
-export function getWorkbenchLayout(): WorkbenchLayout | undefined {
-  return getContext(key);
+/** Only the main window has a workbench; its pages all render inside it. */
+export function getWorkbenchLayout(): WorkbenchLayout {
+  const layout = getContext<WorkbenchLayout | undefined>(key);
+  if (!layout) throw new Error("the workbench layout is missing");
+  return layout;
 }

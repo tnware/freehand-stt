@@ -2,9 +2,6 @@
   import EmptyState from "$lib/components/common/EmptyState.svelte";
   import PaneHeader from "$lib/components/home/PaneHeader.svelte";
   import HistoryIcon from "@lucide/svelte/icons/history";
-  import Notifications from "$lib/components/shell/Notifications.svelte";
-  import type { Message } from "$lib/utils/messages";
-  import PlaybackBar from "$lib/components/home/PlaybackBar.svelte";
   import HistoryList from "./HistoryList.svelte";
   import HistoryDetails from "./HistoryDetails.svelte";
   import SidebarContribution from "$lib/components/shell/SidebarContribution.svelte";
@@ -12,9 +9,10 @@
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import TurnOnHistory from "./TurnOnHistory.svelte";
   import HistorySidebar from "./HistorySidebar.svelte";
+  import ActionDialog from "$lib/components/common/ActionDialog.svelte";
+  import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import { Button } from "$lib/components/ui/button";
   import type { Session } from "$lib/stores/session.svelte";
-  import { FileTranscriptionPhase, State, TTSPhase } from "$lib/state";
   import {
     filterHistoryEntries,
     selectedHistoryEntry,
@@ -23,10 +21,11 @@
 
   let {
     session,
-    onOpenHistorySettings,
+    asking = $bindable(null),
   }: {
     session: Session;
-    onOpenHistorySettings: () => void;
+    /** Both throw away text that cannot be brought back. */
+    asking?: "off" | "clear" | null;
   } = $props();
 
   const layout = getWorkbenchLayout();
@@ -42,60 +41,9 @@
   const filtered = $derived(Boolean(query.trim()) || source !== "all");
   let view = $state<"transcript" | "details">("transcript");
 
-  const voiceActive = $derived(
-    session.dictation.status.state !== State.Idle &&
-      session.dictation.status.state !== State.Failed,
-  );
-  const fileWorking = $derived(
-    session.files.starting ||
-      [
-        FileTranscriptionPhase.FileTranscriptionUploading,
-        FileTranscriptionPhase.FileTranscriptionProcessing,
-        FileTranscriptionPhase.FileTranscriptionStreaming,
-        FileTranscriptionPhase.FileTranscriptionCancelling,
-      ].includes(session.files.status.phase),
-  );
-  const showPlayback = $derived(
-    session.speech.status.phase !== TTSPhase.Idle &&
-      session.speech.status.phase !== TTSPhase.Cancelled,
-  );
-
-  const messages = $derived.by(() => {
-    const out: Message[] = [];
-    if (session.messages.info)
-      out.push({
-        id: "system-info",
-        tone: "info",
-        source: "system",
-        text: session.messages.info,
-        onDismiss: () => session.messages.dismissInfo(),
-      });
-    const speechFailureVisible =
-      showPlayback &&
-      session.speech.status.phase === TTSPhase.Failed &&
-      session.messages.isSpeechFailure(session.speech.status.generation);
-    if (session.messages.error && !speechFailureVisible)
-      out.push({
-        id: "error",
-        tone: "error",
-        source: "action",
-        text: session.messages.error,
-        onDismiss: () => session.messages.dismissError(),
-      });
-    if (session.messages.notice)
-      out.push({
-        id: "notice",
-        tone: "success",
-        source: "action",
-        text: session.messages.notice,
-        onDismiss: () => session.messages.dismissNotice(),
-      });
-    return out;
-  });
-
   function choose(id: number) {
     selectedID = id;
-    if (layout?.compact.current) {
+    if (layout.compact.current) {
       layout.compactPrimaryOpen = false;
       document
         .querySelector<HTMLButtonElement>(
@@ -105,14 +53,18 @@
     }
   }
 
-  async function clearHistory() {
-    if (clearing || !retained.length) return;
+  async function drop() {
+    if (clearing) return;
     clearing = true;
-    try {
-      await session.history.clearHistory();
-    } finally {
-      clearing = false;
-    }
+    const done =
+      asking === "clear"
+        ? await session.history.clearHistory()
+        : await session.editor.updateQuickSettings(
+            { historyEnabled: false },
+            "history-enabled",
+          );
+    clearing = false;
+    if (done) asking = null;
   }
 </script>
 
@@ -129,8 +81,8 @@
         bind:query
         bind:source
         onSelect={choose}
-        onOpenSettings={onOpenHistorySettings}
-        onClear={() => void clearHistory()}
+        onTurnOff={() => (retained.length ? (asking = "off") : void drop())}
+        onClear={() => (asking = "clear")}
       />
     </SidebarContribution>
   {/if}
@@ -189,8 +141,8 @@
                 session.history.copyHistoryEntryVersion(id, version)}
               onDelete={(id) => session.history.deleteHistoryEntry(id)}
               ttsEnabled={settings?.textToSpeech.enabled ?? false}
-              ttsAvailable={!voiceActive &&
-                !fileWorking &&
+              ttsAvailable={!session.voiceActive &&
+                !session.fileWorking &&
                 session.speech.canListen}
               ttsPending={session.speech.listening ?? undefined}
               ttsStatus={session.speech.status}
@@ -203,10 +155,7 @@
         <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {#snippet emptyActions()}
             {#if !enabled}
-              <TurnOnHistory
-                editor={session.editor}
-                onOpenSettings={onOpenHistorySettings}
-              />
+              <TurnOnHistory editor={session.editor} />
             {:else if filtered}
               <Button
                 variant="outline"
@@ -234,30 +183,32 @@
           />
         </div>
       {/if}
-
-      {#if showPlayback && !layout}
-        <div class="shrink-0 border-t border-hairline">
-          <PlaybackBar
-            embedded
-            status={session.speech.status}
-            onPause={() => session.speech.pauseTTS()}
-            onResume={() => session.speech.resumeTTS()}
-            onRestart={() => session.speech.restartTTS()}
-            onSeek={(request) => session.speech.seekTTS(request)}
-            seeking={session.speech.seeking}
-            saving={session.speech.saving}
-            onStop={() => session.speech.stopTTS()}
-            onSave={() => session.speech.saveTTSAudio()}
-            onClear={() => session.speech.clearTTSAudio()}
-          />
-        </div>
-      {/if}
     </section>
   </div>
-
-  {#if messages.length}
-    <div class="relative z-50">
-      <Notifications {messages} abovePlayback={showPlayback} />
-    </div>
-  {/if}
 </div>
+
+<ActionDialog
+  open={asking !== null}
+  busy={clearing}
+  icon={Trash2Icon}
+  tone="danger"
+  title={asking === "off" ? "Turn off history?" : "Clear history?"}
+  description={`This removes ${retained.length === 1 ? "the transcript" : `all ${retained.length} transcripts`} kept here. ${retained.length === 1 ? "It" : "They"} cannot be brought back.`}
+  error={session.messages.error}
+  ondismiss={() => (asking = null)}
+>
+  {#snippet actions()}
+    <Button
+      variant="outline"
+      disabled={clearing}
+      data-dialog-initial-focus
+      onclick={() => (asking = null)}>Cancel</Button
+    >
+    <Button
+      variant="destructive"
+      disabled={clearing}
+      onclick={() => void drop()}
+      >{asking === "off" ? "Turn off and clear" : "Clear history"}</Button
+    >
+  {/snippet}
+</ActionDialog>

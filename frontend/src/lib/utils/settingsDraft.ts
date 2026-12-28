@@ -1,6 +1,11 @@
 import { Purpose } from "$bindings/savedconnection";
 import type { Settings } from "$lib/state";
-import { applyModel } from "./modelSettings";
+import {
+  applyModel,
+  applyModelOptions,
+  modelFor,
+  modelOptions,
+} from "./modelSettings";
 
 export type QuickSettingsPatch = Partial<
   Pick<
@@ -35,42 +40,77 @@ export type QuickSettingsPatch = Partial<
   >;
 };
 
-/** Keeps the editable draft independent from the backend-confirmed snapshot. */
-export const copySettings = (settings: Settings): Settings => ({
-  ...settings,
-  vocabulary: { ...settings.vocabulary },
-  voiceTranscription: {
-    ...settings.voiceTranscription,
-    headers: { ...settings.voiceTranscription.headers },
-    transcriptionOptions: {
-      ...settings.voiceTranscription.transcriptionOptions,
-      nemo: { ...settings.voiceTranscription.transcriptionOptions.nemo },
-    },
-  },
-  savedConnections: {
-    selected: { ...settings.savedConnections.selected },
-    entries: (settings.savedConnections.entries ?? []).map((c) => ({
-      ...c,
-      uses: [...(c.uses ?? [])],
-      details: { ...c.details, headers: { ...c.details.headers } },
-    })),
-  },
-  transcriptionOptions: {
-    ...settings.transcriptionOptions,
-    nemo: { ...settings.transcriptionOptions.nemo },
-  },
-  headers:
-    settings.headers == null ? settings.headers : { ...settings.headers },
-  postProcessing: {
-    ...settings.postProcessing,
-    generationOptions: { ...settings.postProcessing.generationOptions },
-  },
-  textToSpeech: {
-    ...settings.textToSpeech,
-    options: { ...settings.textToSpeech.options },
-  },
-  microphoneID: settings.microphoneID ?? "",
-});
+/** A separate copy of settings, whether plain or being edited. */
+export const copySettings = (settings: Settings): Settings => {
+  const copy = JSON.parse(JSON.stringify(settings)) as Settings;
+  copy.microphoneID ??= "";
+  copy.savedConnections.entries ??= [];
+  return copy;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Takes `next`, except where `draft` was changed after `base` was copied. While
+ * edits are being saved, `sent` tells a change made since from one on its way.
+ */
+function keepEdits(
+  base: unknown,
+  draft: unknown,
+  next: unknown,
+  sent: unknown,
+): unknown {
+  if (isRecord(base) && isRecord(draft) && isRecord(next)) {
+    const merged: Record<string, unknown> = {};
+    for (const key of new Set([...Object.keys(next), ...Object.keys(draft)])) {
+      const value = keepEdits(
+        base[key],
+        draft[key],
+        next[key],
+        isRecord(sent) ? sent[key] : sent,
+      );
+      if (value !== undefined) merged[key] = value;
+    }
+    return merged;
+  }
+  // Changed since, or still on its way: the answer to that save settles it.
+  return same(draft, sent) && same(sent, base) ? next : draft;
+}
+
+/**
+ * Newly saved settings with the edits made since they were sent. A feature that
+ * moved to another server takes that server's model rather than an edit meant
+ * for the old one.
+ */
+export function mergeSettings(
+  base: Settings,
+  draft: Settings,
+  next: Settings,
+  sent = base,
+): Settings {
+  const merged = keepEdits(base, draft, next, sent) as Settings;
+  for (const purpose of [
+    Purpose.Voice,
+    Purpose.Transcription,
+    Purpose.Cleanup,
+    Purpose.Speech,
+  ])
+    if (
+      draft.savedConnections.selected?.[purpose] !==
+      next.savedConnections.selected?.[purpose]
+    )
+      applyModelOptions(
+        merged,
+        purpose,
+        modelFor(next, purpose),
+        modelOptions(next, purpose),
+      );
+  return merged;
+}
 
 /** Builds a quick-control save without changing the confirmed settings snapshot. */
 export function quickSettingsDraft(

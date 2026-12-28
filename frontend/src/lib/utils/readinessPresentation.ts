@@ -1,7 +1,7 @@
 import type { Readiness, ReadinessStep } from "./readiness";
 import type { SettingsSectionID } from "$lib/navigation";
 
-export type ReadinessAction =
+type ReadinessAction =
   | {
       kind: "settings";
       label: string;
@@ -21,11 +21,11 @@ export function nextReadinessAction(readiness: Readiness): ReadinessAction {
     return { kind: "wait", label: "Looking for a microphone…" };
   if (prerequisite?.settingsSection) {
     const labels = {
-      server: "Configure transcription",
-      credential: "Review authentication",
+      server: "Choose a server",
+      credential: "Enter the API key",
       microphone: "Choose microphone",
       shortcut: "Choose shortcut",
-      connection: "Review connection",
+      connection: "Open the server",
     };
     return {
       kind: "settings",
@@ -44,7 +44,7 @@ export function nextReadinessAction(readiness: Readiness): ReadinessAction {
         (step) => step.id === "connection" && step.status === "attention",
       )
         ? "Check again"
-        : "Check connection",
+        : "Check server",
     };
   return { kind: "wait", label: "Waiting for settings…" };
 }

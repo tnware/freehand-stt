@@ -35,7 +35,7 @@
   const canDismiss = $derived(dismissible && !busy);
 
   $effect(() => {
-    if (open) return layout?.claimNotifications("modal");
+    if (open) return layout.claimNotifications("modal");
   });
 
   function focusInitialAction(event: Event) {

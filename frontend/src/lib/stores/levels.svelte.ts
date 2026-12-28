@@ -8,7 +8,7 @@
  *
  * Sixty readings at the sender's 30 Hz is about two seconds of history.
  */
-export class Levels {
+class Levels {
   /** Oldest first, so the meter scrolls left to right. */
   history = $state<number[]>([]);
 

@@ -6,16 +6,12 @@
   import type { Session } from "$lib/stores/session.svelte";
   import {
     acceptConnectionClose,
+    type ConnectionManagerRequest,
     type ShellNavigation,
   } from "$lib/shell-navigation.svelte";
   import { Purpose } from "$bindings/savedconnection";
-  import type {
-    ConnectionManagerRequest,
-    SettingsRequest,
-  } from "$bindings/windowing";
   import SettingsScreen from "$lib/components/settings/SettingsScreen.svelte";
-  import SettingsNav from "$lib/components/settings/SettingsNav.svelte";
-  import ConnectionManagerWindow from "../../../ConnectionManagerWindow.svelte";
+  import ServersPage from "./ServersPage.svelte";
   import PendingChangesDialog from "$lib/components/settings/PendingChangesDialog.svelte";
   import { shortcutCapture } from "$lib/stores/shortcutCapture.svelte";
   import type { SettingsSectionID } from "$lib/navigation";
@@ -26,7 +22,6 @@
     onReturn,
     onOpenRuntimes = onReturn,
     inspector = false,
-    visible = true,
     sections,
     workbenchPage = false,
     onNavigateExternal,
@@ -38,14 +33,13 @@
     onReturn: () => void;
     onOpenRuntimes?: () => void;
     inspector?: boolean;
-    visible?: boolean;
     sections?: SettingsSectionID[];
     workbenchPage?: boolean;
     onNavigateExternal?: (section: SettingsSectionID) => void;
     onConnectionNavigate?: (request: ConnectionManagerRequest) => void;
     onRevealSection?: (section: SettingsSectionID) => void;
   } = $props();
-  let manager = $state<ConnectionManagerWindow>();
+  let manager = $state<ServersPage>();
   let screen = $state<SettingsScreen>();
   let pending = $state<(() => void) | null>(null);
   let overlayPreviewing = $state(false);
@@ -53,11 +47,8 @@
   let alive = true;
   let afterConnection = $state<(() => void) | null>(null);
   $effect(() => {
-    if (!visible && overlayPreviewing) stopOverlayPreview();
-  });
-  $effect(() => {
     const settings = session.editor.draft;
-    if (!visible || !overlayPreviewing || !settings) return;
+    if (!overlayPreviewing || !settings) return;
     const current = ++revision;
     void OverlayService.StartPreview({
       preferences: {
@@ -93,7 +84,7 @@
   }
   function teardown() {
     stopOverlayPreview();
-    session.editor.clearCredentialDraft();
+    session.editor.cancelConnectionEdit();
     // Invalidate the old capture immediately. A late cancellation reply must
     // not reset a new capture started after navigating back to Shortcuts.
     const cancelling = shortcutCapture.cancel();
@@ -102,30 +93,26 @@
       if (alive) session.messages.fail(cause);
     });
   }
-  export function acceptRequest(request: SettingsRequest) {
-    const blocked =
-      (manager?.blocksReentry() ?? false) ||
-      (screen?.blocksNavigation() ?? false) ||
-      pending !== null ||
-      afterConnection !== null ||
-      session.editor.dirty ||
-      session.editor.saving ||
-      session.editor.managedConnectionTesting ||
-      shortcutCapture.capturing;
-    if (blocked) return false;
-    stopOverlayPreview();
-    return navigation.acceptRequest(request, false);
-  }
   function guard(action: () => void) {
-    if (screen?.blocksNavigation()) return;
     if (!alive || pending || afterConnection || session.editor.saving) return;
     if (manager)
       acceptConnectionClose(session.editor, () => {
         afterConnection = action;
         manager?.requestClose();
       });
-    else if (session.editor.runtimeDirty) pending = action;
+    else if (session.editor.runtimeDirty) void saveThen(action);
     else action();
+  }
+  /** Leaving asks only about edits that cannot be saved. */
+  async function saveThen(action: () => void) {
+    const saved = await session.editor.save();
+    if (!alive) return;
+    if (!saved) {
+      pending = action;
+      return;
+    }
+    pending = null;
+    action();
   }
   export function requestClose(action = onReturn) {
     guard(action);
@@ -164,20 +151,15 @@
       navigation.active = section;
     }
   }
-  async function resolve(save: boolean) {
-    if (save && !(await session.editor.save())) {
-      if (alive && session.editor.validationIssue) {
-        pending = null;
-        await tick();
-        await revealValidationIssue();
-      }
-      return;
-    }
-    if (!alive) return;
-    if (save) shortcutCapture.markSaved();
-    else session.editor.discardSettingsDraft();
+  async function keepEditing() {
+    pending = null;
+    await tick();
+    await revealValidationIssue();
+  }
+  function discard() {
     const action = pending;
     pending = null;
+    session.editor.discardSettingsDraft();
     action?.();
   }
   function returned(purpose?: Purpose) {
@@ -213,16 +195,10 @@
   class="flex min-h-0 min-w-0 flex-1 overflow-hidden"
 >
   {#if navigation.active === "connections"}
-    {#if !workbenchPage}<SettingsNav
-        active="connections"
-        onSelect={selectSection}
-        {sections}
-      />{/if}
     {#key navigation.connection}
-      <ConnectionManagerWindow
+      <ServersPage
         bind:this={manager}
         {session}
-        {workbenchPage}
         onCancelClose={() => (afterConnection = null)}
         initialRequest={navigation.connection ?? {
           id: "",
@@ -239,28 +215,15 @@
     {/key}
   {:else}
     <SettingsScreen
-      searchAllSettings={!!onNavigateExternal}
       bind:this={screen}
-      bind:session
+      {session}
       bind:active={navigation.active}
       {inspector}
-      {visible}
       {sections}
       {onRevealSection}
       onClose={() => requestClose()}
-      onOpenRuntimes={() => requestClose(onOpenRuntimes)}
-      decisionOpen={pending !== null}
       onNavigate={selectSection}
       onOpenConnection={openConnection}
-      onSaved={(finished) => {
-        if (!alive) return;
-        // Choosing the first model completes setup, so go straight to using it.
-        const ready =
-          finished &&
-          ["voice-transcription", "server"].includes(navigation.active);
-        if (inspector ? ready : navigation.saveReturnsToTask) onReturn();
-      }}
-      saveReturnsToTask={navigation.saveReturnsToTask}
       {overlayPreviewing}
       onStartOverlayPreview={() => (overlayPreviewing = true)}
       onStopOverlayPreview={stopOverlayPreview}
@@ -269,11 +232,13 @@
 </div>
 <PendingChangesDialog
   open={pending !== null}
-  busy={session.editor.saving}
-  title="Save changes?"
-  description="Your edits remain here until you save or discard them."
-  error={session.messages.error}
-  onKeepEditing={() => (pending = null)}
-  onDiscard={() => resolve(false)}
-  onSave={() => resolve(true)}
+  busy={session.editor.savingDraft}
+  title="This change could not be saved"
+  description="You can fix it, or leave without it."
+  error={session.editor.validationIssue?.message ?? session.messages.error}
+  discardLabel="Leave without it"
+  saveLabel="Try again"
+  onKeepEditing={() => void keepEditing()}
+  onDiscard={discard}
+  onSave={() => pending && void saveThen(pending)}
 />

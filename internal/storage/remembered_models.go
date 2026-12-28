@@ -148,7 +148,7 @@ func rememberActiveModels(state *connectionState, v config.Settings) error {
 		}
 		if !found {
 			if count >= modelsettings.MaxPerUse {
-				return errors.New("this connection already has 32 remembered models for this feature; forget an unused model first")
+				return errors.New("this server already has 32 remembered models for this feature; forget one you do not use first")
 			}
 			state.models = append(state.models, e)
 		}
@@ -190,7 +190,7 @@ func (s *Store) BeginModelEdits(edits []modelsettings.Edit) error {
 		}
 		if !found {
 			if count >= modelsettings.MaxPerUse {
-				return errors.New("this connection already has 32 remembered models for this feature; forget an unused model first")
+				return errors.New("this server already has 32 remembered models for this feature; forget one you do not use first")
 			}
 			state.models = append(state.models, e)
 		}

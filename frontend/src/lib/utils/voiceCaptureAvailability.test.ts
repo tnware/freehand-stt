@@ -4,7 +4,6 @@ import { Purpose } from "$bindings/savedconnection";
 import {
   ConnectionErrorKind,
   ConnectionProbe,
-  ModelPresence,
   type ConnectionResult,
 } from "$lib/state";
 import { settings } from "$lib/stores/session-fixtures";
@@ -17,12 +16,10 @@ import {
 const reachable: ConnectionResult = {
   reachable: true,
   probe: ConnectionProbe.ConnectionProbeModels,
-  requestedURL: "https://voice.test/v1/models",
   httpStatus: 200,
   latencyMilliseconds: 12,
   errorKind: ConnectionErrorKind.$zero,
   checkedAt: "2026-09-15T12:00:00Z",
-  modelPresence: ModelPresence.ModelPresenceListed,
   modelIDs: ["selected-speech-model"],
 };
 const connection: TaskConnectionDetails = {
@@ -45,7 +42,6 @@ const connection: TaskConnectionDetails = {
   model: "selected-speech-model",
   result: null,
   busy: false,
-  stale: false,
 };
 const runtime: Status = {
   supported: true,
@@ -120,17 +116,8 @@ describe("Voice connection availability", () => {
     expect(view.detail).toContain("404");
   });
 
-  it("does not claim readiness from missing, stale, or unreachable metadata", () => {
+  it("does not claim readiness from missing or unreachable metadata", () => {
     expect(manualVoiceAvailability(connection, true)).toMatchObject({
-      blocked: false,
-      action: "check",
-    });
-    expect(
-      manualVoiceAvailability(
-        { ...connection, stale: true, result: reachable },
-        true,
-      ),
-    ).toMatchObject({
       blocked: false,
       action: "check",
     });

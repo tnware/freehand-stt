@@ -20,7 +20,7 @@
   } = $props();
 
   const draft = $derived(editor.connectionDraft);
-  const busy = $derived(editor.saving || editor.managedConnectionTesting);
+  const busy = $derived(editor.saving);
   const reason = $derived(
     !draft?.details.managedInstanceID && !draft?.details.baseURL.trim()
       ? "Enter the server address."

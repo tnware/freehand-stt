@@ -3,6 +3,7 @@ import {
   type Catalog,
   type Connection,
 } from "$bindings/savedconnection";
+import { ID } from "$bindings/compatibility";
 import type { Settings } from "$lib/state";
 import { modelFor } from "./modelSettings";
 
@@ -40,22 +41,32 @@ export function plainHTTPReach(baseURL: string): "computer" | "network" | null {
 
 /** Completes an address typed without a scheme, as people read it off a server. */
 export function completeServerURL(value: string): string {
-  const typed = value.trim();
+  // "http:/host" would otherwise be read as a host named "http".
+  const typed = value.trim().replace(/^(https?):\/*(?=[^/])/i, "$1://");
   if (!typed || typed.includes("://") || /\s/.test(typed)) return typed;
   const url = parse(`http://${typed}`);
   if (!url?.hostname) return typed;
   return `${privateHost(url.hostname) ? "http" : "https"}://${typed}`;
 }
 
-/** A name for people who do not care to choose one, unique in the catalog. */
+/**
+ * A name for people who do not care to choose one, unique in the catalog. The
+ * address says little about a server on this computer, so its type names it.
+ */
 export function suggestedConnectionName(
-  baseURL: string,
+  server: { baseURL: string; compatibilityProfile: ID },
   taken: readonly string[],
+  types?: Settings["compatibilityProfiles"],
 ): string {
-  const url = parse(baseURL);
+  const url = parse(server.baseURL);
   if (!url?.hostname) return "";
+  const type =
+    server.compatibilityProfile !== ID.Generic &&
+    [types?.transcription, types?.postProcessing, types?.speech]
+      .flatMap((list) => list ?? [])
+      .find(({ id }) => id === server.compatibilityProfile)?.label;
   const base = (
-    loopbackHost(url.hostname) ? "Local server" : url.hostname
+    loopbackHost(url.hostname) ? type || url.host : url.hostname
   ).slice(0, 60);
   const used = new Set(taken.map((name) => name.toLocaleLowerCase()));
   let name = base;
@@ -99,7 +110,7 @@ export function connectionCanServe(
   );
 }
 
-export type ReusableConnection = {
+type ReusableConnection = {
   connection: Connection;
   /** The model the other workflow uses there; empty when it cannot carry over. */
   model: string;

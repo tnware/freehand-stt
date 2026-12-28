@@ -6,6 +6,8 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"go.tnw.sh/freehand/diarization"
+
+	"github.com/tnware/freehand-stt/internal/failure"
 )
 
 // FileTranscriptionPhase identifies the current stored-audio operation stage.
@@ -42,6 +44,7 @@ type FileTranscriptionStatus struct {
 	TranscriptRevision          uint64                 `json:"transcriptRevision"`
 	TranscriptKept              bool                   `json:"transcriptKept,omitzero"`
 	Message                     string                 `json:"message,omitempty"`
+	Failure                     failure.Failure        `json:"failure,omitzero"` // Why it failed, when Message is not written for people.
 	CanStart                    bool                   `json:"canStart"`
 	CanCancel                   bool                   `json:"canCancel"`
 	CanCopy                     bool                   `json:"canCopy"`
@@ -164,14 +167,20 @@ func PlaybackTranscript(service *Service) (string, error) {
 
 // CopyFileTranscript copies the completed stored-audio transcript.
 func (s *Service) CopyFileTranscript() error {
-	s.fileMu.Lock()
-	text := s.fileTranscript.String()
-	canCopy := s.fileStatus.CanCopy
-	s.fileMu.Unlock()
-	if !canCopy || text == "" {
-		return errors.New("no completed file transcript is available")
+	text, err := s.finishedTranscript()
+	if err != nil {
+		return err
 	}
 	return s.input.Copy(context.Background(), text)
+}
+
+func (s *Service) finishedTranscript() (string, error) {
+	s.fileMu.Lock()
+	defer s.fileMu.Unlock()
+	if text := s.fileTranscript.String(); s.fileStatus.CanCopy && text != "" {
+		return text, nil
+	}
+	return "", errors.New("no completed file transcript is available")
 }
 
 func (s *Service) fileTranscriptionActive() bool {

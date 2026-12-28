@@ -22,7 +22,7 @@ type testRecorder struct {
 
 // New preserves the compact setup used by the original state-machine tests
 // while constructing the new package-owned recorder and history dependency.
-func New(capture audio.Capture, platform insertion.Platform, client *inference.Client, keys credential.Store, source testSettings, changed func(Status)) *testRecorder {
+func New(capture audio.Capture, platform insertion.Platform, client *inference.Client, keys credential.Reader, source testSettings, changed func(Status)) *testRecorder {
 	settingsSource := settingspkg.Source(source.Current)
 	profiles := settingspkg.ProfileSource(func() (settingspkg.RequestProfile, error) {
 		cfg := source.Current()
@@ -43,13 +43,15 @@ func New(capture audio.Capture, platform insertion.Platform, client *inference.C
 	}
 }
 
-func (r *testRecorder) Start() error                           { return r.start(RecordingToggle) }
-func (r *testRecorder) StartWithMode(mode RecordingMode) error { return r.start(mode) }
-func (r *testRecorder) Stop() error                            { return r.stopCurrent() }
-func (r *testRecorder) Cancel() error                          { return r.cancelRecording() }
-func (r *testRecorder) CopyPending() error                     { return r.copyPending() }
-func (r *testRecorder) Status() Status                         { return r.currentStatus() }
-func (r *testRecorder) History() []history.HistoryEntry        { return r.history.Entries() }
+func (r *testRecorder) Start() error { return r.StartWithMode(RecordingToggle) }
+func (r *testRecorder) StartWithMode(mode RecordingMode) error {
+	return r.startWithAttempt(mode, r.prepareStart())
+}
+func (r *testRecorder) Stop() error                     { return r.stopCurrent() }
+func (r *testRecorder) Cancel() error                   { return r.cancelRecording() }
+func (r *testRecorder) CopyPending() error              { return r.copyPending() }
+func (r *testRecorder) Status() Status                  { return r.currentStatus() }
+func (r *testRecorder) History() []history.HistoryEntry { return r.history.Entries() }
 
 func (r *testRecorder) SetLogger(logger *slog.Logger) { r.logger = logger }
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/config"
+	"github.com/tnware/freehand-stt/internal/dictation"
 	"github.com/tnware/freehand-stt/internal/hotkey"
 	nativeoverlay "github.com/tnware/freehand-stt/internal/platform/overlay"
 )
@@ -166,7 +167,19 @@ func (s *Service) previewPresentationLocked(kind nativeoverlay.OverlayKind) nati
 			status.CaptionEnabled, status.Caption = true, previewCaption
 		}
 	}
-	return status
+	return describe(status, outcomeDetail(previewOutcome(kind)), s.previewRequest.Preferences.Layout)
+}
+
+// previewOutcome is a run that would end in this state.
+func previewOutcome(kind nativeoverlay.OverlayKind) dictation.Status {
+	switch kind {
+	case nativeoverlay.OverlayCopyRequired:
+		return dictation.Status{State: dictation.Failed, CanCopy: true}
+	case nativeoverlay.OverlayFailed:
+		return dictation.Status{State: dictation.Failed}
+	default:
+		return dictation.Status{State: dictation.Recording}
+	}
 }
 
 func previewKinds(visibility config.OverlayVisibility, kinds []nativeoverlay.OverlayKind) []nativeoverlay.OverlayKind {

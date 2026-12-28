@@ -322,17 +322,3 @@ export function modelSize(bytes: number): string {
     ? `${(bytes / 1_000_000_000).toFixed(1)} GB`
     : `${Math.ceil(bytes / 1_000_000)} MB`;
 }
-export function catalogGroups(models: Model[]) {
-  const sorted = [...models].sort(
-    (a, b) =>
-      Number(b.recommended) - Number(a.recommended) ||
-      a.name.localeCompare(b.name),
-  );
-  return [
-    { label: "Downloaded", models: sorted.filter((m) => m.installed) },
-    {
-      label: "Available to download",
-      models: sorted.filter((m) => !m.installed),
-    },
-  ];
-}

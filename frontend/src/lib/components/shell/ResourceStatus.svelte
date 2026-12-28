@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Events, Window } from "@wailsio/runtime";
-  import { SettingsVisible } from "$bindings/windowing/service";
+  import { MainVisible } from "$bindings/windowing/service";
   import { CPUState } from "$bindings/resources";
   import ActivityIcon from "@lucide/svelte/icons/activity";
   import * as Popover from "$lib/components/ui/popover";
@@ -47,7 +47,7 @@
       if (document.hidden) return hidden();
       try {
         const [shown, minimized] = await Promise.all([
-          SettingsVisible(),
+          MainVisible(),
           Window.IsMinimised(),
         ]);
         if (!alive || request !== revision) return;

@@ -143,9 +143,6 @@ describe("Session runtime mutation admission", () => {
         ...serviceWithStatus(() => CancellablePromise.resolve(idle), {
           settings: { GetSettings: () => CancellablePromise.resolve(current) },
           connection: {
-            TestConnection: () => metadata.promise,
-            TestPostProcessingConnection: () => metadata.promise,
-            TestTextToSpeechConnection: () => metadata.promise,
             TestSavedConnection: () => metadata.promise,
           },
         }),
@@ -154,16 +151,8 @@ describe("Session runtime mutation admission", () => {
       let checking: Promise<void> | undefined;
       try {
         await session.load();
-        checking =
-          feature === "file"
-            ? session.editor.testConnection()
-            : feature === "cleanup"
-              ? session.editor.testPostProcessingConnection()
-              : feature === "speech"
-                ? session.editor.testTextToSpeechConnection()
-                : session.editor.testSavedConnection("remote");
-        expect(session.editor.busy).toBe(true);
-        expect(session.editor.dirty).toBe(false);
+        checking = session.editor.checks.check("remote");
+        expect(session.editor.checks.busy("remote")).toBe(true);
 
         expect(await session.runtime.run("local", "Start")).toBe(true);
         expect(runtime.Start).toHaveBeenCalledExactlyOnceWith({
@@ -178,7 +167,7 @@ describe("Session runtime mutation admission", () => {
         });
         expect(session.runtime.errorFor("local")).toBe("");
         // Runtime completion must not cancel or finish the independent probe.
-        expect(session.editor.busy).toBe(true);
+        expect(session.editor.checks.busy("remote")).toBe(true);
       } finally {
         metadata.resolve(connectionResult);
         await checking;
@@ -186,28 +175,6 @@ describe("Session runtime mutation admission", () => {
       }
     },
   );
-
-  it("still blocks runtime changes while settings or credential drafts are dirty", async () => {
-    const runtime = runtimeBoundary();
-    const session = new Session({
-      ...serviceWithStatus(() => CancellablePromise.resolve(idle)),
-      runtime: runtime.service,
-    });
-    try {
-      await session.load();
-      session.editor.draft!.language = "fr";
-      expect(await session.runtime.run("local", "Start")).toBe(false);
-      session.editor.discardSettingsDraft();
-      session.editor.apiKey = "fixture-transient-credential";
-      expect(await session.runtime.run("local", "Start")).toBe(false);
-      expect(runtime.Start).not.toHaveBeenCalled();
-      session.editor.clearCredentialDraft();
-      expect(await session.runtime.run("local", "Start")).toBe(true);
-      expect(runtime.Start).toHaveBeenCalledOnce();
-    } finally {
-      session.dispose();
-    }
-  });
 
   it("waits for a pending quick save even when the visible draft is still clean", async () => {
     const saved = CancellablePromise.withResolvers<Settings>();

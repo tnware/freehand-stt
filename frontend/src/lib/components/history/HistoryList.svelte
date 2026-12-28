@@ -7,7 +7,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
-  import ClipboardIcon from "@lucide/svelte/icons/clipboard";
+  import CopyIcon from "@lucide/svelte/icons/copy";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import * as Menu from "$lib/components/ui/dropdown-menu";
   import InfoIcon from "@lucide/svelte/icons/info";
@@ -37,11 +37,7 @@
 
   let {
     entries,
-    emptyTitle = "Nothing kept yet",
-    emptyDescription = "The next finalized transcript will appear here.",
-    scrollable = true,
     reader = false,
-    maxHeight,
     live,
     onCopy,
     onCopyVersion,
@@ -55,13 +51,9 @@
     onListenLive,
   }: {
     entries: HistoryEntry[];
-    emptyTitle?: string;
-    emptyDescription?: string;
     /** Home owns an independent history scroller; settings scrolls as one page. */
-    scrollable?: boolean;
     /** A selected transcript stays expanded in the full History reader. */
     reader?: boolean;
-    maxHeight?: string;
     /** Ephemeral presentation of an active file run; retained history remains owned by Go. */
     live?: {
       generation: number;
@@ -96,7 +88,11 @@
 
   const outcomeDot = (outcome: HistoryOutcome): string => {
     if (outcome === HistoryOutcome.HistoryFailed) return "bg-destructive";
-    if (outcome === HistoryOutcome.HistoryCopyRequired) return "bg-warning";
+    if (
+      outcome === HistoryOutcome.HistoryCopyRequired ||
+      outcome === HistoryOutcome.HistoryPartlyTyped
+    )
+      return "bg-warning";
     if (outcome === HistoryOutcome.HistoryCancelled)
       return "bg-muted-foreground/50";
     return "bg-success";
@@ -122,7 +118,7 @@
     }
     const checkpoints = entry.details.segmentCount ?? 0;
     return checkpoints > 0
-      ? `${checkpoints.toLocaleString()} ${checkpoints === 1 ? "checkpoint" : "checkpoints"}`
+      ? `${checkpoints.toLocaleString()} ${checkpoints === 1 ? "part" : "parts"}`
       : "voice";
   };
 
@@ -217,7 +213,6 @@
   $effect(() => {
     const newestID = entries[0]?.id;
     if (
-      scrollable &&
       newestID !== undefined &&
       previousNewestID !== undefined &&
       newestID > previousNewestID
@@ -230,19 +225,15 @@
 
 <div
   bind:this={scrollContainer}
-  style:max-height={maxHeight}
-  class={cn(
-    "min-h-0 flex-1",
-    scrollable && "overflow-y-auto overscroll-contain",
-  )}
+  class="min-h-0 flex-1 overflow-y-auto overscroll-contain"
 >
   {#if entries.length === 0 && !live}
     <div class="flex min-h-full flex-col">
       <EmptyState
         variant="compact"
         icon={HistoryIcon}
-        title={emptyTitle}
-        description={emptyDescription}
+        title="Nothing kept yet"
+        description="The next finished transcript will appear here."
       />
     </div>
   {:else}
@@ -338,7 +329,7 @@
                 {#if feedback.key === "live"}
                   <CheckIcon class="text-success" />
                 {:else}
-                  <ClipboardIcon />
+                  <CopyIcon />
                 {/if}
               </TooltipButton>
             </div>
@@ -515,7 +506,7 @@
                         {#if feedback.key === `${entry.id}:${HistoryTextVersion.HistoryTextRaw}`}
                           <CheckIcon class="text-success" />
                         {:else}
-                          <ClipboardIcon />
+                          <CopyIcon />
                         {/if}
                       </TooltipButton>
                     </div>
@@ -566,7 +557,7 @@
                         {#if feedback.key === `${entry.id}:${HistoryTextVersion.HistoryTextProcessed}`}
                           <CheckIcon class="text-success" />
                         {:else}
-                          <ClipboardIcon />
+                          <CopyIcon />
                         {/if}
                       </TooltipButton>
                     </div>
@@ -670,7 +661,7 @@
                       class="min-w-20"
                       onclick={() => void copyText(entry, finalVersion)}
                       >{#if feedback.key === `${entry.id}:${finalVersion}`}<CheckIcon
-                        />Copied{:else}<ClipboardIcon />Copy{/if}</Button
+                        />Copied{:else}<CopyIcon />Copy{/if}</Button
                     >
                   {:else}<TooltipButton
                       variant="ghost"
@@ -686,7 +677,7 @@
                       {#if feedback.key === `${entry.id}:${finalVersion}`}
                         <CheckIcon class="text-success" />
                       {:else}
-                        <ClipboardIcon />
+                        <CopyIcon />
                       {/if}
                     </TooltipButton>{/if}
                   <Menu.Root>

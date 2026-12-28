@@ -47,15 +47,15 @@ import (
 )
 
 const (
-	applicationName             = "Freehand"
-	statusEvent                 = "dictation:status"
-	fileStatusEvent             = "file-transcription:status"
-	ttsStatusEvent              = "tts:status"
-	secondInstanceEvent         = "app:second-instance-revealed"
-	settingsChangedEvent        = "settings:changed"
-	settingsOpenEvent           = "settings:open"
-	settingsCloseRequestedEvent = "settings:close-requested"
-	aboutVisibilityEvent        = "about:visibility"
+	applicationName      = "Freehand"
+	statusEvent          = "dictation:status"
+	fileStatusEvent      = "file-transcription:status"
+	ttsStatusEvent       = "tts:status"
+	secondInstanceEvent  = "app:second-instance-revealed"
+	settingsChangedEvent = "settings:changed"
+	settingsOpenEvent    = "settings:open"
+	shellCloseEvent      = "shell:close-requested"
+	aboutVisibilityEvent = "about:visibility"
 )
 
 // Options carries what only the main package can supply: the embedded assets
@@ -225,7 +225,7 @@ func New(opts Options) (*App, error) {
 	settingsSource := settingsservice.CurrentSource(a.settingsService)
 	profileSource := settingsservice.RequestProfiles(a.settingsService)
 	a.dictation = dictation.NewService(a.audio, nativeInput, client, processor, settingsSource, settingsservice.DictationProfiles(a.settingsService), transcripts, admission, a.publishStatus, rootLogger.With("component", "dictation"))
-	a.files = filetranscription.NewService(settingsSource, profileSource, client, processor, transcripts, nativeInput, a.chooseAudioFile, a.publishFileStatus, a.publishFileDelta, admission, rootLogger)
+	a.files = filetranscription.NewService(settingsSource, profileSource, client, processor, transcripts, nativeInput, a.chooseAudioFile, a.chooseTranscriptSaveFile, a.publishFileStatus, a.publishFileDelta, admission, rootLogger)
 	a.playback = &nativeaudio.Playback{}
 	a.tts = tts.NewService(
 		settingsservice.TextToSpeechProfiles(a.settingsService),
@@ -250,7 +250,7 @@ func New(opts Options) (*App, error) {
 			}
 		},
 	})
-	a.connection = connection.NewService(keys, processingKeys, ttsKeys, client, rootLogger, settingsservice.ConnectionResolver(a.settingsService))
+	a.connection = connection.NewService(client, settingsservice.ConnectionResolver(a.settingsService), rootLogger)
 	a.inputService = inputservice.NewService(a.audio, a.capture, a, admission, settingsSource, a.publishShortcutCapture, rootLogger)
 	a.buildInfo = buildinfo.NewService(
 		opts.Release.ProductName,
@@ -267,19 +267,9 @@ func New(opts Options) (*App, error) {
 	)
 	// Settings lives in the main window, so its visibility is the main
 	// window's and its ready handshake is the shell's.
-	windowing.ConfigureSettings(a.windowing, windowing.SettingsNavigation{Ready: a.shellReady, Visible: a.mainWindow.open, Finish: a.finishSettings})
+	windowing.ConfigureMainWindow(a.windowing, a.mainWindow.open)
 	a.configureProcessOutput()
-	windowing.ConfigureTrayPopover(a.windowing, windowing.TrayPopoverNavigation{OpenMain: a.showMain, Hide: a.hideTrayPopover, Visible: a.trayPopover.open})
-	windowing.ConfigureConnections(a.windowing, windowing.ConnectionNavigation{
-		Exists: func(id string) bool {
-			for _, c := range store.ConnectionCatalog().Entries {
-				if c.ID == id {
-					return true
-				}
-			}
-			return false
-		},
-	})
+	windowing.ConfigureTrayPopover(a.windowing, windowing.TrayPopoverNavigation{OpenMain: a.showMain, Hide: a.hideTrayPopover})
 	a.services = []application.Service{
 		application.NewService(a.buildInfo),
 		application.NewService(resources.NewService()),
@@ -316,7 +306,11 @@ func New(opts Options) (*App, error) {
 		a.persistMainWindowPlacement(a.mainWindow.current())
 		a.tray.Close()
 	})
-	a.shortcuts = shortcut.New(a.wails.GlobalShortcut, a.hold, a.toggleRecording, a.showMain)
+	a.shortcuts = shortcut.New(a.wails.GlobalShortcut, a.hold, shortcut.Actions{
+		Toggle:   a.toggleRecording,
+		Show:     a.showMain,
+		CopyLast: a.copyLast,
+	})
 	a.wails.Event.OnApplicationEvent(events.Common.ApplicationStarted, a.onStarted)
 	a.installTray(rootLogger.With("component", "tray"))
 
@@ -556,6 +550,7 @@ func (a *App) publishSettings(settings settingsservice.SettingsDTO) {
 	if a.wails != nil {
 		a.wails.Event.Emit(settingsChangedEvent, settings)
 	}
+	dictation.ForgetRejection(a.dictation, nil)
 }
 
 // applyShortcuts gives the settings transaction an exact native rollback.
@@ -582,6 +577,13 @@ func (a *App) Resume() error {
 		return errors.New("shortcut controller is not ready")
 	}
 	return a.shortcuts.Resume()
+}
+
+// copyLast is the global copy shortcut.
+func (a *App) copyLast() {
+	if err := dictation.CopyLast(a.dictation); err != nil {
+		a.logger.Warn("copying the last dictation failed", "error_kind", diagnostics.ErrorKind(err))
+	}
 }
 
 // toggleRecording is the global toggle shortcut. It never cancels an in-flight

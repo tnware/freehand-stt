@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   runtimePresentation,
   modelSize,
-  catalogGroups,
   runtimeModelFor,
   runtimeModelRemoval,
   runtimeModelSelection,
@@ -427,53 +426,6 @@ describe("local runtime presentation", () => {
     ).toBe(42);
     expect(modelSize(0)).not.toMatch(/\d/);
     expect(modelSize(1_500_000_000)).toBe("1.5 GB");
-  });
-  it("groups downloaded and available models, with recommendations first without mutating the catalog", () => {
-    const models = [
-      {
-        id: "b",
-        name: "B",
-        contracts: [],
-        description: "",
-        sizeBytes: 0,
-        installed: false,
-        recommended: false,
-        updateAvailable: false,
-        requiresUpdate: false,
-        realtime: false,
-        profile: "generic",
-      },
-      {
-        id: "n",
-        name: "Nemotron 3.5",
-        contracts: [],
-        description: "",
-        sizeBytes: 0,
-        installed: false,
-        recommended: true,
-        updateAvailable: false,
-        requiresUpdate: false,
-        realtime: true,
-        profile: "nemotron",
-      },
-      {
-        id: "a",
-        name: "A",
-        contracts: [],
-        description: "",
-        sizeBytes: 0,
-        installed: true,
-        recommended: false,
-        updateAvailable: false,
-        requiresUpdate: false,
-        realtime: false,
-        profile: "generic",
-      },
-    ];
-    expect(catalogGroups(models).map((g) => g.models.map((m) => m.id))).toEqual(
-      [["a"], ["n", "b"]],
-    );
-    expect(models.map((m) => m.id)).toEqual(["b", "n", "a"]);
   });
 });
 

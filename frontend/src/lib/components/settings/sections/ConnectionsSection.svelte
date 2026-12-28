@@ -11,30 +11,11 @@
   } from "$lib/utils/connectionSetup";
   import SettingsDisclosure from "$lib/components/settings/SettingsDisclosure.svelte";
   import { platformPresentation } from "$lib/platform";
-  import {
-    connectionWorkflows,
-    managedConnectionSupports,
-  } from "$lib/utils/connectionChoices";
-  import { getContext, onMount } from "svelte";
-  import { session } from "$lib/stores/session.svelte";
+  import { connectionWorkflows } from "$lib/utils/connectionChoices";
+  import { getContext } from "svelte";
   import { SETTINGS_NAVIGATION, type SettingsSectionID } from "$lib/navigation";
-  import * as WindowingService from "$bindings/windowing/service";
-  const navigate = getContext<
-    ((section: SettingsSectionID) => void) | undefined
-  >(SETTINGS_NAVIGATION);
-  import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
-  onMount(() => {
-    void runtime.load();
-  });
-  async function openRuntimes() {
-    if (navigate) navigate("local-runtime");
-    else
-      try {
-        await WindowingService.OpenSettings("local-runtime");
-      } catch (cause) {
-        session.messages.fail(cause);
-      }
-  }
+  const navigate =
+    getContext<(section: SettingsSectionID) => void>(SETTINGS_NAVIGATION);
   import { Purpose } from "$bindings/savedconnection";
   import { ID } from "$bindings/compatibility";
   import { AuthenticationMode } from "$lib/state";
@@ -47,69 +28,34 @@
   import { Button } from "$lib/components/ui/button";
   import { Switch } from "$lib/components/ui/switch";
   import * as Select from "$lib/components/ui/select";
-  import ConnectionSaveActions from "$lib/components/settings/ConnectionSaveActions.svelte";
 
   let {
     editor,
-    runtime = session.runtime,
     activateFor = $bindable(),
     chooseWorkflow = false,
     formID,
-    externalActions = false,
-    error = "",
-    onBack,
     onSaved,
   }: {
     editor: SettingsEditor;
-    runtime?: ManagedRuntimeState;
     activateFor?: Purpose;
     chooseWorkflow?: boolean;
     formID?: string;
-    externalActions?: boolean;
     /** Shown here only when the actions are too; otherwise the footer has it. */
-    error?: string;
-    onBack: () => void;
     onSaved: (purpose?: Purpose, id?: string) => void;
   } = $props();
   const form = $derived(editor.connectionDraft);
   const catalog = $derived(editor.applied?.savedConnections);
-  const managed = $derived(form?.details.managedInstanceID != null);
-  const instance = $derived(
-    runtime.statusFor(form?.details.managedInstanceID ?? "")?.instance,
-  );
-  function setTarget(value: string) {
-    if (value === "manual") editor.setConnectionTarget(undefined);
-    else editor.setConnectionTarget("");
-    if (form && managed) form.uses = [];
-  }
-  function chooseInstance(value: string) {
-    editor.setConnectionTarget(value);
-    if (!form) return;
-    const selected = runtime.statusFor(value)?.instance;
-    form.uses = form.uses.filter((purpose) =>
-      managedConnectionSupports(selected, runtime.providers, purpose),
-    );
-    if (
-      activateFor &&
-      !managedConnectionSupports(selected, runtime.providers, activateFor)
-    )
-      activateFor = undefined;
-    if (activateFor && !form.uses.includes(activateFor))
-      form.uses = [...form.uses, activateFor];
-    if (!form.uses.length) {
-      const first = roles.find((role) =>
-        managedConnectionSupports(selected, runtime.providers, role.id),
-      );
-      if (first) form.uses = [first.id];
-    }
-  }
-  const busy = $derived(editor.saving || editor.managedConnectionTesting);
+  const managed = $derived(!!form?.details.managedInstanceID);
+  const busy = $derived(editor.saving);
   const reach = $derived(plainHTTPReach(form?.details.baseURL ?? ""));
   const suggestedName = $derived(
-    suggestedConnectionName(
-      form?.details.baseURL ?? "",
-      manualConnectionNames(catalog),
-    ),
+    form
+      ? suggestedConnectionName(
+          form.details,
+          manualConnectionNames(catalog),
+          editor.applied?.compatibilityProfiles,
+        )
+      : "",
   );
   const saved = $derived(
     form?.creating
@@ -121,8 +67,7 @@
     !!form &&
       !!saved &&
       (saved.baseURL !== form.details.baseURL ||
-        saved.compatibilityProfile !== form.details.compatibilityProfile ||
-        saved.managedInstanceID !== form.details.managedInstanceID),
+        saved.compatibilityProfile !== form.details.compatibilityProfile),
   );
   const roles = connectionWorkflows;
   function chooseUse(value: string) {
@@ -134,7 +79,7 @@
       form.uses = [...form.uses, activateFor];
   }
   const roleLabel = (p: Purpose) =>
-    roles.find((r) => r.id === p)?.label ?? "Connection";
+    roles.find((r) => r.id === p)?.label ?? "this";
   const usesTitle = $derived.by(() => {
     const names = roles
       .filter((role) => form?.uses.includes(role.id))
@@ -190,8 +135,7 @@
     purpose: Purpose,
     profile = form?.details.compatibilityProfile,
   ) {
-    if (managed)
-      return managedConnectionSupports(instance, runtime.providers, purpose);
+    if (managed) return !!form?.uses.includes(purpose);
     const catalog = editor.applied?.compatibilityProfiles;
     const list =
       purpose === Purpose.Voice
@@ -251,7 +195,6 @@
   $effect(() => {
     // A new editor or transport must not inherit feedback from the previous one.
     form;
-    form?.details.managedInstanceID;
     form?.details.compatibilityProfile;
     headerError = "";
   });
@@ -302,17 +245,6 @@
       const existingIDs = new Set(
         catalog?.entries?.map((connection) => connection.id),
       );
-      if (
-        managed &&
-        (!instance ||
-          !form.uses.length ||
-          form.uses.some((use) => !supports(use)))
-      ) {
-        session.messages.reportInfo(
-          "Choose a runtime with a qualified model for each selected use.",
-        );
-        return;
-      }
       if (await editor.saveConnection(purpose))
         onSaved(
           purpose,
@@ -338,7 +270,7 @@
                   {#if !supports(role.id)}<p
                       class="text-xs text-muted-foreground"
                     >
-                      Unavailable with this backend.
+                      This server type cannot do this.
                     </p>{/if}
                   {#if catalog?.selected?.[role.id] === form.id}<p
                       class="text-xs text-muted-foreground"
@@ -362,87 +294,18 @@
         {/if}
       {/snippet}
       <SettingsCard>
-        {#if !form.creating && managed}<ValueRow
-            id="connection-target"
-            label="Runs on"
-          >
-            {#snippet control()}
-              <Select.Root
-                type="single"
-                value={managed ? "managed" : "manual"}
-                onValueChange={setTarget}
-                disabled={busy}
-              >
-                <Select.Trigger id="connection-target" class="w-full"
-                  >{managed
-                    ? "Local model"
-                    : "Server"}</Select.Trigger
-                >
-                <Select.Content
-                  ><Select.Item value="manual">Server</Select.Item
-                  ><Select.Item value="managed"
-                    >Local model</Select.Item
-                  ></Select.Content
-                >
-              </Select.Root>
-            {/snippet}
-          </ValueRow>{/if}
         {#if managed}
-          <ValueRow
-            id="connection-instance"
-            label="Engine"
-            hint="It keeps its own model and address. Nothing else is stored here."
-          >
-            {#snippet control()}
-              <Select.Root
-                type="single"
-                value={form.details.managedInstanceID ?? ""}
-                onValueChange={chooseInstance}
-                disabled={busy || runtime.loading}
-              >
-                <Select.Trigger id="connection-instance" class="w-full"
-                  >{instance?.name ??
-                    (form.details.managedInstanceID
-                      ? "Unavailable"
-                      : "Choose one")}</Select.Trigger
-                >
-                <Select.Content>
-                  {#each runtime.instances as row (row.instance.id)}
-                    <Select.Item value={row.instance.id}
-                      >{row.instance.name} · {row.status.state ||
-                        "Unavailable"}</Select.Item
-                    >
-                  {/each}
-                  {#if form.details.managedInstanceID && !instance}<Select.Item
-                      value={form.details.managedInstanceID}
-                      >{form.details.managedInstanceID} · Unavailable</Select.Item
-                    >{/if}
-                </Select.Content>
-              </Select.Root>
-            {/snippet}
-          </ValueRow>
-          <div class="space-y-2 py-3">
-            <p class="text-xs text-muted-foreground">
-              {instance
-                ? `Selected model: ${instance.model}. Stopping it keeps it selected; Freehand never switches to a server on its own.`
-                : "This refers to a local model that is no longer there. Choose another, or switch to a server."}
-            </p>
-            {#if runtime.error}<p role="alert" class="text-xs text-destructive">
-                {runtime.error}
-              </p>{/if}
+          <p class="form-note">
+            This points at a local model. Change or remove the model itself
+            under Local models.
+          </p>
+          <div class="py-3">
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={busy}
-              onclick={openRuntimes}>Manage local runtimes…</Button
-            >
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy || runtime.loading}
-              onclick={() => void runtime.load()}>Refresh instances</Button
+              onclick={() => navigate("local-runtime")}>Open Local models</Button
             >
           </div>
         {:else}
@@ -672,11 +535,5 @@
         </SettingsDisclosure>
       {/if}
     </div>
-    {#if error}<p role="alert" class="shrink-0 text-[13px] text-destructive">
-        {error}
-      </p>{/if}
-    {#if !externalActions}
-      <ConnectionSaveActions {editor} {activateFor} {onBack} />
-    {/if}
   </form>
 {/if}

@@ -3,41 +3,14 @@ import {
   matchingSettingsSections,
   SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
-  sectionByID,
-  sectionsInGroup,
 } from "$lib/navigation";
 
 describe("settings navigation", () => {
-  it("organizes sections by user task", () => {
-    const overlay = sectionByID("overlay");
-
-    expect(overlay.label).toBe("Overlay");
-    expect(sectionsInGroup("capture").map((section) => section.id)).toEqual([
-      "vocabulary",
-      "shortcuts",
-      "audio",
-      "overlay",
-    ]);
-    expect(sectionsInGroup("application").map((section) => section.id)).toEqual(
-      ["general", "history"],
+  it("lists sections in the order their groups appear", () => {
+    const groups = SETTINGS_SECTIONS.map((section) =>
+      SETTINGS_GROUPS.indexOf(section.group),
     );
-    expect(
-      sectionsInGroup("workflows").map((section) => section.label),
-    ).toEqual([
-      "Voice transcription",
-      "Audio-file transcription",
-      "Cleanup",
-      "Text to speech",
-    ]);
-    expect(sectionsInGroup("shared").map((section) => section.id)).toEqual([
-      "connections",
-      "local-runtime",
-    ]);
-    expect(SETTINGS_SECTIONS.map((section) => section.id)).toEqual(
-      SETTINGS_GROUPS.flatMap((group) =>
-        sectionsInGroup(group).map((section) => section.id),
-      ),
-    );
+    expect(groups).toEqual([...groups].sort((a, b) => a - b));
   });
 
   it("keeps section identifiers unique", () => {
@@ -60,5 +33,5 @@ it("finds model management and live typing by the words users search", () => {
   );
   expect(
     matchingSettingsSections("live typing").map((section) => section.id),
-  ).toContain("general");
+  ).toContain("delivery");
 });

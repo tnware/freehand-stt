@@ -188,7 +188,7 @@ func TestCancellationOwnsLatePostProcessingSuccess(t *testing.T) {
 		processor,
 		transcripts,
 		nil,
-		nil,
+		nil, nil,
 		nil,
 		nil,
 		nil,

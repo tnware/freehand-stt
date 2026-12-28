@@ -32,14 +32,16 @@ API prefix and append `/audio/transcriptions`.
 <Steps>
 
 1. **Open the task.** With nothing set up yet, Voice and Audio file offer **Connect
-   to a server**. For speech open **Voice and speed**; for cleanup open **Cleanup**.
+   to a server**. For speech open **Voice** in Text to speech; for cleanup open **Cleanup**.
 2. **Enter the address**, a key if the server needs one, and the server type.
 3. **Choose Connect.** Freehand reads the server's model list. Nothing is saved
    until the server answers.
-4. **Pick a model and choose Use this server.** The server is saved and selected,
-   and cleanup or speech is turned on. A new Voice server is also used for Audio
+4. **Pick a model and its type, then choose Use this server.** The type gives a model
+   its own options; keep **Other model** if yours is not listed. The server is saved
+   and selected, and cleanup or speech is turned on. A new Voice server is also used for Audio
    file, and the reverse, if the other has nothing selected.
-5. **Review the task's options**, including the model profile.
+5. **Review the task's options.** A live model such as Nemotron 3.5 turns on
+   [live dictation](../live-transcription/) for Voice.
 
 </Steps>
 
@@ -47,7 +49,7 @@ API prefix and append `/audio/transcriptions`.
 | --- | --- | --- |
 | Voice transcription | Speech-to-text connection, model, microphone, and Voice readiness check | Recording shortcut, which is optional |
 | Audio file | Its own transcription connection and model | Microphone and Voice readiness |
-| Text to speech | Speech connection, model, voice, and **Enable text to speech** | Microphone and transcription |
+| Text to speech | Speech connection, model, and voice | Microphone and transcription |
 | Cleanup | Optional chat connection, model, and cleanup controls | The transcription server |
 
 If you already have a server saved, choose **Add server…** under **Runs on** instead.
@@ -58,8 +60,8 @@ for reuse, switching, and editing shared server details.
 
 ## Choose a compatibility profile
 
-**Server type** describes the server's API. **Model profile**, chosen separately in
-task settings, describes model behavior and exposes supported controls. Neither
+**Server type** describes the server's API. **Model type**, chosen separately
+for each task, describes model behavior and exposes supported controls. Neither
 choice is inferred from a model name or URL.
 
 | Use | Backend profiles |
@@ -75,7 +77,7 @@ model determine actual support; enabling a use does not verify it.
 :::note[Changing the server clears model choices]
 Changing an existing connection's URL or backend clears its model selections
 and remembered options. Choose models again for the new server. See
-[Model profiles](../../models/) for model-specific controls.
+[Model types](../../models/) for model-specific controls.
 :::
 
 ## Decide where models run
@@ -185,7 +187,7 @@ language, not translation.
 
 ## Transcription controls
 
-Save options before starting a new request. Voice shows context with model
+Changes apply to the next request. Voice shows context with model
 options and temperature under **Request settings**; Audio file groups them in
 **Transcription controls**. Only supported controls are offered.
 

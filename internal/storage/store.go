@@ -475,4 +475,4 @@ func (e *storageError) ConfigurationFailure() config.LoadFailure {
 }
 func failure(kind string, cause error) error { return &storageError{kind, cause} }
 
-var _ credential.Store = (*credentialView)(nil)
+var _ credential.Reader = (*credentialView)(nil)

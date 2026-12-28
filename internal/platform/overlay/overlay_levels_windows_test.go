@@ -103,18 +103,7 @@ func TestEveryAnchorKeepsTheVisibleBodyInsideTheMonitorWorkArea(t *testing.T) {
 	}
 }
 
-func TestDetailedOverlayDistinguishesEveryPhase(t *testing.T) {
-	seen := map[string]OverlayKind{}
-	for _, kind := range []OverlayKind{OverlayRecordingSpeech, OverlayRecordingSilence, OverlayRecordingCountdown, OverlayTranscribing, OverlayPostProcessing, OverlayReady, OverlayCopyRequired, OverlayFailed, OverlayCancelling} {
-		phase, instruction := overlayPhaseText(resolveOverlayView(OverlayStatus{Kind: kind}))
-		if other, exists := seen[phase]; exists || phase == "" || instruction == "" {
-			t.Errorf("kind %d shows %q / %q, also used by kind %d", kind, phase, instruction, other)
-		}
-		seen[phase] = kind
-	}
-	if recordingInstruction(OverlayRecordingHold) == recordingInstruction(OverlayRecordingToggle) {
-		t.Error("hold and toggle recordings give the same instruction")
-	}
+func TestDetailedOverlayCountsWholeSeconds(t *testing.T) {
 	if got := formatOverlayElapsed(overlayView{StartedAt: time.Unix(100, 0)}, time.Unix(165, 0)); !strings.HasPrefix(got, "1:05") {
 		t.Errorf("elapsed label = %q", got)
 	}

@@ -5,13 +5,11 @@
 
   let {
     label,
-    sidebar = false,
     busy = false,
     disabled = false,
     onclick,
   }: {
     label: string;
-    sidebar?: boolean;
     busy?: boolean;
     disabled?: boolean;
     onclick: () => void;
@@ -19,8 +17,8 @@
 </script>
 
 <Button
-  variant={sidebar ? "ghost" : "outline"}
-  size={sidebar ? "icon-xs" : "sm"}
+  variant="ghost"
+  size="icon-xs"
   aria-label={label}
   title={label}
   aria-busy={busy}
@@ -28,5 +26,4 @@
   {onclick}
 >
   <ButtonIcon icon={RefreshCwIcon} {busy} />
-  {#if !sidebar}{label}{/if}
 </Button>

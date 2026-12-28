@@ -70,7 +70,6 @@
     !connectionState.failed &&
       !!connectionDetails.result &&
       !connectionDetails.busy &&
-      !connectionDetails.stale &&
       connectionDetails.runtime?.ready !== false &&
       connectionSucceeded(connectionDetails.result),
   );
@@ -87,10 +86,12 @@
    * Settings or Text to speech never hides whether the recorder is live.
    */
   const capture = $derived.by(() => {
-    if (isCopyRequired(dictation) && dictation.copyExpected)
-      return { label: "Ready to copy", live: false, tone: "idle" };
     if (isCopyRequired(dictation))
-      return { label: "Copy required", live: false, tone: "warn" };
+      return {
+        label: "Ready to copy",
+        live: false,
+        tone: dictation.copyExpected ? "idle" : "warn",
+      };
     switch (dictation.state) {
       case State.Recording:
         return { label: "Recording", live: true, tone: "record" };
@@ -99,11 +100,15 @@
       case State.PostProcessing:
         return { label: "Cleaning up", live: true, tone: "busy" };
       case State.Ready:
-        return { label: "Checking insertion target", live: true, tone: "busy" };
+        return { label: "Checking where to type", live: true, tone: "busy" };
       case State.Cancelling:
         return { label: "Cancelling", live: true, tone: "busy" };
       case State.Failed:
-        return { label: "Dictation failed", live: false, tone: "bad" };
+        return {
+          label: dictation.startRejected ? "Did not start" : "Dictation failed",
+          live: false,
+          tone: "bad",
+        };
       default:
         return {
           label: setupCompleted ? unavailable || "Ready" : "Not set up yet",
@@ -158,13 +163,17 @@
     <Popover.Root bind:open>
       <Popover.Trigger
         title={connectionState.failed ? connectionState.title : undefined}
-        aria-label={`${connectionState.scope} connection status: ${connectionState.label}`}
+        aria-label={`${connectionState.scope} server status: ${connectionState.label}`}
         class="flex h-6 min-w-0 items-center gap-2 rounded-sm px-1.5 text-left transition-colors hover:bg-subtle-fill-hover aria-expanded:bg-subtle-fill-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         <span
           class="size-2 shrink-0 rounded-full {connectionState.dot}"
           aria-hidden="true"
         ></span>
+        <!-- Each task can use another server, so the light says whose it is. -->
+        <span class="hidden shrink-0 text-ink-quiet min-[640px]:inline"
+          >{connectionState.scope}</span
+        >
         <span class="truncate text-secondary-foreground"
           >{healthy
             ? connectionDetails.selected?.name
@@ -180,7 +189,7 @@
         side="top"
         align="start"
         role="dialog"
-        aria-label="Active connection"
+        aria-label="Server in use"
         class="w-[440px] max-w-[calc(100vw-24px)]"
       >
         {#key `${connectionDetails.purpose}:${connectionDetails.selected?.id ?? ""}`}

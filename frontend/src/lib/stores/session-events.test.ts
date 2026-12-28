@@ -1,4 +1,5 @@
 import { CancellablePromise } from "@wailsio/runtime";
+import { Source } from "$bindings/failure";
 import { describe, expect, it, vi } from "vitest";
 import {
   FileTranscriptionPhase,
@@ -142,22 +143,28 @@ describe("shared session event composition", () => {
     }
   });
 
-  it("drops a refused start once settings change", () => {
-    const session = new Session(
-      serviceWithStatus(() => CancellablePromise.resolve(idle)),
-    );
-    const feed = eventSource();
-    subscribeSessionEvents(session, feed.on);
-    const refused = { ...idle, state: State.Failed, startRejected: true };
-    feed.emit("dictation:status", refused);
-    feed.emit("settings:changed", settings);
-    expect(session.dictation.status.state).toBe(State.Idle);
-
-    // A transcript still waiting for Copy is not only feedback.
-    feed.emit("dictation:status", { ...refused, canCopy: true });
-    feed.emit("settings:changed", settings);
-    expect(session.dictation.status.canCopy).toBe(true);
-    expect(session.dictation.status.state).toBe(State.Failed);
+  it("explains a refused start once", async () => {
+    const refused = {
+      ...idle,
+      state: State.Failed,
+      startRejected: true,
+      message: "Finish the audio file first.",
+    };
+    const StartRecording = () => CancellablePromise.reject(new Error("busy"));
+    const start = async (status: Status) => {
+      const session = new Session(
+        serviceWithStatus(() => CancellablePromise.resolve(status), {
+          dictation: { StartRecording },
+        } as never),
+      );
+      expect(await session.dictation.toggleRecording()).toBe(false);
+      return session;
+    };
+    const known = await start(refused);
+    expect(known.dictation.status.message).toBe(refused.message);
+    expect(known.messages.error).toBe("");
+    // Nothing else would say so when no status came with it.
+    expect((await start(idle)).messages.error).not.toBe("");
   });
 
   it("looks for the microphone again after a run while it seems missing", async () => {
@@ -189,7 +196,8 @@ describe("shared session event composition", () => {
       ...idle,
       generation: 3,
       state: State.Failed,
-      message: "Microphone: device was removed",
+      failure: { source: Source.Microphone },
+      message: "device was removed",
     });
     await vi.waitFor(() => expect(session.editor.devices).toEqual([]));
     off();
@@ -374,12 +382,11 @@ describe("shared session event composition", () => {
     const offSecond = subscribeSessionEvents(second, events.on);
     try {
       await Promise.all([first.editor.load(), second.editor.load()]);
-      first.editor.apiKey = "transient-draft";
       first.editor.draft!.model = "unsaved";
       events.emit("settings:changed", { ...settings, model: "committed" });
+      expect(first.editor.applied?.model).toBe("committed");
       expect(first.editor.draft?.model).toBe("unsaved");
       expect(second.editor.applied?.model).toBe("committed");
-      expect(second.editor.apiKey).toBe("");
       offFirst();
       offFirst();
       events.emit("tts:status", {

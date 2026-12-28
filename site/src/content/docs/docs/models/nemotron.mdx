@@ -5,13 +5,13 @@ description: Completed and live transcription with language selection and shared
 
 import { Steps } from '@astrojs/starlight/components';
 
-The **Nemotron 3.5 ASR streaming** model profile supports NVIDIA's
+The **Nemotron 3.5 ASR streaming** model type supports NVIDIA's
 **Nemotron 3.5 ASR streaming 0.6B** through **[NeMo-Speech.cpp](../../backends/nemo-speech/)**.
 NeMo-Speech.cpp is the server; Nemotron is the model it runs.
 
 For local use on Windows or macOS, follow [managed NeMo setup](../../guides/local-runtime/#set-up-local-transcription).
 Nemotron is the recommended managed speech model. Freehand supplies its profile
-when you select the built-in Connection; you enable live mode in Voice.
+when you select it, and setting it up for Voice turns on live dictation.
 
 ## What the profile adds
 
@@ -38,15 +38,14 @@ For a manually configured NeMo service:
 
 1. Follow the [NeMo-Speech.cpp setup guide](../../backends/nemo-speech/#connect-freehand) to add the server connection.
 2. Open **Transcription** in Voice transcription or Audio file, then select that connection and the loaded model ID.
-3. Select **Nemotron 3.5 ASR streaming** as the model profile, then choose automatic detection or your spoken language.
-4. For live dictation, turn on **Live dictation**. It types your words and shows them on the overlay as you speak.
-5. Choose **Save**.
+3. Select **Nemotron 3.5 ASR streaming** as the model type, then choose automatic detection or your spoken language.
+4. For Voice, check that **Live dictation** is on. It types your words and shows them on the overlay as you speak.
 
 </Steps>
 
 ## Vocabulary and output
 
-Keep names and terminology in **Settings → Vocabulary**, then enable the list
+Keep names and terminology on the **Vocabulary** page, then enable the list
 for Voice, audio files, or both. The recognition list has these limits:
 
 | Setting | Limit |
@@ -54,7 +53,7 @@ for Voice, audio files, or both. The recognition list has these limits:
 | Phrases | 32 |
 | Each phrase | 128 UTF-8 bytes |
 | Entire list | 2,048 UTF-8 bytes |
-| Vocabulary strength | 0–5; start at 2 |
+| Vocabulary strength | 0–5; start at 1 |
 
 Reuse the list with other supported models; see [Vocabulary](../../guides/vocabulary/).
 

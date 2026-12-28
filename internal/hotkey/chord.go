@@ -208,7 +208,8 @@ func NormalizeFor(action ShortcutAction, value string) (string, error) {
 	return chord.String(), nil
 }
 
-func assignmentValue(assignments ShortcutAssignments, action ShortcutAction) string {
+// Value returns the shortcut assigned to one action.
+func (assignments ShortcutAssignments) Value(action ShortcutAction) string {
 	switch action {
 	case ToggleRecording:
 		return assignments.ToggleRecording
@@ -216,13 +217,15 @@ func assignmentValue(assignments ShortcutAssignments, action ShortcutAction) str
 		return assignments.ShowFreehand
 	case HoldToTalk:
 		return assignments.HoldToTalk
+	case CopyLast:
+		return assignments.CopyLast
 	default:
 		return ""
 	}
 }
 
 func AssignmentMatches(action ShortcutAction, candidate Chord, assignments ShortcutAssignments) bool {
-	value := assignmentValue(assignments, action)
+	value := assignments.Value(action)
 	if strings.TrimSpace(value) == "" {
 		return false
 	}
@@ -233,11 +236,11 @@ func AssignmentMatches(action ShortcutAction, candidate Chord, assignments Short
 // FindConflict compares parsed chords, so aliases and modifier ordering cannot
 // evade duplicate detection.
 func FindConflict(action ShortcutAction, candidate Chord, assignments ShortcutAssignments) (ShortcutAction, bool) {
-	for _, other := range []ShortcutAction{ToggleRecording, ShowFreehand, HoldToTalk} {
+	for _, other := range Actions() {
 		if other == action {
 			continue
 		}
-		value := assignmentValue(assignments, other)
+		value := assignments.Value(other)
 		if strings.TrimSpace(value) == "" {
 			continue
 		}
@@ -253,8 +256,8 @@ func FindConflict(action ShortcutAction, candidate Chord, assignments ShortcutAs
 // form, and cross-action uniqueness from one policy.
 func ValidateAssignments(assignments ShortcutAssignments) error {
 	seen := make(map[Chord]ShortcutAction)
-	for _, action := range []ShortcutAction{ToggleRecording, ShowFreehand, HoldToTalk} {
-		value := assignmentValue(assignments, action)
+	for _, action := range Actions() {
+		value := assignments.Value(action)
 		policy, _ := PolicyFor(action)
 		if strings.TrimSpace(value) == "" && !policy.Required {
 			continue

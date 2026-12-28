@@ -1,15 +1,10 @@
-import {
-  ConnectionProbe,
-  ModelPresence,
-  type ConnectionResult,
-} from "$bindings/connection";
+import type { ConnectionResult } from "$lib/state";
 import { Purpose } from "$bindings/savedconnection";
 
-/** A shared server inventory remains intact; each task gets its own choices. */
+/** A server's list stays whole; each feature is shown the models it can use. */
 export function connectionModelsForPurpose(
   result: ConnectionResult,
   purpose: Purpose,
-  selectedModel: string,
 ): ConnectionResult {
   if (!result.models?.length) return result;
   const capability =
@@ -18,22 +13,14 @@ export function connectionModelsForPurpose(
       : purpose === Purpose.Cleanup
         ? "chat"
         : "transcription";
-  const metadata = new Map(result.models.map((model) => [model.id, model]));
-  const modelIDs =
-    result.modelIDs?.filter((id) => {
-      const advertised = metadata.get(id)?.capability;
-      return !advertised || advertised === capability;
-    }) ?? null;
+  const advertised = new Map(
+    result.models.map((model) => [model.id, model.capability]),
+  );
   return {
     ...result,
-    modelIDs,
-    modelPresence:
-      result.reachable &&
-      result.probe === ConnectionProbe.ConnectionProbeModels &&
-      selectedModel
-        ? modelIDs?.includes(selectedModel)
-          ? ModelPresence.ModelPresenceListed
-          : ModelPresence.ModelPresenceNotListed
-        : result.modelPresence,
+    modelIDs:
+      result.modelIDs?.filter(
+        (id) => !advertised.get(id) || advertised.get(id) === capability,
+      ) ?? null,
   };
 }

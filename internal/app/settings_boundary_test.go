@@ -34,27 +34,3 @@ func TestSettingsRevealDefaultsToGeneral(t *testing.T) {
 		t.Fatalf("section=%q, want general", a.shell.value)
 	}
 }
-
-// Leaving configuration returns to whichever workflow opened it, and only when
-// one did: a general visit has nowhere in particular to go back to.
-func TestSettingsFinishReturnsToTheOriginWorkflow(t *testing.T) {
-	a := &App{mainWindow: &windowController{}, shell: &shellNavigation{}}
-	a.finishSettings("file")
-	if a.shell.event != "workspace:select-task" || a.shell.value != "file" {
-		t.Fatalf("queued event=%q value=%q", a.shell.event, a.shell.value)
-	}
-
-	var got []string
-	a.shell.ready(func(event, value string) { got = append(got, event+":"+value) })
-	if !reflect.DeepEqual(got, []string{"workspace:select-task:file"}) {
-		t.Fatalf("delivered=%v", got)
-	}
-}
-
-func TestSettingsFinishWithoutOriginNavigatesNowhere(t *testing.T) {
-	a := &App{mainWindow: &windowController{}, shell: &shellNavigation{}}
-	a.finishSettings("")
-	if a.mainWindow.pending || a.shell.event != "" {
-		t.Fatalf("general finish navigated: pending=%v event=%q", a.mainWindow.pending, a.shell.event)
-	}
-}

@@ -26,33 +26,24 @@ func TestShellNavigationStartupCloseSurvivesNavigation(t *testing.T) {
 	}
 }
 
-func TestShellNavigationConnectionSettingsReadyThenFreshConnection(t *testing.T) {
+func TestSettingsRequestBeforeTheWindowIsReadyArrivesOnce(t *testing.T) {
 	var navigation shellNavigation
 	var events []string
 	emit := func(event, value string) { events = append(events, event+":"+value) }
 	service := windowing.NewService(func(section string) { navigation.request("settings:open", section, emit) }, func() { navigation.ready(emit) }, nil, nil, nil)
-	windowing.ConfigureConnections(service, windowing.ConnectionNavigation{Exists: func(string) bool { return true }})
-	if err := service.OpenConnectionManager(windowing.ConnectionManagerRequest{ID: "A"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.OpenSettings("speech"); err != nil {
-		t.Fatal(err)
+	for _, section := range []string{"audio", "speech"} {
+		if err := service.OpenSettings(section); err != nil {
+			t.Fatal(err)
+		}
 	}
 	service.ShellReady()
-	if state := service.TakeSettingsRequest(); !state.Pending || state.Request.Connection != nil {
-		t.Fatalf("settings retained A: %+v", state)
+	if section := service.TakeSettingsRequest(); section != "speech" {
+		t.Fatalf("section = %q, want the latest request", section)
 	}
-	if err := service.OpenConnectionManager(windowing.ConnectionManagerRequest{ID: "B"}); err != nil {
-		t.Fatal(err)
+	if section := service.TakeSettingsRequest(); section != "" {
+		t.Fatalf("request replayed: %q", section)
 	}
-	state := service.TakeSettingsRequest()
-	if !state.Pending || (state.Request.Connection == nil || state.Request.Connection.ID != "B") {
-		t.Fatalf("fresh B lost: %+v", state)
-	}
-	if service.TakeSettingsRequest().Pending {
-		t.Fatal("consumed B replayed")
-	}
-	if !reflect.DeepEqual(events, []string{"settings:open:speech", "settings:open:connections"}) {
+	if !reflect.DeepEqual(events, []string{"settings:open:speech"}) {
 		t.Fatalf("events: %v", events)
 	}
 }

@@ -59,6 +59,7 @@ type Settings struct {
 	ToggleShortcut                  string                     `json:"toggleShortcut"`
 	ShowShortcut                    string                     `json:"showShortcut"`
 	HoldShortcut                    string                     `json:"holdShortcut,omitempty"`
+	CopyShortcut                    string                     `json:"copyShortcut,omitempty"`
 	MicrophoneID                    string                     `json:"microphoneID,omitempty"`
 	MaxDurationSeconds              int                        `json:"maxDurationSeconds"`
 	TranscriptionTimeoutSeconds     int                        `json:"transcriptionTimeoutSeconds"`
@@ -103,7 +104,7 @@ type Settings struct {
 func Default() Settings {
 	return Settings{
 		ManagedRuntimes:      []managedruntime.Instance{},
-		Vocabulary:           VocabularySettings{Boost: 2},
+		Vocabulary:           VocabularySettings{Boost: 1},
 		VoiceTranscription:   DefaultVoiceTranscription(),
 		CompatibilityProfile: compatibility.Generic,
 		// First launch and settings recovery must not select a network peer or a
@@ -202,12 +203,8 @@ func validate(s Settings, stored bool) error {
 	if err := validateTranscription(s.ModelProfile, s.CompatibilityProfile, s.Language, s.TranscriptionOptions.Inference()); err != nil {
 		return fieldError("modelProfile", "Choose a compatible transcription model profile, language, and options.", err)
 	}
-	maximumDuration := 262
-	if s.SilenceSplitting {
-		maximumDuration = 3600
-	}
-	if s.MaxDurationSeconds < 1 || s.MaxDurationSeconds > maximumDuration {
-		return fieldError("maxDurationSeconds", fmt.Sprintf("Enter a recording limit from 1 to %d seconds.", maximumDuration), fmt.Errorf("maximum duration must be between 1 and %d seconds", maximumDuration))
+	if s.MaxDurationSeconds < 1 || s.MaxDurationSeconds > maxRecordingSeconds {
+		return fieldError("maxDurationSeconds", fmt.Sprintf("Enter a recording limit from 1 to %d seconds.", maxRecordingSeconds), fmt.Errorf("maximum duration must be between 1 and %d seconds", maxRecordingSeconds))
 	}
 	if err := ValidateOverlayPreferences(s.OverlayPreferences()); err != nil {
 		return fieldError("overlayEnabled", "Check the overlay layout, placement, appearance, and size.", err)
@@ -244,15 +241,11 @@ func validate(s Settings, stored bool) error {
 	if len(s.MicrophoneID) > 1024 {
 		return fieldError("microphoneID", "This microphone cannot be used. Choose another.", errors.New("microphone identifier is too long"))
 	}
-	if err := hotkey.ValidateAssignments(hotkey.ShortcutAssignments{
-		ToggleRecording: s.ToggleShortcut,
-		ShowFreehand:    s.ShowShortcut,
-		HoldToTalk:      s.HoldShortcut,
-	}); err != nil {
+	if err := hotkey.ValidateAssignments(s.Shortcuts()); err != nil {
 		if rejection, ok := errors.AsType[*hotkey.Rejection](err); ok {
 			return ShortcutFieldError(rejection.Action, rejection.Error()+".", err)
 		}
-		return fieldError("toggleShortcut", "Choose valid, distinct shortcuts for recording, showing Freehand, and hold-to-talk.", fmt.Errorf("invalid shortcut settings: %w", err))
+		return fieldError("toggleShortcut", "Choose valid shortcuts that are all different.", fmt.Errorf("invalid shortcut settings: %w", err))
 	}
 	if err := modelprofile.ValidateCleanup(modelprofile.ID(s.PostProcessing.Preset), s.PostProcessing.CompatibilityProfile, s.PostProcessing.GenerationOptions); err != nil {
 		return fieldError("postProcessing.preset", "Choose a compatible cleanup model profile and generation options.", err)

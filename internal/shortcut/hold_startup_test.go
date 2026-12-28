@@ -21,7 +21,7 @@ func TestStartupInitializesHoldEvenWhenToggleConflicts(t *testing.T) {
 	cfg.ToggleShortcut = "Ctrl+Shift+Space"
 	cfg.HoldShortcut = "Ctrl+Super"
 	h := &startupHold{}
-	c := New(&globalFake{active: map[string]bool{}, fail: cfg.ToggleShortcut}, h, func() {}, func() {})
+	c := New(&globalFake{active: map[string]bool{}, fail: cfg.ToggleShortcut}, h, Actions{})
 	if err := c.Start(cfg); err == nil {
 		t.Fatal("missing toggle warning")
 	}
@@ -48,7 +48,7 @@ func TestStartupInitializesEmptyHoldOnceBeforeConfigure(t *testing.T) {
 	cfg.ToggleShortcut = "Ctrl+Shift+Space"
 	cfg.HoldShortcut = ""
 	h := &startupHold{}
-	c := New(&globalFake{active: map[string]bool{}, fail: cfg.ToggleShortcut}, h, func() {}, func() {})
+	c := New(&globalFake{active: map[string]bool{}, fail: cfg.ToggleShortcut}, h, Actions{})
 	if err := c.Start(cfg); err == nil {
 		t.Fatal("missing toggle warning")
 	}
@@ -78,7 +78,7 @@ func TestClearUnavailableHoldStillConfiguresEmptyAssignment(t *testing.T) {
 	cfg := config.Default()
 	cfg.HoldShortcut = "Ctrl+Super"
 	h := &failingHold{fail: true}
-	c := New(&globalFake{active: map[string]bool{}}, h, func() {}, func() {})
+	c := New(&globalFake{active: map[string]bool{}}, h, Actions{})
 	if err := c.Start(cfg); err == nil {
 		t.Fatal("missing hold warning")
 	}

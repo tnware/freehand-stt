@@ -32,6 +32,8 @@ func ShortcutFieldError(action hotkey.ShortcutAction, message string, cause erro
 		field = "showShortcut"
 	case hotkey.HoldToTalk:
 		field = "holdShortcut"
+	case hotkey.CopyLast:
+		field = "copyShortcut"
 	}
 	return fieldError(field, message, cause)
 }

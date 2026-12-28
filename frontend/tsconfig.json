@@ -8,6 +8,7 @@
     "allowJs": true,
     "checkJs": true,
     "isolatedModules": true,
+    "noUnusedLocals": true,
     "baseUrl": ".",
     "paths": {
       "@/*": [

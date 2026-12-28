@@ -38,11 +38,12 @@ type liveDelivery struct {
 }
 
 const (
-	liveTypingMessage = "Recording; typing as you speak"
-	livePausedMessage = "Recording; typing paused until you return to the original window"
-	liveHeldMessage   = "Recording; words are typed when you let go of the keys"
-	modifierPoll      = 20 * time.Millisecond
-	focusPoll         = 100 * time.Millisecond
+	liveTypingMessage  = "Recording; typing as you speak"
+	livePausedMessage  = "Recording; typing paused until you return to the original window"
+	liveNoFieldMessage = "Recording; there is no text field to type into, so the text will be ready to copy"
+	liveHeldMessage    = "Recording; words are typed when you let go of the keys"
+	modifierPoll       = 20 * time.Millisecond
+	focusPoll          = 100 * time.Millisecond
 )
 
 type liveDeliveryResult struct {
@@ -157,8 +158,11 @@ func (d *liveDelivery) report() {
 	if d.disabled {
 		message = "Recording; text will be typed after stopping"
 		if d.attempted {
-			message = "Live typing stopped; recording continues. Check the target before copying the final transcript."
+			message = "Live typing stopped; recording continues. You can copy the full text afterwards."
 		}
+	}
+	if !d.target.Valid() {
+		message = liveNoFieldMessage
 	}
 	d.mu.Unlock()
 	d.notify(message)
@@ -319,5 +323,5 @@ func liveRecoveryMessage(message string) string {
 	if !strings.HasSuffix(message, ".") {
 		message += "."
 	}
-	return message + " Text already typed has not been removed. Copy the transcript if needed, and check the target for text already inserted before pasting."
+	return message + " Text already typed has not been removed. Copy the transcript if you need the rest."
 }

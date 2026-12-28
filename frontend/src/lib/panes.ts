@@ -15,7 +15,7 @@ import ServerIcon from "@lucide/svelte/icons/server";
 export const WORKFLOW_PANES = ["voice", "file", "tts"] as const;
 export type WorkflowPane = (typeof WORKFLOW_PANES)[number];
 
-export const AUXILIARY_PANES = [
+const AUXILIARY_PANES = [
   "connections",
   "runtimes",
   "history",
@@ -29,12 +29,14 @@ export function isWorkflowPane(value: string): value is WorkflowPane {
   return (WORKFLOW_PANES as readonly string[]).includes(value);
 }
 
-export type Pane = {
+type Pane = {
   id: PaneID;
   /** The accessible name and the tooltip. */
   label: string;
   /** Visible under the rail icon. */
   short: string;
+  /** Other words people search for. */
+  keywords?: string;
   icon: Component;
   /** Workflow panes sit at the top of the rail; configuration sits at the foot. */
   place: "top" | "foot";
@@ -80,6 +82,7 @@ export const PANES: Pane[] = [
     id: "history",
     label: "History",
     short: "History",
+    keywords: "recent past earlier transcripts recordings retention clear",
     icon: HistoryIcon,
     place: "top",
   },
@@ -92,10 +95,6 @@ export const PANES: Pane[] = [
   },
 ];
 
-export function paneByID(id: PaneID): Pane {
-  return PANES.find((pane) => pane.id === id) ?? PANES[0];
-}
-
 /**
  * Switching workflow mid-run would leave a recorder or an upload without the
  * surface that owns it, so the rail states the reason rather than going quiet.
@@ -104,7 +103,6 @@ export function workflowBlockedReason(
   id: PaneID,
   voiceActive: boolean,
   fileWorking: boolean,
-  ttsWorking = false,
 ): string {
   if (id === "voice" && fileWorking) return "Finish the audio file first";
   if (id === "file" && voiceActive) return "Finish the recording first";
@@ -112,6 +110,5 @@ export function workflowBlockedReason(
     return voiceActive
       ? "Finish the recording first"
       : "Finish the audio file first";
-  if (id === "voice" && ttsWorking) return "";
   return "";
 }

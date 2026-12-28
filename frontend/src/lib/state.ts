@@ -9,7 +9,6 @@ import {
 import {
   ConnectionErrorKind,
   ConnectionProbe,
-  ModelPresence,
   type ConnectionResult,
 } from "$bindings/connection";
 import {
@@ -25,10 +24,7 @@ import {
   HistoryTextVersion,
   type HistoryEntry,
   type HistoryPerformanceDetails,
-  type HistoryProcessingDetails,
   type HistoryResponseDetails,
-  type HistoryRunDetails,
-  type HistorySegmentDetails,
   type HistoryUsageDetails,
 } from "$bindings/history";
 import {
@@ -63,7 +59,6 @@ export {
   InsertionMode,
   RecordingMode,
   AutoStopState,
-  ModelPresence,
   SegmentPhase,
   State,
   VADState,
@@ -83,10 +78,7 @@ export {
 export type {
   HistoryEntry,
   HistoryPerformanceDetails,
-  HistoryProcessingDetails,
   HistoryResponseDetails,
-  HistoryRunDetails,
-  HistorySegmentDetails,
   HistoryUsageDetails,
   ProfileDescriptor,
   Status,

@@ -5,7 +5,7 @@ export type DiffPart = {
   kind: DiffKind;
 };
 
-export type TranscriptComparison = {
+type TranscriptComparison = {
   raw: DiffPart[];
   processed: DiffPart[];
   highlighted: boolean;

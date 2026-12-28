@@ -266,7 +266,7 @@ func (s *Service) stopOutcomeTimerLocked() {
 func (s *Service) scheduleOutcomeDismissalLocked(status dictation.Status) {
 	s.stopOutcomeTimerLocked()
 	s.outcomeDismissed = false
-	if status.State != dictation.Failed || s.rootContext.Err() != nil {
+	if (status.State != dictation.Failed && status.Outcome == "") || s.rootContext.Err() != nil {
 		return
 	}
 	version := s.outcomeVersion
