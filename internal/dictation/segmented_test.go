@@ -318,7 +318,7 @@ func TestSegmentedDictationWithOnlySilenceSkipsNetworkAndInsertion(t *testing.T)
 		t.Fatal(err)
 	}
 	status := recorder.Status()
-	if requests.Load() != 0 || platform.inserts != 0 || status.State != Idle || status.Message != "No speech detected" {
+	if requests.Load() != 0 || platform.inserts != 0 || status.State != Idle || status.Outcome != NothingHeard {
 		t.Fatalf("requests=%d inserts=%d status=%+v", requests.Load(), platform.inserts, status)
 	}
 }

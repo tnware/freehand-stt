@@ -14,6 +14,10 @@ const targets: Record<string, Pick<SettingsValidationIssue, "section" | "control
     section: "voice-transcription",
     control: "saved-connection-voice",
   },
+  "voiceTranscription.endpointing": {
+    section: "voice-transcription",
+    control: "voice-endpointing",
+  },
   maxDurationSeconds: { section: "audio", control: "max-duration" },
   microphoneID: { section: "audio", control: "microphone-select" },
   vadMode: { section: "audio", control: null },

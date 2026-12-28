@@ -74,9 +74,10 @@ export class SessionMessages {
     }, NOTICE_MS);
   }
 
-  /** Records a caught value as the visible error. */
+  /** Records a caught value as the visible error. Go writes errors in lower case. */
   fail(cause: unknown) {
-    this.reportFailure(cause instanceof Error ? cause.message : String(cause));
+    const text = cause instanceof Error ? cause.message : String(cause);
+    this.reportFailure(text.charAt(0).toUpperCase() + text.slice(1));
   }
 
   dispose() {

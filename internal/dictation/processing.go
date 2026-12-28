@@ -18,6 +18,7 @@ import (
 
 // Outcomes other features react to. Compare these, never the text itself.
 const (
+	NothingHeardMessage       = "No words were recognized"
 	CleanupEmptyMessage       = "Cleanup removed everything as filler or noise"
 	CleanupUnavailableMessage = "Cleanup was not available. Original text used."
 )
@@ -133,7 +134,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 			}
 			delete(c.targets, gen)
 			c.cancelWorkLocked()
-			c.status = Status{State: Idle, Generation: gen, Message: "No speech detected", Attention: true, Outcome: NothingHeard}
+			c.status = Status{State: Idle, Generation: gen, Message: NothingHeardMessage, Attention: true, Outcome: NothingHeard}
 			c.attachKeptLocked()
 			s = c.status
 			c.mu.Unlock()

@@ -7,6 +7,7 @@ import {
   holdDelaysTyping,
   liveDictationPatch,
   overlayShowsWords,
+  setLiveDictation,
   textDelivery,
   typingWhileSpeakingBlocked,
 } from "./liveDictation";
@@ -42,6 +43,18 @@ describe("live dictation", () => {
     expect(textDelivery(off)).toBe("stopping");
     expect(off.liveInsert).toBe(true);
     expect(off.voiceTranscription.captions).toBe(true);
+  });
+
+  it("comes back as it was, but never without showing words anywhere", () => {
+    const value = live();
+    chooseTextDelivery(value, "stopping");
+    setLiveDictation(value, false);
+    setLiveDictation(value, true);
+    expect(textDelivery(value)).toBe("stopping");
+    expect(value.voiceTranscription.realtime).toBe(true);
+    const nowhere = plain();
+    setLiveDictation(nowhere, true);
+    expect(textDelivery(nowhere)).toBe("speaking");
   });
 
   it("never turns typing on for someone who copies text themselves", () => {

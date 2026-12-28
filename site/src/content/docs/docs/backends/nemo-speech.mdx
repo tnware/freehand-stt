@@ -106,7 +106,7 @@ keeps the same Voice connection and model for completed recordings.
 ## Transcription controls
 
 Choose the qualified **Nemotron 3.5 ASR streaming** or **Parakeet TDT v3** model
-profile, then open **NeMo transcription controls** in the workflow's
+profile, then open **More transcription options** in the workflow's
 Transcription options. Voice and audio files remember their controls separately
 for each connection and model. Changes apply to the next request.
 
@@ -115,7 +115,7 @@ for each connection and model. Changes apply to the next request.
 | Automatic punctuation         | On                | Keeps model punctuation and server formatting. Off asks NeMo to strip formatting.                                                                                                               |
 | Normalize numbers and dates   | Off               | Requests inverse text normalization (ITN), such as “twenty one” → “21”. Requires a server build with ITN support and configured language grammars.                                              |
 | Profanity filter              | Off               | Requests masking using a word list configured on the server.                                                                                                                                    |
-| Server endpointing delay (ms) | 0: server default | Realtime only. A value from 100 to 10,000 adjusts the pause threshold when server endpointing is already enabled. It does not enable endpointing or change Freehand's microphone stop controls. |
+| Pause that ends a phrase (ms) | 0: server default | Realtime only. A value from 100 to 10,000 adjusts the pause threshold when server endpointing is already enabled. It does not enable endpointing or change Freehand's microphone stop controls. |
 
 :::note[Controls require server support]
 Metadata does not report optional assets or endpointing configuration. Managed

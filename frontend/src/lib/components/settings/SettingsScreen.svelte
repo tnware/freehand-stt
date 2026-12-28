@@ -203,7 +203,7 @@
           class="sticky top-0 z-10 -ml-5 -mr-2.5 bg-background"
         />
         {#if inspector && (active === "processing" || active === "vocabulary")}
-          <p class="form-help max-w-none pt-2 pb-1">
+          <p class="form-help max-w-none">
             Changes apply to Voice and audio files.
           </p>
         {/if}

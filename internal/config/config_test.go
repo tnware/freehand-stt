@@ -543,9 +543,7 @@ func TestPostProcessingRequiresExplicitHTTPOptInWhenEnabled(t *testing.T) {
 	settings.PostProcessing.BaseURL = "http://127.0.0.1:8080/v1"
 	settings.PostProcessing.Enabled = true
 	settings.PostProcessing.Model = "local-model"
-	if err := Validate(settings); err == nil || !strings.Contains(err.Error(), "post-processing base URL uses insecure HTTP") {
-		t.Fatalf("HTTP post-processing without opt-in error = %v", err)
-	}
+	assertFieldError(t, Validate(settings), "postProcessing.baseURL")
 	settings.PostProcessing.AllowInsecureHTTP = true
 	if err := Validate(settings); err != nil {
 		t.Fatalf("explicit local HTTP opt-in rejected: %v", err)

@@ -129,7 +129,7 @@ func outcomeDetail(status dictation.Status) string {
 	case dictation.Idle:
 		switch status.Outcome {
 		case dictation.NothingHeard:
-			return "Nothing was heard, so nothing was typed"
+			return "No words were recognized, so nothing was typed"
 		case dictation.TimeLimit:
 			return "Recording reached its time limit. Your words were typed"
 		case dictation.CleanupEmpty:

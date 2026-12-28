@@ -164,6 +164,9 @@ func validate(s Settings, stored bool) error {
 	if err := ValidateVocabulary(s.Vocabulary); err != nil {
 		return fieldError("vocabulary", "Check vocabulary text and strength.", err)
 	}
+	if err := s.VoiceTranscription.TranscriptionOptions.NeMo.Validate(); err != nil {
+		return fieldError("voiceTranscription.endpointing", "Enter a pause from 100 to 10,000 milliseconds, or 0 for the server's own.", err)
+	}
 	if err := validateVoiceTranscription(s.VoiceTranscription, stored && s.VoiceTranscription.ManagedInstanceID != ""); err != nil {
 		return fieldError("voice-transcription", "Check the voice transcription connection, model profile, language, and options.", err)
 	}

@@ -65,7 +65,7 @@ func ValidateSTTConnection(baseURL string, allowInsecureHTTP bool, authenticatio
 }
 
 func validateSTTConnection(baseURL string, allowInsecureHTTP bool, authenticationMode AuthenticationMode, model, healthPath string, headers map[string]string, requireModel bool) error {
-	if err := validateBaseURL(baseURL, allowInsecureHTTP, ""); err != nil {
+	if err := validateBaseURL(baseURL, allowInsecureHTTP); err != nil {
 		return err
 	}
 	switch authenticationMode {
@@ -127,7 +127,7 @@ func ValidateTextToSpeechConnection(baseURL string, allowInsecureHTTP bool, auth
 }
 
 func validateTextToSpeechConnection(baseURL string, allowInsecureHTTP bool, authenticationMode AuthenticationMode, model string, requireModel bool) error {
-	if err := validateBaseURL(baseURL, allowInsecureHTTP, "speech playback "); err != nil {
+	if err := validateBaseURL(baseURL, allowInsecureHTTP); err != nil {
 		return err
 	}
 	switch authenticationMode {
@@ -155,7 +155,7 @@ func cleanupModelMessage(model string) string {
 }
 
 func validatePostProcessingConnection(baseURL string, allowInsecureHTTP bool, model string, requireModel bool) error {
-	if err := validateBaseURL(baseURL, allowInsecureHTTP, "post-processing "); err != nil {
+	if err := validateBaseURL(baseURL, allowInsecureHTTP); err != nil {
 		return fieldError("postProcessing.baseURL", err.Error(), err)
 	}
 	if (requireModel && strings.TrimSpace(model) == "") || len(model) > 200 {
@@ -164,19 +164,20 @@ func validatePostProcessingConnection(baseURL string, allowInsecureHTTP bool, mo
 	return nil
 }
 
-func validateBaseURL(baseURL string, allowInsecureHTTP bool, prefix string) error {
+// validateBaseURL answers in the words the person who typed the address reads.
+func validateBaseURL(baseURL string, allowInsecureHTTP bool) error {
 	if len(baseURL) > MaxBaseURLBytes {
-		return fmt.Errorf("%sbase URL must be at most %d bytes", prefix, MaxBaseURLBytes)
+		return fmt.Errorf("this address is too long; use at most %d characters", MaxBaseURLBytes)
 	}
 	u, err := url.Parse(baseURL)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return fmt.Errorf("%sbase URL must be an HTTP or HTTPS URL without credentials, query, or fragment", prefix)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return errors.New("this address cannot be used; it should look like https://server.example/v1")
+	}
+	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("use only the address, without a user name, password, ? or #; an API key has its own field")
 	}
 	if u.Scheme == "http" && !allowInsecureHTTP {
-		return fmt.Errorf("%sbase URL uses insecure HTTP; enable Allow insecure HTTP to continue", prefix)
-	}
-	if u.Scheme != "https" && u.Scheme != "http" {
-		return fmt.Errorf("%sbase URL must use HTTPS unless insecure HTTP is explicitly enabled", prefix)
+		return errors.New("this address is not encrypted; allow an unencrypted connection to use it")
 	}
 	return nil
 }

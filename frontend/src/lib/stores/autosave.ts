@@ -6,9 +6,14 @@ export const AUTOSAVE_DELAY_MS = 300;
 const TYPED =
   'textarea, input:not([type]), input:is([type="text"], [type="number"], [type="url"], [type="search"])';
 
-/** Whether a field is typed in, where half a value is not a choice. */
+/**
+ * Whether a field is typed in, where half a value is not a choice. A list that
+ * is searched by typing changes nothing until something in it is chosen.
+ */
 export const isTyped = (target: EventTarget | null): target is Element =>
-  target instanceof Element && target.matches(TYPED);
+  target instanceof Element &&
+  target.matches(TYPED) &&
+  target.getAttribute("role") !== "combobox";
 
 /**
  * Saves a settings page as it is changed. A switch or a choice is saved at
