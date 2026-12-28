@@ -142,7 +142,7 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 					if err := c.Stop(); err != nil {
 						t.Fatal(err)
 					}
-					if s := c.Status(); s.Transcript != "First. Second." || typed() != s.Transcript || len(p.ones) != 0 {
+					if s := c.Status(); s.Transcript != "First. Second." || typed() != s.Transcript+" " || len(p.ones) != 0 {
 						t.Fatalf("typed=%q one-shot=%v %+v", typed(), p.ones, s)
 					}
 					return
@@ -231,13 +231,12 @@ func TestRecorderLiveTypingLifecycle(t *testing.T) {
 					want = 0
 				}
 				if mode == "stop" {
-					want = 2
-				}
-				if len(p.parts) != want || len(p.ones) != 0 {
+					// The closing space may be a segment of its own.
+					if strings.Join(p.parts, "") != "First. Second. " || len(p.ones) != 0 {
+						t.Fatalf("parts=%q one-shot=%v", p.parts, p.ones)
+					}
+				} else if len(p.parts) != want || len(p.ones) != 0 {
 					t.Fatalf("parts=%v one-shot=%v", p.parts, p.ones)
-				}
-				if mode == "stop" && strings.Join(p.parts, "") != "First. Second." {
-					t.Fatal(p.parts)
 				}
 			} else {
 				want := 1

@@ -164,7 +164,7 @@ func TestRecorderProcessingOutcomes(t *testing.T) {
 					if mode == "replacement-late-success" && (recorder.Status().State != Recording || recorder.Status().Generation <= generation) {
 						t.Fatal("late completion changed replacement recording")
 					}
-				} else if platform.inserts != 1 || platform.lastInsert != wantText || platform.copies != 0 {
+				} else if platform.inserts != 1 || platform.lastInsert != wantText+separator(wantText) || platform.copies != 0 {
 					t.Fatalf("delivery = %+v", platform)
 				}
 				if strings.HasPrefix(mode, "language-") && !strings.Contains(recorder.Status().Message, "English only") {

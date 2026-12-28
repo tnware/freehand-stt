@@ -212,11 +212,11 @@ func TestSegmentedDictationTranscribesDuringCaptureAndDeliversInOrder(t *testing
 	if requests.Load() != 2 || maximumActive.Load() != 1 {
 		t.Fatalf("requests = %d, max concurrent = %d", requests.Load(), maximumActive.Load())
 	}
-	if platform.inserts != 1 || platform.lastInsert != "segment-1 segment-2" {
+	if platform.inserts != 1 || platform.lastInsert != "segment-1 segment-2 " {
 		t.Fatalf("delivery = %d × %q", platform.inserts, platform.lastInsert)
 	}
 	entries := recorder.History()
-	if len(entries) != 1 || entries[0].Text != platform.lastInsert {
+	if len(entries) != 1 || entries[0].Text != "segment-1 segment-2" {
 		t.Fatalf("history = %#v", entries)
 	}
 	details := entries[0].Details
@@ -349,7 +349,7 @@ func TestSegmentedDictationNoAuthSkipsCredentialStore(t *testing.T) {
 	if err := recorder.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if platform.lastInsert != "local segment" {
+	if platform.lastInsert != "local segment " {
 		t.Fatalf("inserted = %q", platform.lastInsert)
 	}
 }
@@ -401,7 +401,7 @@ func TestSegmentedDictationUsesCredentialCapturedBeforeFirstCheckpoint(t *testin
 	if err := recorder.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if platform.lastInsert != "captured profile" {
+	if platform.lastInsert != "captured profile " {
 		t.Fatalf("inserted = %q", platform.lastInsert)
 	}
 }
@@ -449,7 +449,7 @@ func TestAutomaticStopTrimsSilenceAndCompletesDictation(t *testing.T) {
 	if status.State != Idle || status.Message != "Silence detected; dictation completed" {
 		t.Fatalf("automatic stop status = %+v", status)
 	}
-	if platform.lastInsert != "automatically completed" {
+	if platform.lastInsert != "automatically completed " {
 		t.Fatalf("inserted = %q", platform.lastInsert)
 	}
 	entries := recorder.History()
@@ -531,7 +531,7 @@ func TestHoldRecordingWaitsForReleaseWhenAutomaticStopIsConfigured(t *testing.T)
 		if err := recorder.Stop(); err != nil {
 			t.Fatal(err)
 		}
-		if platform.lastInsert != "released normally" {
+		if platform.lastInsert != "released normally " {
 			t.Fatalf("inserted = %q", platform.lastInsert)
 		}
 		entries := recorder.History()

@@ -192,7 +192,13 @@ func (d *liveDelivery) run() {
 		focused := d.focused()
 		d.mu.Lock()
 		want := d.want
-		if d.disabled || d.err != nil || want == d.posted || d.ctx.Err() != nil {
+		after := ""
+		if finishing {
+			after = separator(want)
+		}
+		// Only the space after the last word is left. Losing it is harmless.
+		onlySpace := want == d.posted
+		if d.disabled || d.err != nil || d.ctx.Err() != nil || onlySpace && (after == "" || !focused) {
 			d.mu.Unlock()
 			return
 		}
@@ -216,7 +222,7 @@ func (d *liveDelivery) run() {
 			}
 			return
 		}
-		suffix := want[len(d.posted):]
+		suffix := want[len(d.posted):] + after
 		// Adopt and reserve the attempt atomically with mailbox eligibility.
 		// BeginSession performs no native validation for a valid target.
 		if session == nil {
@@ -236,7 +242,7 @@ func (d *liveDelivery) run() {
 		err := session.Deliver(sendCtx, segment, suffix)
 		cancel()
 		d.mu.Lock()
-		if err != nil {
+		if err != nil && !onlySpace {
 			d.err = insertion.CopyRequired(err)
 			d.disabled = true
 		} else {

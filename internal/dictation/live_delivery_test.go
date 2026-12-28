@@ -2,6 +2,7 @@ package dictation
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -115,8 +116,51 @@ func TestLiveDeliveryFinalsAreIncrementalAndFinishDoesNotReplay(t *testing.T) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if len(p.parts) != 2 || p.copies != 0 {
-		t.Fatalf("parts=%v copies=%d", p.parts, p.copies)
+	if strings.Join(p.parts, "") != "Hello world " || p.copies != 0 {
+		t.Fatalf("parts=%q copies=%d", p.parts, p.copies)
+	}
+}
+
+func TestLiveDeliveryKeepsTypedWordsWhenOnlyTheSpaceIsLost(t *testing.T) {
+	for _, away := range []bool{true, false} {
+		p := &spaceFailure{segmentFixture: segmentFixture{sends: make(chan string, 10)}}
+		d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
+		d.offer(finalUpdate(2, "all typed"))
+		awaitSend(t, &p.segmentFixture)
+		p.away.Store(away)
+		if got := d.wait(); got.err != nil || got.posted != "all typed" || got.final != got.posted {
+			t.Fatalf("away=%v %+v", away, got)
+		}
+	}
+}
+
+// spaceFailure rejects only the space typed after the last word.
+type spaceFailure struct{ segmentFixture }
+
+func (p *spaceFailure) InsertSegment(ctx context.Context, target insertion.Target, text string) error {
+	if text == " " {
+		return errors.New("rejected")
+	}
+	return p.segmentFixture.InsertSegment(ctx, target, text)
+}
+
+func TestSeparatorKeepsDictationsApart(t *testing.T) {
+	for text, want := range map[string]string{
+		"":              "",
+		"The plan.":     " ",
+		"Really?":       " ",
+		"...":           " ",
+		"Line\n":        "",
+		"Done ":         "",
+		"안녕하세요.":        " ",
+		"你好。":           "",
+		"これはテストです":      "",
+		"สวัสดี":        "",
+		"Meet at 3 pm!": " ",
+	} {
+		if got := separator(text); got != want {
+			t.Errorf("separator(%q) = %q, want %q", text, got, want)
+		}
 	}
 }
 func TestLiveDeliveryFailureAndMissingIdentityNeverResume(t *testing.T) {
@@ -212,7 +256,8 @@ func TestLiveDeliveryCoalescesBlockedSuccess(t *testing.T) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if len(p.parts) != 2 || p.parts[0] != "first" || p.parts[1] != " second third" {
+	// The closing space joins the last segment or follows it, depending on timing.
+	if p.parts[0] != "first" || !strings.HasPrefix(p.parts[1], " second third") || strings.Join(p.parts, "") != "first second third " {
 		t.Fatalf("not coalesced: %v", p.parts)
 	}
 }

@@ -140,7 +140,7 @@ func TestRealtimeNeverDeliversPreviewAndCancellationDiscardsIt(t *testing.T) {
 				if err := c.Stop(); err != nil {
 					t.Fatal(err)
 				}
-				if target.inserts != 1 || target.lastInsert != "Correct final." {
+				if target.inserts != 1 || target.lastInsert != "Correct final. " {
 					t.Fatal("final did not replace provisional text for delivery")
 				}
 			}
