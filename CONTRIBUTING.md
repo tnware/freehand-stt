@@ -79,6 +79,7 @@ go test ./...
 npm --prefix frontend test
 npm --prefix frontend run check
 npm --prefix frontend run build
+npm --prefix frontend run test:browser
 npm --prefix site run build
 wails3 task build CGO_ENABLED=1 ARCH=amd64
 git diff --check
@@ -98,9 +99,10 @@ behavior that still needs manual validation.
 
 Test observable behavior at its owning boundary, including failure and cancellation
 where relevant. Avoid tests that merely repeat implementation details.
-For UI interactions, run relevant local Playwright cases with
-`npm --prefix frontend run test:browser -- <spec-file>`. Browser fixtures use
-synthetic services and cannot establish native desktop behavior.
+`npm --prefix frontend run test:browser` drives the whole window through a few
+everyday journeys over stand-in services; install its browser once with
+`npx playwright install chromium` in `frontend`. Keep it to journeys, and put
+detailed behavior in the unit tests. It cannot establish native desktop behavior.
 Follow the [native acceptance procedure](site/src/content/docs/docs/safety/native-test-checklist.md)
 for changes involving OS integration.
 
