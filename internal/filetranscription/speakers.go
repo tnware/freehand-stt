@@ -22,8 +22,7 @@ func fileDiarizationAvailable(cfg config.Settings) bool {
 	if cfg.ManagedInstanceID == "" {
 		return true
 	}
-	instance, _, err := config.ManagedContract(cfg, cfg.ManagedInstanceID, compatibility.Diarization)
-	return err == nil && instance.DiarizationModel != ""
+	return cfg.ManagedFileCapabilities.FileDiarization
 }
 
 // speakerPresentation takes ownership of the result for a completed file.

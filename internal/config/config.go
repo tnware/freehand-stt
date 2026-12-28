@@ -43,6 +43,9 @@ const (
 )
 
 type Settings struct {
+	// ManagedFileCapabilities belongs only to a resolved file request or
+	// availability snapshot. Never accept or persist it as a preference.
+	ManagedFileCapabilities         compatibility.Capabilities `json:"-"`
 	ManagedRuntimes                 []managedruntime.Instance  `json:"managedRuntimes"`
 	ManagedInstanceID               string                     `json:"managedInstanceID,omitempty"`
 	Vocabulary                      VocabularySettings         `json:"vocabulary"`

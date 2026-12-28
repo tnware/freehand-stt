@@ -38,14 +38,15 @@ func (availabilityKeys) Configured() bool     { return false }
 // runtime inventory. Only the child process is simulated: loaded is the
 // selection it was launched with, and checking is the worker's catalog fence.
 type availabilityFixture struct {
-	manager  *managedruntime.Manager
-	settings *settings.Service
-	files    *Service
-	loaded   managedruntime.Instance
-	running  bool
-	checking bool
-	reserved int
-	events   []FileTranscriptionStatus
+	manager         *managedruntime.Manager
+	settings        *settings.Service
+	files           *Service
+	loaded          managedruntime.Instance
+	running         bool
+	checking        bool
+	missingSpeakers bool
+	reserved        int
+	events          []FileTranscriptionStatus
 }
 
 func newAvailabilityFixture(t *testing.T) *availabilityFixture {
@@ -57,7 +58,8 @@ func newAvailabilityFixture(t *testing.T) *availabilityFixture {
 	whisper := managedruntime.Instance{ID: "whisper", Name: "Whisper", Provider: managedruntime.WhisperCPP, Model: "base"}
 	cfg := config.Default()
 	cfg.SetupCompleted = true
-	cfg.ManagedRuntimes = []managedruntime.Instance{speech, whisper}
+	qwen := managedruntime.Instance{ID: "asr", Name: "Speech", Provider: managedruntime.LlamaCPP, Model: "qwen3-asr-0.6b"}
+	cfg.ManagedRuntimes = []managedruntime.Instance{speech, whisper, qwen}
 	cfg = savedconnection.Apply(cfg, savedconnection.Transcription, savedconnection.Details{ManagedInstanceID: speech.ID})
 	f := &availabilityFixture{loaded: speech, running: true}
 	f.manager = managedruntime.NewManager(managedruntime.ManagerOptions{
@@ -103,6 +105,9 @@ func (f *availabilityFixture) resolve(i managedruntime.Instance, role compatibil
 		return managedruntime.ResolvedEndpoint{}, managedruntime.ErrNotReady
 	}
 	_, contract, err := config.ManagedContract(config.Settings{ManagedRuntimes: []managedruntime.Instance{i}}, i.ID, role)
+	if f.missingSpeakers {
+		contract.Behavior.Capabilities.FileDiarization = false
+	}
 	return managedruntime.ResolvedEndpoint{
 		InstanceID: i.ID, Provider: i.Provider, CatalogModel: i.ModelForRole(role), Generation: 1,
 		BaseURL: "http://127.0.0.1:43210/v1", Model: "served-model", Contract: contract,
@@ -169,6 +174,34 @@ func TestUnrelatedSavesKeepSpeakerLabelsAvailable(t *testing.T) {
 	}
 }
 
+func TestFileSelectionDuringLocalStartupOrInspectionKeepsStreaming(t *testing.T) {
+	for _, state := range []string{"stopped", "checking"} {
+		t.Run(state, func(t *testing.T) {
+			f := newAvailabilityFixture(t)
+			f.running, f.checking = state != "stopped", state == "checking"
+			f.save(t, func(cfg *config.Settings) {
+				*cfg = savedconnection.Apply(*cfg, savedconnection.Transcription, savedconnection.Details{ManagedInstanceID: "asr"})
+				f.loaded, _, _ = config.ManagedContract(*cfg, cfg.ManagedInstanceID, compatibility.Transcription)
+			})
+			path := filepath.Join(t.TempDir(), "chosen.wav")
+			if err := os.WriteFile(path, []byte("RIFF fixture"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if status, err := f.files.selectAudioFile(path); err != nil || status.StreamingUnavailable {
+				t.Fatal("picker lost the selected model's streaming support", err)
+			}
+			if _, err := f.files.captureRequestProfile(false); !errors.Is(err, settings.ErrManagedUnavailable) {
+				t.Fatal("admitted the file while the runtime was unavailable", err)
+			}
+			f.running, f.checking = true, false
+			profile, err := f.files.captureRequestProfile(false)
+			if err != nil || !fileStreamingAvailable(profile.Settings) || f.files.CurrentFileTranscription().StreamingUnavailable {
+				t.Fatal("streaming did not recover", err)
+			}
+		})
+	}
+}
+
 func TestPickerCancellationDuringCatalogCheckPreservesSpeakerAvailability(t *testing.T) {
 	f := newAvailabilityFixture(t)
 	before := f.files.CurrentFileTranscription()
@@ -223,6 +256,23 @@ func TestSpeakerLabelsFollowTheSelectedRuntime(t *testing.T) {
 		f.loaded.DiarizationModel = "nemotron-3-diarization"
 		if !f.files.CurrentFileTranscription().DiarizationAvailable {
 			t.Fatal("replacement speaker model was not offered once loaded")
+		}
+	})
+	t.Run("selected but missing from the running server", func(t *testing.T) {
+		f := newAvailabilityFixture(t)
+		f.missingSpeakers = true
+		if f.files.CurrentFileTranscription().DiarizationAvailable {
+			t.Fatal("offered unavailable labels")
+		}
+		if err := f.files.StartFileTranscriptionWithSpeakers(); !errors.Is(err, settings.ErrManagedUnavailable) {
+			t.Fatal("admitted a speaker upload", err)
+		}
+		if _, err := f.files.captureRequestProfile(false); err != nil {
+			t.Fatal("ordinary transcription blocked", err)
+		}
+		f.missingSpeakers = false
+		if !f.files.CurrentFileTranscription().DiarizationAvailable {
+			t.Fatal("live restriction changed the saved selection")
 		}
 	})
 	t.Run("stopped", func(t *testing.T) {

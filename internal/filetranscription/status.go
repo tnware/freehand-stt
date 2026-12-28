@@ -141,19 +141,20 @@ func (s *Service) replaceFileTranscriptLocked(text string) {
 func (s *Service) CurrentFileTranscription() FileTranscriptionStatus {
 	// A local server can start or stop without a settings change. Resolve the
 	// current profile outside fileMu, preserving the active job's snapshot.
-	available := !s.closed.Load() && fileDiarizationAvailable(s.current())
+	cfg := s.current()
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
 	if !filePhaseActive(s.fileStatus.Phase) {
-		s.fileStatus.DiarizationAvailable = available
+		if cfg.ManagedInstanceID != "" || s.fileStatus.Phase == FileTranscriptionEmpty {
+			s.applyFileStreamingCapabilityLocked(&s.fileStatus, cfg)
+		} else {
+			s.fileStatus.DiarizationAvailable = fileDiarizationAvailable(cfg)
+		}
+		if s.closed.Load() {
+			s.fileStatus.DiarizationAvailable = false
+		}
 	}
-	status := s.snapshotFileStatusLocked()
-	// Settings changes keep this current; before the first one, nothing has
-	// said yet what the selected model can do with a file.
-	if status.Phase == FileTranscriptionEmpty && s.settings != nil {
-		s.applyFileStreamingCapabilityLocked(&status, s.settings.Current())
-	}
-	return status
+	return s.snapshotFileStatusLocked()
 }
 
 // PlaybackTranscript is an ordinary Go collaboration boundary. It keeps the

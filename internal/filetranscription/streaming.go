@@ -49,14 +49,30 @@ func connectionServer(requestedURL string) string {
 	return parsed.Host
 }
 
+func fileStreamingAvailable(cfg config.Settings) bool {
+	if cfg.ManagedInstanceID != "" {
+		// The file picker can run before startup or during a catalog check.
+		// Show the saved model's capability until the live one is available.
+		// Capturing the actual request always requires a ready endpoint.
+		if cfg.BaseURL == "" {
+			_, contract, err := config.ManagedContract(cfg, cfg.ManagedInstanceID, compatibility.Transcription)
+			return err == nil && contract.Behavior.Capabilities.FileStreaming
+		}
+		if !cfg.ManagedFileCapabilities.FileStreaming {
+			return false
+		}
+	}
+	contract, err := compatibility.Resolve(cfg.CompatibilityProfile, compatibility.Transcription)
+	return err == nil && contract.Capabilities.FileStreaming
+}
+
 func (s *Service) applyFileStreamingCapabilityLocked(status *FileTranscriptionStatus, cfg config.Settings) {
 	status.DiarizationAvailable = fileDiarizationAvailable(cfg)
 	reason := ""
 	if s.fileStreamingUnsupported != nil {
 		reason = s.fileStreamingUnsupported[fileStreamingKey(cfg)]
 	}
-	contract, err := compatibility.Resolve(cfg.CompatibilityProfile, compatibility.Transcription)
-	status.StreamingProfileUnavailable = err != nil || !contract.Capabilities.FileStreaming
+	status.StreamingProfileUnavailable = !fileStreamingAvailable(cfg)
 	if status.StreamingProfileUnavailable {
 		status.StreamingUnavailable = true
 		status.StreamingNotice = "This compatibility profile uses completed file transcripts; streaming is unavailable."
@@ -115,8 +131,7 @@ func (s *Service) TryFileStreamingAgain() error {
 		return errors.New("application is shutting down")
 	}
 	cfg := s.current()
-	contract, err := compatibility.Resolve(cfg.CompatibilityProfile, compatibility.Transcription)
-	if err != nil || !contract.Capabilities.FileStreaming {
+	if !fileStreamingAvailable(cfg) {
 		return errors.New("file streaming is unavailable for this compatibility profile")
 	}
 	s.fileMu.Lock()

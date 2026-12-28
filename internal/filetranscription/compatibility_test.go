@@ -43,4 +43,16 @@ func TestWhisperCPPStreamingCapabilityCannotBeRetried(t *testing.T) {
 	if status.StreamingUnavailable || status.StreamingProfileUnavailable {
 		t.Fatal("native restriction leaked to vLLM")
 	}
+	cfg.ManagedInstanceID = "local"
+	cfg.BaseURL = "http://127.0.0.1:43210/v1"
+	cfg.CompatibilityProfile = compatibility.LlamaCPP
+	service.applyFileStreamingCapabilityLocked(&status, cfg)
+	if !status.StreamingProfileUnavailable {
+		t.Fatal("managed endpoint cannot stream")
+	}
+	cfg.ManagedFileCapabilities.FileStreaming = true
+	service.applyFileStreamingCapabilityLocked(&status, cfg)
+	if status.StreamingProfileUnavailable {
+		t.Fatal("managed streaming was not restored")
+	}
 }

@@ -16,7 +16,6 @@ import (
 	"github.com/tnware/freehand-stt/internal/insertion"
 	"github.com/tnware/freehand-stt/internal/postprocess"
 	"github.com/tnware/freehand-stt/internal/settings"
-	"go.tnw.sh/freehand/compatibility"
 	"go.tnw.sh/freehand/diarization"
 	"go.tnw.sh/freehand/inference"
 )
@@ -97,8 +96,7 @@ func (s *Service) startFileTranscription(stream, withSpeakers bool) error {
 	if s.fileStreamingUnsupported != nil {
 		_, streamingUnavailable = s.fileStreamingUnsupported[fileStreamingKey(cfg)]
 	}
-	contract, contractErr := compatibility.Resolve(cfg.CompatibilityProfile, compatibility.Transcription)
-	effectiveStream := stream && !streamingUnavailable && contractErr == nil && contract.Capabilities.FileStreaming
+	effectiveStream := stream && !streamingUnavailable && fileStreamingAvailable(cfg)
 	s.fileCancel = cancel
 	s.fileDone = done
 	s.keepFileTranscriptLocked()
