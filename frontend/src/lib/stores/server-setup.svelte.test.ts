@@ -14,11 +14,7 @@ import {
   serviceWithStatus,
   settings,
 } from "./session-fixtures";
-import {
-  ServerSetup,
-  serverAddresses,
-  serverProblem,
-} from "./server-setup.svelte";
+import { ServerSetup, serverAddresses } from "./server-setup.svelte";
 
 const answer = (extra: Partial<ConnectionResult> = {}): ConnectionResult =>
   ({
@@ -39,6 +35,7 @@ function prepare(purpose = Purpose.Voice, answers = [answer()]) {
   applied.savedConnections = { entries: [], selected: {} };
   const editor = {
     applied,
+    checks: { record: vi.fn() },
     probeServer: vi.fn(async (..._: unknown[]) => answers.shift() ?? missing),
     changeConnection: vi.fn(async (..._: unknown[]) => true),
     reuseConnection: vi.fn(async (..._: unknown[]) => true),
@@ -133,7 +130,6 @@ describe("connecting a server", () => {
     expect(setup.error).toBe("This server needs an API key.");
     // A refusal is an answer; no other address is tried with it.
     expect(editor.probeServer).toHaveBeenCalledTimes(1);
-    expect(serverProblem(refused, true)).toContain("did not accept");
   });
 
   it("needs permission before sending anything unencrypted over a network", async () => {
@@ -171,28 +167,27 @@ describe("connecting a server", () => {
 });
 
 describe("checking a server nobody has saved", () => {
-  it("never falls back to a stored cleanup key", async () => {
-    const TestConnection = vi.fn(async (_: unknown) => answer());
-    const TestPostProcessingConnection = vi.fn(async (_: unknown) => answer());
+  it("sends only the address and key typed for it", async () => {
+    const TestServer = vi.fn((_: unknown) =>
+      CancellablePromise.resolve(answer()),
+    );
     const { editor } = createEditor(
       serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        connection: { TestConnection, TestPostProcessingConnection },
-      } as never),
+        connection: { TestServer },
+      }),
     );
     const details = {
-      ...settings.savedConnections.entries?.[0]?.details,
       baseURL: "https://new.example/v1",
       compatibilityProfile: ID.Generic,
       allowInsecureHTTP: false,
-    } as never;
-    await editor.probeServer(Purpose.Cleanup, details, "");
-    expect(TestPostProcessingConnection).not.toHaveBeenCalled();
-    expect(TestConnection.mock.calls[0][0]).toMatchObject({
-      authenticationMode: AuthenticationMode.AuthenticationModeNone,
-      credentialDraft: "",
-    });
+      authenticationMode: AuthenticationMode.AuthenticationModeAPIKey,
+      healthPath: "",
+      headers: {},
+    };
     await editor.probeServer(Purpose.Cleanup, details, "typed");
-    expect(TestPostProcessingConnection.mock.calls[0][0]).toMatchObject({
+    expect(TestServer).toHaveBeenCalledExactlyOnceWith({
+      purpose: Purpose.Cleanup,
+      details,
       credentialDraft: "typed",
     });
   });

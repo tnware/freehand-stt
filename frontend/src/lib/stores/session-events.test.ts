@@ -374,12 +374,11 @@ describe("shared session event composition", () => {
     const offSecond = subscribeSessionEvents(second, events.on);
     try {
       await Promise.all([first.editor.load(), second.editor.load()]);
-      first.editor.apiKey = "transient-draft";
       first.editor.draft!.model = "unsaved";
       events.emit("settings:changed", { ...settings, model: "committed" });
+      expect(first.editor.applied?.model).toBe("committed");
       expect(first.editor.draft?.model).toBe("unsaved");
       expect(second.editor.applied?.model).toBe("committed");
-      expect(second.editor.apiKey).toBe("");
       offFirst();
       offFirst();
       events.emit("tts:status", {

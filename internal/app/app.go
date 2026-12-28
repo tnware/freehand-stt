@@ -250,7 +250,7 @@ func New(opts Options) (*App, error) {
 			}
 		},
 	})
-	a.connection = connection.NewService(keys, processingKeys, ttsKeys, client, rootLogger, settingsservice.ConnectionResolver(a.settingsService))
+	a.connection = connection.NewService(client, settingsservice.ConnectionResolver(a.settingsService), rootLogger)
 	a.inputService = inputservice.NewService(a.audio, a.capture, a, admission, settingsSource, a.publishShortcutCapture, rootLogger)
 	a.buildInfo = buildinfo.NewService(
 		opts.Release.ProductName,

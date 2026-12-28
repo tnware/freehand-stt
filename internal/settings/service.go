@@ -45,11 +45,11 @@ func WithConfigurationLoad(loader ConfigLoader, failure *config.LoadFailure) Opt
 	}
 }
 
-func WithVoiceCredential(store credential.Store) Option {
+func WithVoiceCredential(store credential.Reader) Option {
 	return func(service *Service) { service.voiceKeys = store }
 }
 
-func WithTextToSpeechCredential(store credential.Store) Option {
+func WithTextToSpeechCredential(store credential.Reader) Option {
 	return func(service *Service) { service.ttsKeys = store }
 }
 
@@ -67,14 +67,15 @@ type Service struct {
 	mu                     sync.RWMutex
 	publicationMu          sync.Mutex // Serializes commits through runtime publication; callbacks may read settings.
 	saveMu                 sync.Mutex
+	revision               uint64 // Guarded by saveMu.
 	cfg                    config.Settings
 	store                  ConfigStore
 	loader                 ConfigLoader
 	configuration          ConfigurationStatus
-	keys                   credential.Store
-	processKeys            credential.Store
-	ttsKeys                credential.Store
-	voiceKeys              credential.Store
+	keys                   credential.Reader
+	processKeys            credential.Reader
+	ttsKeys                credential.Reader
+	voiceKeys              credential.Reader
 	startup                Startup
 	hold                   HoldInfo
 	holdRetry              func() error
@@ -92,7 +93,7 @@ type Service struct {
 // shortcutChanged returns the rollback for its pre-change native snapshot, even
 // on failure if its own partial changes require recovery. Only this settings
 // transaction invokes it; saved preferences are not a native binding snapshot.
-func NewService(st ConfigStore, cfg config.Settings, k credential.Store, processKeys credential.Store, start Startup, hold HoldInfo, shortcutChanged func(config.Settings) (func() error, error), overlaySettingsChanged func(config.Settings), historyEnabledChanged func(bool), fileSettingsChanged func(config.Settings), settingsChanged func(SettingsDTO), logger *slog.Logger, options ...Option) *Service {
+func NewService(st ConfigStore, cfg config.Settings, k credential.Reader, processKeys credential.Reader, start Startup, hold HoldInfo, shortcutChanged func(config.Settings) (func() error, error), overlaySettingsChanged func(config.Settings), historyEnabledChanged func(bool), fileSettingsChanged func(config.Settings), settingsChanged func(SettingsDTO), logger *slog.Logger, options ...Option) *Service {
 	if logger == nil {
 		logger = diagnostics.DiscardLogger()
 	}

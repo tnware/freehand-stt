@@ -84,7 +84,7 @@
   }
   function teardown() {
     stopOverlayPreview();
-    session.editor.clearCredentialDraft();
+    session.editor.cancelConnectionEdit();
     // Invalidate the old capture immediately. A late cancellation reply must
     // not reset a new capture started after navigating back to Shortcuts.
     const cancelling = shortcutCapture.cancel();
@@ -94,15 +94,25 @@
     });
   }
   function guard(action: () => void) {
-    if (screen?.blocksNavigation()) return;
     if (!alive || pending || afterConnection || session.editor.saving) return;
     if (manager)
       acceptConnectionClose(session.editor, () => {
         afterConnection = action;
         manager?.requestClose();
       });
-    else if (session.editor.runtimeDirty) pending = action;
+    else if (session.editor.runtimeDirty) void saveThen(action);
     else action();
+  }
+  /** Leaving asks only about edits that cannot be saved. */
+  async function saveThen(action: () => void) {
+    const saved = await session.editor.save();
+    if (!alive) return;
+    if (!saved) {
+      pending = action;
+      return;
+    }
+    pending = null;
+    action();
   }
   export function requestClose(action = onReturn) {
     guard(action);
@@ -141,20 +151,15 @@
       navigation.active = section;
     }
   }
-  async function resolve(save: boolean) {
-    if (save && !(await session.editor.save())) {
-      if (alive && session.editor.validationIssue) {
-        pending = null;
-        await tick();
-        await revealValidationIssue();
-      }
-      return;
-    }
-    if (!alive) return;
-    if (save) shortcutCapture.markSaved();
-    else session.editor.discardSettingsDraft();
+  async function keepEditing() {
+    pending = null;
+    await tick();
+    await revealValidationIssue();
+  }
+  function discard() {
     const action = pending;
     pending = null;
+    session.editor.discardSettingsDraft();
     action?.();
   }
   function returned(purpose?: Purpose) {
@@ -210,26 +215,15 @@
     {/key}
   {:else}
     <SettingsScreen
-      searchAllSettings={!!onNavigateExternal}
       bind:this={screen}
-      bind:session
+      {session}
       bind:active={navigation.active}
       {inspector}
       {sections}
       {onRevealSection}
       onClose={() => requestClose()}
-      onOpenRuntimes={() => requestClose(onOpenRuntimes)}
       onNavigate={selectSection}
       onOpenConnection={openConnection}
-      onSaved={(finished) => {
-        if (!alive) return;
-        // Choosing the first model completes setup, so go straight to using it.
-        const ready =
-          finished &&
-          ["voice-transcription", "server"].includes(navigation.active);
-        if (inspector ? ready : navigation.saveReturnsToTask) onReturn();
-      }}
-      saveReturnsToTask={navigation.saveReturnsToTask}
       {overlayPreviewing}
       onStartOverlayPreview={() => (overlayPreviewing = true)}
       onStopOverlayPreview={stopOverlayPreview}
@@ -238,11 +232,13 @@
 </div>
 <PendingChangesDialog
   open={pending !== null}
-  busy={session.editor.saving}
-  title="Save changes?"
-  description="Your edits remain here until you save or discard them."
-  error={session.messages.error}
-  onKeepEditing={() => (pending = null)}
-  onDiscard={() => resolve(false)}
-  onSave={() => resolve(true)}
+  busy={session.editor.savingDraft}
+  title="This change could not be saved"
+  description="You can fix it, or leave without it."
+  error={session.editor.validationIssue?.message ?? session.messages.error}
+  discardLabel="Leave without it"
+  saveLabel="Try again"
+  onKeepEditing={() => void keepEditing()}
+  onDiscard={discard}
+  onSave={() => pending && void saveThen(pending)}
 />

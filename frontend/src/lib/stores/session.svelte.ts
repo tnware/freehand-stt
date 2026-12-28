@@ -14,6 +14,7 @@ import * as ResourcesService from "$bindings/resources/service";
 import { ResourceState, type ResourceService } from "./resources.svelte";
 import { LocalSetup } from "./local-setup.svelte";
 import { SessionMessages } from "./messages.svelte";
+import { Purpose } from "$bindings/savedconnection";
 import { State, TTSPhase } from "$lib/state";
 import { taskConnectionDetails } from "$lib/utils/connection";
 import {
@@ -87,13 +88,7 @@ export class Session {
       bindings.runtime,
       // Metadata probes do not change settings or own a runtime process. Keep
       // mutation locks explicit so a slow probe cannot reject Start or Stop.
-      () =>
-        !this.editor.dirty &&
-        !this.editor.saving &&
-        !this.editor.setupCompleting &&
-        !this.editor.configurationRetrying &&
-        !this.editor.configurationResetting &&
-        !this.editor.quickSettingsPending.length,
+      () => !this.editor.busy,
       () => this.editor.refresh(),
     );
     this.localSetup = new LocalSetup(this.runtime, this.editor);
@@ -143,7 +138,7 @@ export class Session {
       ? this.localAvailability(id, now)
       : manualVoiceAvailability(
           taskConnectionDetails("voice", this.editor),
-          this.editor.voiceConnectionChecked,
+          this.editor.checks.statusFor(Purpose.Voice) !== "idle",
         );
   }
 

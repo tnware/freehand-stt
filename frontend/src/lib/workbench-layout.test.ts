@@ -15,7 +15,6 @@ describe("workbench layout preferences", () => {
           outputInstanceID: "untrusted-runtime",
           runtimeInstanceID: "untrusted-manage-target",
           runtimeProviderID: "untrusted-provider",
-          diagnosticWorkflow: "file",
         }),
     });
     const layout = new WorkbenchLayout();
@@ -27,7 +26,6 @@ describe("workbench layout preferences", () => {
     expect(layout.outputInstanceID).toBe("");
     expect(layout.runtimeInstanceID).toBe("");
     expect(layout.runtimeProviderID).toBe("");
-    expect(layout.diagnosticWorkflow).toBe("voice");
   });
 
   it("persists layout without runtime identifiers or contributed content", () => {
@@ -112,7 +110,7 @@ describe("temporary setup panel suppression", () => {
     vi.stubGlobal("localStorage", { setItem });
     const layout = new WorkbenchLayout();
     layout.bottomOpen = true;
-    layout.tab = "diagnostics";
+    layout.tab = "output";
     layout.bottomSize = 42;
     const releaseFirst = layout.suppressBottomPanel();
     const releaseSecond = layout.suppressBottomPanel();
@@ -124,7 +122,7 @@ describe("temporary setup panel suppression", () => {
     expect(JSON.parse(setItem.mock.calls[0][1])).toMatchObject({
       bottomOpen: true,
       bottomSize: 42,
-      tab: "diagnostics",
+      tab: "output",
     });
     expect(setItem.mock.calls[0][1]).not.toContain("Suppressed");
     releaseFirst();
@@ -133,7 +131,7 @@ describe("temporary setup panel suppression", () => {
     releaseSecond();
     expect(layout.bottomSuppressed).toBe(false);
     expect(layout.bottomOpen).toBe(true);
-    expect(layout.tab).toBe("diagnostics");
+    expect(layout.tab).toBe("output");
     expect(layout.bottomSize).toBe(42);
   });
 

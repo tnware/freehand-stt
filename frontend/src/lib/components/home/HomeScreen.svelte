@@ -15,8 +15,6 @@
   import CurrentResult from "$lib/components/home/CurrentResult.svelte";
   import VoiceBar from "./VoiceBar.svelte";
   import WorkflowSettingsButton from "./WorkflowSettingsButton.svelte";
-  import VoiceTranscriptionSettings from "./VoiceTranscriptionSettings.svelte";
-  import FileSetupControls from "./FileSetupControls.svelte";
   import LocalSetup from "$lib/components/runtimes/LocalSetup.svelte";
   import ServerSetupCard from "$lib/components/settings/ServerSetupCard.svelte";
   import { localSetupOptions } from "$lib/utils/localSetupPlan";
@@ -40,7 +38,6 @@
     openSection = null,
     onCloseSection,
     inputMode = $bindable("voice"),
-    onOpenHistorySettings,
     onOpenServerSettings,
     onOpenAudioSettings,
     onOpenShortcutSettings,
@@ -58,7 +55,6 @@
     openSection?: SettingsSectionID | null;
     onCloseSection?: () => void;
     inputMode: string;
-    onOpenHistorySettings: () => void;
     onOpenServerSettings: () => void;
     onOpenAudioSettings: () => void;
     onOpenShortcutSettings: () => void;
@@ -116,13 +112,14 @@
   function openLocalRuntime() {
     onOpenSettingsSection("local-runtime");
   }
+  const taskPurpose = $derived(
+    inputMode === "file" ? Purpose.Transcription : Purpose.Voice,
+  );
   const readiness = $derived(
     runtimeSettings
       ? appReadiness(
           runtimeSettings,
-          inputMode === "file"
-            ? session.editor.connection
-            : session.editor.currentVoiceConnection,
+          session.editor.checks.resultFor(taskPurpose),
           session.editor.devices,
           session.editor.devicesBusy,
           inputMode === "file" ? "file" : "voice",
@@ -130,12 +127,9 @@
         )
       : null,
   );
-  const reusePurpose = $derived(
-    inputMode === "file" ? Purpose.Transcription : Purpose.Voice,
-  );
   const reuse = $derived.by(() => {
     const offer =
-      runtimeSettings && reusableConnection(runtimeSettings, reusePurpose);
+      runtimeSettings && reusableConnection(runtimeSettings, taskPurpose);
     return offer
       ? {
           name: offer.connection.name,
@@ -158,8 +152,7 @@
       !readiness?.canComplete ||
       setupFinishTried ||
       session.localSetup.running ||
-      session.editor.dirty ||
-      session.editor.saving ||
+      session.editor.busy ||
       session.editor.connectionDraft !== null
     )
       return;
@@ -167,10 +160,6 @@
     untrack(() => void session.editor.completeSetup());
   });
   let dismissedRecoveryKey = $state("");
-  function addConnection(purpose: Purpose) {
-    if (quickSettingsDisabled) return;
-    onOpenConnection({ id: "", purpose, create: true });
-  }
   const showReadiness = $derived(
     Boolean(
       inputMode !== "tts" &&
@@ -265,7 +254,7 @@
                 : "voice"}
             title={paneTitle}
             disabled={session.editor.saving}
-            editing={quickSettingsDisabled}
+            locked={quickSettingsDisabled}
             {openSection}
             onShowWork={() => onCloseSection?.()}
             onOpenSection={onOpenSettingsSection}
@@ -310,10 +299,8 @@
             availability={session.voiceAvailability(now)}
             onStartRuntime={startRuntime}
             onCheckConnection={() =>
-              session.editor.testAppliedConnection(Purpose.Voice)}
-            connectionCheckDisabled={session.editor.saving ||
-              !!session.editor.quickSettingsPending.length ||
-              !!runtimeSettings?.configuration.recoveryRequired}
+              session.editor.checks.checkFor(Purpose.Voice)}
+            connectionCheckDisabled={quickSettingsDisabled}
             microphone={microphoneLabel}
             toggleShortcut={runtimeSettings?.toggleShortcut ?? ""}
             onToggle={() => session.dictation.toggleRecording()}
@@ -386,7 +373,7 @@
               "speech-controls",
             )}
           turningOn={session.editor.isQuickSettingsPending("speech-controls")}
-          optionsDisabled={session.editor.saving || session.editor.dirty}
+          optionsDisabled={session.editor.saving}
         ></TextToSpeech>
       {:else}
         <div class={["flex min-h-0 flex-col", stage ? "shrink-0" : "flex-1"]}>
@@ -489,24 +476,17 @@
                     bind:connecting={connectingServer}
                     {reuse}
                     onReuse={() =>
-                      void session.editor.reuseConnection(reusePurpose)}
+                      void session.editor.reuseConnection(taskPurpose)}
                     hasConnections={!!runtimeSettings?.savedConnections.entries
                       ?.length}
                     {readiness}
                     task={inputMode === "file" ? "file" : "voice"}
                     saving={session.editor.saving ||
                       session.editor.quickSettingsPending.length > 0}
-                    testing={inputMode === "file"
-                      ? session.editor.sttConnectionTesting
-                      : session.editor.voiceConnectionTesting}
+                    testing={session.editor.checks.busyFor(taskPurpose)}
                     completing={session.editor.setupCompleting}
                     onTestConnection={() =>
-                      inputMode === "file"
-                        ? session.editor.testConnection(
-                            session.editor.applied,
-                            "",
-                          )
-                        : session.editor.testVoiceConnection()}
+                      session.editor.checks.checkFor(taskPurpose)}
                     onComplete={() => session.editor.completeSetup()}
                     onDismiss={() => {
                       dismissedRecoveryKey = readiness.recoveryKey;
@@ -524,9 +504,7 @@
                     {#snippet serverSetup()}
                       {#key inputMode}<ServerSetupCard
                           {session}
-                          purpose={inputMode === "file"
-                            ? Purpose.Transcription
-                            : Purpose.Voice}
+                          purpose={taskPurpose}
                           disabled={quickSettingsDisabled}
                           onBack={() => (connectingServer = false)}
                           onDone={() => (connectingServer = false)}
@@ -540,29 +518,6 @@
                         onBrowse={openLocalRuntime}
                       />
                     {/snippet}
-                    {#snippet serverControls()}
-                      {#if inputMode === "voice"}
-                        <VoiceTranscriptionSettings
-                          runtime={session.runtime}
-                          onManageRuntime={openLocalRuntime}
-                          editor={session.editor}
-                          settings={runtimeSettings!}
-                          disabled={quickSettingsDisabled ||
-                            session.editor.saving}
-                          onAddConnection={addConnection}
-                        />
-                      {:else}
-                        <FileSetupControls
-                          editor={session.editor}
-                          settings={runtimeSettings!}
-                          runtime={session.runtime}
-                          disabled={quickSettingsDisabled ||
-                            session.editor.saving}
-                          onManageRuntime={openLocalRuntime}
-                          onAddConnection={addConnection}
-                        />
-                      {/if}
-                    {/snippet}
                   </ReadinessPanel>
                 {:else if !runtimeSettings?.historyEnabled && !(workbench.bottomVisible && workbench.tab === "recent")}
                   <div class="history-note">
@@ -570,7 +525,6 @@
                     <TurnOnHistory
                       link
                       editor={session.editor}
-                      onOpenSettings={onOpenHistorySettings}
                     />
                   </div>
                 {/if}

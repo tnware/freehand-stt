@@ -146,22 +146,21 @@ describe("remembered model settings", () => {
       PostProcessingPreset.PostProcessingPresetS1Mini,
     );
   });
-  it("forgets using the current connection identity and refuses dirty drafts", async () => {
+  it("forgets a model on the server it was chosen from, after saving edits", async () => {
     const bindings = serviceWithStatus(() => CancellablePromise.resolve(idle));
-    bindings.settings.SaveSettings = vi.fn(() =>
-      CancellablePromise.resolve(configured()),
+    bindings.settings.SaveSettings = vi.fn((request) =>
+      CancellablePromise.resolve({ ...configured(), ...request.settings }),
     );
     const { editor } = createEditor(bindings);
     editor.applySettingsSnapshot(configured());
     editor.draft!.language = "ja";
-    expect(await editor.forgetModel(Purpose.Cleanup)).toBe(false);
-    expect(bindings.settings.SaveSettings).not.toHaveBeenCalled();
-    editor.discardSettingsDraft();
     expect(await editor.forgetModel(Purpose.Cleanup)).toBe(true);
-    expect(
-      vi.mocked(bindings.settings.SaveSettings).mock.calls[0][0].forgetModel
-        ?.connectionID,
-    ).toBe("shared");
+    const [edits, forget] = vi
+      .mocked(bindings.settings.SaveSettings)
+      .mock.calls.map(([request]) => request);
+    expect(edits.settings.language).toBe("ja");
+    expect(edits.forgetModel).toBeUndefined();
+    expect(forget.forgetModel?.connectionID).toBe("shared");
   });
   it("saves edits from multiple models together without changing their connection", async () => {
     const bindings = serviceWithStatus(() => CancellablePromise.resolve(idle));
@@ -198,7 +197,7 @@ describe("remembered model settings", () => {
 });
 
 describe("speech quick settings", () => {
-  it("restores the chosen model's voice, preserves task speed and saves no unrelated draft or credentials", async () => {
+  it("restores the chosen model's voice, preserves task speed and saves no unrelated edits", async () => {
     const bindings = serviceWithStatus(() => CancellablePromise.resolve(idle));
     bindings.settings.SaveSettings = vi.fn((request) =>
       CancellablePromise.resolve({ ...configured(), ...request.settings }),
@@ -206,7 +205,6 @@ describe("speech quick settings", () => {
     const { editor } = createEditor(bindings);
     editor.applySettingsSnapshot(configured());
     editor.draft!.language = "ja";
-    editor.ttsAPIKey = "unsaved-secret";
     expect(
       await editor.updateQuickSettings(
         { textToSpeech: { model: " voice-model " } },
@@ -220,8 +218,6 @@ describe("speech quick settings", () => {
       settings.textToSpeech.speed,
     );
     expect(request.settings.language).toBe(settings.language);
-    expect(request.textToSpeechCredentialDraft).toBe("");
-    expect(request.clearTextToSpeechCredential).toBe(false);
     expect(
       await editor.updateQuickSettings(
         { textToSpeech: { voice: "voice-b", speed: 1.25 } },

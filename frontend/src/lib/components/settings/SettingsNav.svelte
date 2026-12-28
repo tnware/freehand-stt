@@ -9,7 +9,7 @@
   import XIcon from "@lucide/svelte/icons/x";
   import TooltipButton from "$lib/components/ui/button/TooltipButton.svelte";
   import { Input } from "$lib/components/ui/input";
-  import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
+  import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
   import { cn } from "$lib/utils";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import SidebarContribution from "$lib/components/shell/SidebarContribution.svelte";
@@ -18,17 +18,12 @@
   let {
     active,
     sections,
-    searchAllSettings = false,
-    counts = {},
     onSelect,
     invalidSection,
   }: {
     active: SettingsSectionID;
-    /** Restrict this navigation and its search to the supplied settings. */
-    sections?: SettingsSectionID[];
-    searchAllSettings?: boolean;
-    /** Per-section tallies, shown as the design draws them. */
-    counts?: Partial<Record<SettingsSectionID, number>>;
+    /** The pages shown here. The others open where they belong. */
+    sections: SettingsSectionID[];
     onSelect: (id: SettingsSectionID) => void;
     invalidSection?: SettingsSectionID;
   } = $props();
@@ -37,13 +32,11 @@
 
   const groups = SETTINGS_GROUPS;
   let query = $state("");
-  // Runtime management belongs to the activity rail, outside Settings.
+  // Dictation pages live beside dictation, but this is where people look for
+  // them first. Searching finds every page.
   const matches = $derived(
     matchingSettingsSections(query).filter(
-      (section) =>
-        (query.trim() && searchAllSettings) ||
-        (section.id !== "local-runtime" &&
-          (!sections || sections.includes(section.id))),
+      (section) => query.trim() || ["application", "dictation"].includes(section.group),
     ),
   );
   const tabStop = $derived(
@@ -117,7 +110,8 @@
             matches.length;
     const next = matches[nextIndex];
     if (!next) return;
-    if (next.id !== "connections") onSelect(next.id);
+    // Moving through the list never leaves Settings; opening does.
+    if (sections.includes(next.id)) onSelect(next.id);
     queueMicrotask(() => {
       navigationRef
         ?.querySelector<HTMLElement>(`[data-settings-section="${next.id}"]`)
@@ -194,13 +188,9 @@
               <span
                 class="truncate">{section.label}</span
               >
-              {#if counts[section.id] !== undefined}
-                <span
-                  class="figure ml-auto font-mono text-2xs text-ink-quiet">{counts[section.id]}</span
-                >
-              {/if}
-              {#if section.id === "connections"}<ExternalLinkIcon
-                  class="size-3 text-muted-foreground"
+              {#if !sections.includes(section.id)}<ArrowUpRightIcon
+                  class="ml-auto size-3 text-muted-foreground"
+                  aria-hidden="true"
                 />{/if}
               {#if invalidSection === section.id}<span
                   class="font-semibold text-destructive"

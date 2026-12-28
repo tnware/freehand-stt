@@ -107,7 +107,7 @@ export class ShortcutCapture {
         setShortcutValue(settings, action, result.shortcut);
         this.feedback[action] = {
           state: "captured",
-          message: result.message || "Captured. Save changes to apply this shortcut.",
+          message: result.message || "Captured.",
         };
       } else if (result.outcome === ShortcutCaptureOutcome.ShortcutCancelled) {
         this.feedback[action] = {
@@ -142,7 +142,7 @@ export class ShortcutCapture {
     setShortcutValue(settings, action, "");
     this.feedback[action] = {
       state: "captured",
-      message: "Cleared. Save changes to leave this action without a shortcut.",
+      message: "Cleared.",
     };
   }
 
@@ -150,14 +150,14 @@ export class ShortcutCapture {
     setShortcutValue(settings, policy.action, policy.defaultShortcut ?? "");
     this.feedback[policy.action] = {
       state: "captured",
-      message: "Recommended shortcut restored. Save changes to apply it.",
+      message: "Recommended shortcut restored.",
     };
   }
 
   markSaved() {
     for (const { action } of this.policies) {
       if (this.feedback[action]?.state === "captured") {
-        this.feedback[action] = { state: "saved", message: "Saved and active." };
+        this.feedback[action] = { state: "saved", message: "Saved. It works now." };
       }
     }
   }

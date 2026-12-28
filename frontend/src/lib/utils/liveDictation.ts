@@ -13,7 +13,10 @@ export function liveDictationPatch(on: true): {
   liveInsert: true;
   voiceTranscription: { realtime: true; captions: true };
 };
-export function liveDictationPatch(on: boolean): QuickSettingsPatch;
+export function liveDictationPatch(on: boolean): {
+  liveInsert?: true;
+  voiceTranscription: { realtime: boolean; captions?: true };
+};
 export function liveDictationPatch(on: boolean): QuickSettingsPatch {
   return on
     ? {

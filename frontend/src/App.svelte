@@ -113,7 +113,7 @@
     "connections" | "runtimes" | "history" | "settings" | null
   >(null);
   let inspectorOpen = $state(false);
-  let inspectorRealm = $state<PaneID>("voice");
+  let inspectorRealm = $state<WorkflowPane>("voice");
   let aboutOpen = $state(false);
   let configuration = $state<SettingsPane>();
   let alive = true;
@@ -167,23 +167,16 @@
     auxPane === "settings" || auxPane === "connections",
   );
   const configurationOpen = $derived(settingsOpen || inspectorOpen);
-  const configurationEditing = $derived(
-    settingsOpen ||
-      (inspectorOpen &&
-        (session.editor.dirty ||
-          session.editor.saving ||
-          session.editor.quickSettingsPending.length > 0 ||
-          session.editor.connectionDraft !== null ||
-          shortcutCapture.capturing ||
-          layout.notificationsPaused)),
+  // Settings can change here at any time except while another change that
+  // depends on them is being made.
+  const settingsLocked = $derived(
+    !session.editor.applied ||
+      session.editor.busy ||
+      !!session.editor.applied.configuration.recoveryRequired,
   );
   const configurationSections = $derived(
     inspectorOpen
-      ? inspectorRealm === "history"
-        ? ["history" as const]
-        : WORKFLOW_SECTIONS[
-            isWorkflowPane(inspectorRealm) ? inspectorRealm : "voice"
-          ]
+      ? WORKFLOW_SECTIONS[inspectorRealm]
       : auxPane === "connections"
         ? ["connections" as const]
         : GENERAL_SECTIONS,
@@ -266,7 +259,7 @@
   const fileWorking = $derived(session.fileWorking);
   const voiceActive = $derived(session.voiceActive);
 
-  // The same shutdown the tray uses, once unsaved edits are settled.
+  // The same shutdown the tray uses, once edits are saved.
   function quit() {
     leaveSettings(() => {
       void Application.Quit().catch((cause) => session.messages.fail(cause));
@@ -380,14 +373,11 @@
       label: `Color mode: ${name}`,
       keywords: "theme appearance colour",
       disabled:
+        settingsLocked ||
         !session.editor.applied ||
         session.editor.applied.micaActive ||
         session.editor.applied.useMica ||
-        session.editor.applied.appearanceMode === appearanceMode ||
-        session.editor.dirty ||
-        session.editor.saving ||
-        session.editor.quickSettingsPending.length > 0 ||
-        !!session.editor.applied.configuration.recoveryRequired,
+        session.editor.applied.appearanceMode === appearanceMode,
       run: () =>
         void session.editor.updateQuickSettings(
           { appearanceMode },
@@ -403,12 +393,7 @@
         : "Turn cleanup on",
       keywords: "post processing tidy rewrite s1-mini",
       detail: session.editor.applied?.postProcessing.model ?? "",
-      disabled:
-        !session.editor.applied ||
-        configurationEditing ||
-        session.editor.saving ||
-        session.editor.quickSettingsPending.length > 0 ||
-        !!session.editor.applied.configuration.recoveryRequired,
+      disabled: settingsLocked,
       run: () =>
         void session.editor.updateQuickSettings(
           {
@@ -551,23 +536,23 @@
     document.documentElement.dataset.material = windowMaterial(
       session.editor.applied,
     );
-    // A choice in Settings shows at once; discarding it changes back.
+    // A choice in Settings shows at once, before it is saved.
     const mode = pageAppearanceMode(
       session.editor.draft ?? session.editor.applied,
     );
     untrack(() => setMode(mode));
   });
 
-  // Managed metadata waits for model loading, then refreshes once per runtime
-  // lifecycle. Manual endpoint failures stay stable until an explicit retry.
+  // Each server is checked once, when something that uses it is on screen. A
+  // failure stays until someone asks again; a local model waits until it runs.
   $effect(() => {
     const settings = session.editor.applied;
     if (settings?.setupCompleted && inputMode === "file")
-      void session.editor.ensureConnectionMetadata(Purpose.Transcription);
+      void session.editor.checks.ensure(Purpose.Transcription);
   });
   $effect(() => {
     if (inputMode === "voice")
-      void session.editor.ensureConnectionMetadata(Purpose.Voice);
+      void session.editor.checks.ensure(Purpose.Voice);
   });
   $effect(() => {
     const settings = session.editor.applied;
@@ -576,7 +561,7 @@
       settings.textToSpeech.enabled &&
       inputMode === "tts"
     )
-      void session.editor.ensureConnectionMetadata(Purpose.Speech);
+      void session.editor.checks.ensure(Purpose.Speech);
   });
 
   onMount(() => {
@@ -693,7 +678,7 @@
       offClose();
       offHidden();
       offAboutVisibility();
-      session.editor.clearCredentialDraft();
+      session.editor.cancelConnectionEdit();
     };
   });
 
@@ -708,11 +693,10 @@
     const origin = navigation.origin || inputMode;
     if (!preserveDraft) navigation.done();
     navigation.openSettings(sectionID, realm === "settings" ? "" : origin);
-    inspectorOpen =
-      realm !== "settings" && realm !== "connections" && realm !== "runtimes";
-    inspectorRealm = realm;
     layout.compactPrimaryOpen = false;
+    inspectorOpen = isWorkflowPane(realm);
     if (isWorkflowPane(realm)) {
+      inspectorRealm = realm;
       inputMode = realm;
       auxPane = null;
     } else auxPane = realm;
@@ -756,9 +740,7 @@
   }
   function revealConfigurationSection(section: SettingsSectionID) {
     const realm =
-      inspectorOpen &&
-      isWorkflowPane(inspectorRealm) &&
-      WORKFLOW_SECTIONS[inspectorRealm].includes(section)
+      inspectorOpen && WORKFLOW_SECTIONS[inspectorRealm].includes(section)
         ? inspectorRealm
         : undefined;
     showSettings(section, true, realm);
@@ -831,9 +813,9 @@
       auxPane = null;
       if (isWorkflowPane(origin)) inputMode = origin;
     }
-    session.editor.discardSettingsDraft();
+    // Hiding is not a decision to drop a change that was just made.
+    if (session.editor.runtimeDirty) void session.editor.save();
     session.editor.cancelConnectionEdit();
-    session.editor.clearCredentialDraft();
   }
 
   async function takeSettingsRequest() {
@@ -905,8 +887,6 @@
       {#snippet panel()}
         <WorkbenchPanel
           {session}
-          settingsOpen={configurationEditing}
-          onOpenHistorySettings={() => openSettings("history")}
         />
       {/snippet}
       {#snippet children()}
@@ -919,7 +899,6 @@
             {now}
             active={auxPane === null}
             bind:inputMode
-            onOpenHistorySettings={() => openSettings("history")}
             onOpenServerSettings={() => openSettings("server")}
             onOpenAudioSettings={() => openSettings("audio")}
             onOpenShortcutSettings={() => openSettings("shortcuts")}
@@ -930,7 +909,7 @@
               : null}
             onCloseSection={() => closeInspector()}
             onOpenConnection={openConnection}
-            quickSettingsDisabled={configurationEditing}
+            quickSettingsDisabled={settingsLocked}
           />
         </div>
 
@@ -963,10 +942,7 @@
             class="min-h-0 min-w-0 flex-1 flex-col"
             style:display={inspectorOpen ? "none" : "flex"}
           >
-            <HistoryPane
-              {session}
-              onOpenHistorySettings={() => openSettings("history")}
-            />
+            <HistoryPane {session} />
           </div>
         {:else if auxPane !== null}
           <SettingsPane
@@ -1015,11 +991,9 @@
     unavailableAttention={voiceBlocked?.attention}
     connectionState={footerStatus}
     connectionDetails={footerConnection}
-    disabled={session.editor.saving ||
-      session.editor.quickSettingsPending.length > 0 ||
-      !!session.editor.applied?.configuration.recoveryRequired}
+    disabled={settingsLocked}
     onCheck={() =>
-      session.editor.testAppliedConnection(footerConnection.purpose)}
+      session.editor.checks.checkFor(footerConnection.purpose)}
     onEdit={() => {
       openConnection({
         id: footerConnection.selected?.id ?? "",

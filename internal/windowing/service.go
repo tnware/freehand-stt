@@ -22,7 +22,7 @@ var settingsSections = map[string]struct{}{
 	"connections":         {},
 	"processing":          {},
 	"speech":              {},
-	"history":             {},
+	"delivery":            {},
 }
 
 type Service struct {

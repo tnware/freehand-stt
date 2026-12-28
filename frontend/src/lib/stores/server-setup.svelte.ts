@@ -9,6 +9,7 @@ import {
 import type { SettingsEditor } from "./editor.svelte";
 import { connectionWorkflows } from "$lib/utils/connectionChoices";
 import { savedConnectionID } from "$lib/utils/connectionEditor";
+import { connectionDescription } from "$lib/utils/connection";
 import {
   completeServerURL,
   connectionCanServe,
@@ -22,7 +23,7 @@ type Editor = Pick<
   SettingsEditor,
   | "applied"
   | "probeServer"
-  | "savedConnectionChecks"
+  | "checks"
   | "changeConnection"
   | "reuseConnection"
   | "updateQuickSettings"
@@ -40,31 +41,6 @@ export function serverAddresses(value: string, profile: ID): string[] {
     // Go reports an address it cannot use; this only offers a second one.
   }
   return [address];
-}
-
-/** Why a server could not be used, in terms of what to change. */
-export function serverProblem(result: ConnectionResult, key: boolean): string {
-  if (result.errorKind === ConnectionErrorKind.ConnectionErrorCancelled)
-    return "The server check was cancelled. Try again.";
-  if ([401, 403].includes(result.httpStatus))
-    return key
-      ? "The server did not accept this API key."
-      : "This server needs an API key.";
-  switch (result.errorKind) {
-    case ConnectionErrorKind.ConnectionErrorDNS:
-      return "No server was found at this address. Check it for typos.";
-    case ConnectionErrorKind.ConnectionErrorTLS:
-      return "The server’s security certificate is not trusted by this computer.";
-    case ConnectionErrorKind.ConnectionErrorTimeout:
-      return "The server did not answer in time. Check that it is running.";
-    case ConnectionErrorKind.ConnectionErrorInvalidURL:
-    case ConnectionErrorKind.ConnectionErrorInvalidSettings:
-      return "This address cannot be used. It should look like https://server.example/v1.";
-    case ConnectionErrorKind.ConnectionErrorHTTP:
-      return `The server answered with an error (HTTP ${result.httpStatus}). Try again later.`;
-    default:
-      return "Could not reach the server. Check the address and that it is running.";
-  }
 }
 
 /** It answered, but keeps no model list to read. */
@@ -197,7 +173,11 @@ export class ServerSetup {
         this.#baseURL = this.address;
         return this.#answered(null);
       }
-      this.error = serverProblem(first!, !!this.apiKey.trim());
+      this.error = connectionDescription(
+        first!,
+        this.editor.applied?.platform,
+        !!this.apiKey.trim(),
+      );
     } catch {
       if (run !== this.#run) return false;
       this.error = "The server could not be checked. Try again.";
@@ -288,11 +268,7 @@ export class ServerSetup {
     else if (use === Purpose.Transcription)
       await this.editor.reuseConnection(Purpose.Voice);
     const id = this.savedID;
-    if (this.#answer)
-      this.editor.savedConnectionChecks = {
-        ...this.editor.savedConnectionChecks,
-        [id]: this.#answer,
-      };
+    if (this.#answer) this.editor.checks.record(id, this.#answer);
     this.clear();
     onSaved?.(id);
     return true;

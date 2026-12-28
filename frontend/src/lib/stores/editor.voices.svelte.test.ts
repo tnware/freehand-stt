@@ -47,11 +47,14 @@ describe("speech voice discovery", () => {
     const pending = editor.discoverVoices();
     await editor.discoverVoices();
     if (field === "model") editor.draft!.textToSpeech.model = "other";
-    else
-      editor.draft!.savedConnections.selected = {
-        ...editor.draft!.savedConnections.selected,
+    else {
+      const moved = structuredClone($state.snapshot(editor.applied!));
+      moved.savedConnections.selected = {
+        ...moved.savedConnections.selected,
         speech: "other",
       };
+      editor.applySettingsSnapshot(moved);
+    }
     response.resolve(result);
     await pending;
     expect(editor.voices).toBeNull();

@@ -35,6 +35,8 @@ export type Pane = {
   label: string;
   /** Visible under the rail icon. */
   short: string;
+  /** Other words people search for. */
+  keywords?: string;
   icon: Component;
   /** Workflow panes sit at the top of the rail; configuration sits at the foot. */
   place: "top" | "foot";
@@ -80,6 +82,7 @@ export const PANES: Pane[] = [
     id: "history",
     label: "History",
     short: "History",
+    keywords: "recent past earlier transcripts recordings retention clear",
     icon: HistoryIcon,
     place: "top",
   },

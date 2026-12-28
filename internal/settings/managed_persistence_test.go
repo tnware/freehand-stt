@@ -14,7 +14,7 @@ func TestGeneralSaveCannotOverwriteManagedInstances(t *testing.T) {
 	stale := s.current()
 	s.cfg.ManagedRuntimes = []managedruntime.Instance{testInstance()}
 	stale.HistoryEnabled = true
-	got, err := s.SaveSettings(request(stale, ""))
+	got, err := s.SaveSettings(request(stale))
 	if err != nil {
 		t.Fatal(err)
 	}

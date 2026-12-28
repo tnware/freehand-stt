@@ -11,6 +11,7 @@ import {
 
 const changed = (): Settings => ({
   ...structuredClone(settings),
+  revision: 2,
   fileTranscriptionTimeoutSeconds: 90,
 });
 
@@ -97,36 +98,6 @@ describe("SettingsEditor refresh reconciliation", () => {
     }
   });
 
-  it("preserves a connection credential draft and applies deferred settings after discard", async () => {
-    const pending = CancellablePromise.withResolvers<Settings>();
-    const { editor, messages } = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        settings: { GetSettings: () => pending.promise },
-      }),
-    );
-    try {
-      editor.applySettingsSnapshot(settings);
-      const reading = editor.refresh();
-      editor.beginConnection();
-      editor.connectionDraft!.name = "Unfinished endpoint";
-      editor.connectionDraft!.credentialDraft = "transient-fixture-key";
-      pending.resolve(changed());
-      expect(await reading).toBe(true);
-      expect(editor.connectionDraft!.credentialDraft).toBe(
-        "transient-fixture-key",
-      );
-      expect(editor.applied).toMatchObject(settings);
-      expect(editor.dirty).toBe(true);
-      editor.cancelConnectionEdit();
-      expect(editor.connectionDraft).toBeNull();
-      expect(editor.applied).toMatchObject(changed());
-      expect(editor.dirty).toBe(false);
-    } finally {
-      editor.dispose();
-      messages.dispose();
-    }
-  });
-
   it("does not erase a draft while its save is pending and subsequently fails", async () => {
     const pending = CancellablePromise.withResolvers<Settings>();
     const { editor, messages } = createEditor(
@@ -148,26 +119,6 @@ describe("SettingsEditor refresh reconciliation", () => {
       expect(editor.dirty).toBe(true);
       editor.discardSettingsDraft();
       expect(editor.applied).toMatchObject(changed());
-    } finally {
-      editor.dispose();
-      messages.dispose();
-    }
-  });
-
-  it("does not publish an obsolete read failure after a newer event", async () => {
-    const pending = CancellablePromise.withResolvers<Settings>();
-    const { editor, messages } = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        settings: { GetSettings: () => pending.promise },
-      }),
-    );
-    try {
-      const reading = editor.refresh();
-      editor.applySettingsSnapshot(changed());
-      pending.reject(new Error("obsolete read failure"));
-      await reading;
-      expect(editor.applied).toMatchObject(changed());
-      expect(messages.error).toBe("");
     } finally {
       editor.dispose();
       messages.dispose();
@@ -213,8 +164,7 @@ describe("SettingsEditor refresh reconciliation", () => {
     },
   );
 
-  it("does not continue queued quick saves or recreate notices after disposal", async () => {
-    vi.useFakeTimers();
+  it("does not continue queued changes after disposal", async () => {
     const pending = CancellablePromise.withResolvers<Settings>();
     const SaveSettings = vi.fn(() => pending.promise);
     const { editor, messages } = createEditor(
@@ -232,7 +182,7 @@ describe("SettingsEditor refresh reconciliation", () => {
         { historyEnabled: true },
         "history-enabled",
       );
-      await Promise.resolve();
+      await vi.waitFor(() => expect(SaveSettings).toHaveBeenCalledOnce());
       expect(SaveSettings).toHaveBeenCalledOnce();
       editor.dispose();
       messages.dispose();
@@ -241,12 +191,9 @@ describe("SettingsEditor refresh reconciliation", () => {
       expect(await second).toBe(false);
       expect(SaveSettings).toHaveBeenCalledOnce();
       expect(editor.applied).toMatchObject(settings);
-      expect(editor.quickSettingsSaved).toBeNull();
-      expect(vi.getTimerCount()).toBe(0);
     } finally {
       editor.dispose();
       messages.dispose();
-      vi.useRealTimers();
     }
   });
 });

@@ -26,6 +26,16 @@ func (f *fixtureStartup) Set(v bool) error {
 	return nil
 }
 
+// saveServerKey edits the selected transcription server, the only way a key changes.
+func saveServerKey(s *Store, service *settings.Service, key string) error {
+	c := s.connections.entries[s.connections.selected[savedconnection.Transcription]]
+	_, err := service.SaveSettings(settings.SaveSettingsRequest{
+		ConnectionChange:          &savedconnection.Change{Action: savedconnection.Update, ID: c.ID, Name: c.Name, Uses: c.Uses, Details: &c.Details},
+		ConnectionCredentialDraft: key,
+	})
+	return err
+}
+
 func TestSettingsServiceUsesCommittedSQLiteAndCredentialSnapshot(t *testing.T) {
 	s := testStore(t)
 	initial := loadStore(t, s)
@@ -46,7 +56,10 @@ func TestSettingsServiceUsesCommittedSQLiteAndCredentialSnapshot(t *testing.T) {
 	next.Model = "fixture"
 	next.AuthenticationMode = config.AuthenticationModeAPIKey
 	next.StartWithWindows = true
-	if _, err := service.SaveSettings(settings.SaveSettingsRequest{Settings: next, STTCredentialDraft: "first-fixture-key"}); err != nil {
+	if err := saveServerKey(s, service, "first-fixture-key"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.SaveSettings(settings.SaveSettingsRequest{Settings: next}); err != nil {
 		t.Fatal(err)
 	}
 	captured, err := settings.RequestProfiles(service).Capture()
@@ -62,8 +75,11 @@ func TestSettingsServiceUsesCommittedSQLiteAndCredentialSnapshot(t *testing.T) {
 	failed := next
 	failed.BaseURL = "https://changed.test/v1"
 	failed.StartWithWindows = false
-	if _, err = service.SaveSettings(settings.SaveSettingsRequest{Settings: failed, STTCredentialDraft: "second-fixture-key"}); err == nil {
+	if _, err = service.SaveSettings(settings.SaveSettingsRequest{Settings: failed}); err == nil {
 		t.Fatal("failed SQL save reported success")
+	}
+	if err = saveServerKey(s, service, "second-fixture-key"); err == nil {
+		t.Fatal("failed SQL save reported a new key")
 	}
 	profile, err := settings.RequestProfiles(service).Capture()
 	if err != nil {
@@ -78,7 +94,10 @@ func TestSettingsServiceUsesCommittedSQLiteAndCredentialSnapshot(t *testing.T) {
 	if _, err = s.db.Exec("DROP TRIGGER fail_cleanup"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = service.SaveSettings(settings.SaveSettingsRequest{Settings: failed, STTCredentialDraft: "second-fixture-key"}); err != nil {
+	if _, err = service.SaveSettings(settings.SaveSettingsRequest{Settings: failed}); err != nil {
+		t.Fatal(err)
+	}
+	if err = saveServerKey(s, service, "second-fixture-key"); err != nil {
 		t.Fatal(err)
 	}
 	profile, err = settings.RequestProfiles(service).Capture()
@@ -109,10 +128,7 @@ func TestUncertainCommitBlocksJobsAndPublishesRecovery(t *testing.T) {
 	if _, err := s.db.Exec(`CREATE TABLE fixture_deferred(id INTEGER REFERENCES preferences_settings(id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER fixture_commit_failure AFTER UPDATE ON cleanup_settings BEGIN INSERT INTO fixture_deferred VALUES(2); END;`); err != nil {
 		t.Fatal(err)
 	}
-	next := initial
-	next.Language = "de"
-	next.StartWithWindows = true
-	_, saveErr := service.SaveSettings(settings.SaveSettingsRequest{Settings: next, STTCredentialDraft: "uncommitted-fixture-key"})
+	saveErr := saveServerKey(s, service, "uncommitted-fixture-key")
 	if saveErr == nil {
 		t.Fatal("commit failure accepted")
 	}
@@ -125,15 +141,12 @@ func TestUncertainCommitBlocksJobsAndPublishesRecovery(t *testing.T) {
 	if _, err := settings.RequestProfiles(service).Capture(); err == nil {
 		t.Fatal("new job allowed while commit outcome uncertain")
 	}
-	if startup.enabled {
-		t.Fatal("native startup not rolled back")
-	}
 	recovered, err := service.RetryConfiguration()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if recovered.Configuration.RecoveryRequired || recovered.Language != initial.Language || recovered.CredentialConfigured {
-		t.Fatal("retry exposed uncommitted settings or credential")
+	if recovered.Configuration.RecoveryRequired || recovered.CredentialConfigured {
+		t.Fatal("retry exposed uncommitted credential")
 	}
 	if len(s.vault.(*memoryVault).values) != 0 {
 		t.Fatal("retry did not reclaim uncommitted key")

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { textDelivery } from "$lib/utils/liveDictation";
   import type { SettingsSectionID } from "$lib/navigation";
+  import { vocabularyTerms } from "$lib/utils/vocabulary";
   import SidebarHeader from "$lib/components/shell/SidebarHeader.svelte";
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
   import { microphoneChoiceFor, microphoneLabel } from "$lib/utils/microphone";
@@ -22,7 +23,7 @@
     onShowWork,
     onOpenSection,
     disabled = false,
-    editing = false,
+    locked = false,
   }: {
     session: Session;
     workflow: "voice" | "file" | "tts";
@@ -32,7 +33,8 @@
     onShowWork: () => void;
     onOpenSection: (section: SettingsSectionID) => void;
     disabled?: boolean;
-    editing?: boolean;
+    /** Something else is changing settings right now. */
+    locked?: boolean;
   } = $props();
   const uid = $props.id();
   const settings = $derived(session.editor.applied ?? session.editor.draft);
@@ -92,15 +94,6 @@
     !!backend?.capabilities.serverLoadedModel &&
       !(workflow === "voice" && backend?.capabilities.realtime),
   );
-  const controlsDisabled = $derived(
-    disabled ||
-      editing ||
-      session.editor.dirty ||
-      session.editor.saving ||
-      !session.editor.applied ||
-      session.editor.quickSettingsPending.length > 0 ||
-      !!settings?.configuration.recoveryRequired,
-  );
   const optionsSection = $derived<SettingsSectionID>(
     workflow === "voice"
       ? "voice-transcription"
@@ -108,15 +101,12 @@
         ? "speech"
         : "server",
   );
-  const SPLIT_TERMS = /[\r\n,]/;
   const vocabularyValue = $derived.by(() => {
     const vocabulary = settings?.vocabulary;
     if (!vocabulary) return "";
     if (!(workflow === "voice" ? vocabulary.voice : vocabulary.files))
       return "Off";
-    const count = vocabulary.terms
-      .split(SPLIT_TERMS)
-      .filter((term) => term.trim()).length;
+    const count = vocabularyTerms(vocabulary.terms).length;
     return count === 1 ? "1 word" : count ? `${count} words` : "Empty";
   });
   /** Every page of this workflow, each with the choice it currently holds. */
@@ -156,9 +146,9 @@
       cleanup,
       vocabulary,
       {
-        id: "general" as const,
+        id: "delivery" as const,
         label: "Text delivery",
-        name: "Output settings",
+        name: "Text delivery settings",
         value: {
           speaking: "As you speak",
           stopping: "When I stop",
@@ -276,14 +266,9 @@
               class="ml-auto"
               checked={session.files.streamingEnabled}
               onCheckedChange={(next) => {
-                if (
-                  !controlsDisabled &&
-                  !session.files.selectionBusy &&
-                  !session.fileWorking
-                )
-                  session.files.streamingPreferred = next;
+                session.files.streamingPreferred = next;
               }}
-              disabled={controlsDisabled ||
+              disabled={locked ||
                 session.files.selectionBusy ||
                 session.fileWorking ||
                 session.files.labelSpeakers ||

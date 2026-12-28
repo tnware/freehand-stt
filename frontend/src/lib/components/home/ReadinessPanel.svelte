@@ -13,7 +13,6 @@
 
   let {
     readiness,
-    serverControls,
     reuse,
     onReuse,
     hasConnections = true,
@@ -32,7 +31,6 @@
     onOpenSettings,
   }: {
     readiness: Readiness;
-    serverControls?: Snippet;
     /** The other workflow's server, offered before starting from nothing. */
     reuse?: { name: string; model: string; from: string } | null;
     onReuse?: () => void;
@@ -85,11 +83,6 @@
     readiness.steps.filter((step) => step.status === "complete"),
   );
   const busy = $derived(testing || completing || saving);
-  const connectionNeedsAttention = $derived(
-    remaining.some((step) =>
-      ["server", "credential", "connection"].includes(step.id),
-    ),
-  );
   const nextIssue = $derived(
     action.kind === "settings"
       ? remaining.find((step) => step.id === action.step)
@@ -99,12 +92,12 @@
     action.kind === "settings"
       ? {
           server: "Choose what transcribes your speech",
-          credential: "Check your authentication",
+          credential: "This server needs an API key",
           microphone: "Check your microphone",
           shortcut: "Choose a recording shortcut",
-          connection: "Check your connection",
+          connection: "Check your server",
         }[action.step]
-      : "Connection needs attention",
+      : "The server needs attention",
   );
   // Audio files with nothing selected are at the same first step as dictation,
   // so both use one setup page. Only dictation has a setup to finish.
@@ -121,9 +114,10 @@
   const hasOptions = $derived(
     (!localFirst &&
       (!!configuredServer || (!!localSetup && local === "available"))) ||
-      (!!serverControls && hasConnections && !reuse && !settingUp) ||
       !readiness.initialSetup,
   );
+  const openTranscription = () =>
+    onOpenSettings(task === "voice" ? "voice-transcription" : "server");
   function proceed() {
     if (busy) return;
     if (action.kind === "complete") onComplete();
@@ -151,8 +145,8 @@
               ? "Freehand downloads the model, starts it, and selects it for you."
               : configuredServer
                 ? task === "voice"
-                  ? "Check your connection and recording settings."
-                  : "Check your connection before transcribing audio files."
+                  ? "Check your server and recording settings."
+                  : "Check your server before transcribing audio files."
                 : reuse
                   ? `Use the same model as ${reuse.from}, or choose another.`
                   : local === "available"
@@ -172,9 +166,9 @@
         >
           <p class="content-meta" aria-live="polite">
             {readiness.canComplete
-              ? "Connection checks passed."
+              ? "Everything is ready."
               : action.kind === "check"
-                  ? "Check the connection. No audio will be sent."
+                  ? "Check the server. No audio will be sent."
                   : (nextIssue?.detail ?? "Choose a server and model.")}
           </p>
           <div class="mt-4 flex flex-wrap items-center gap-2">
@@ -198,10 +192,7 @@
             <Button
               variant="outline"
               disabled={busy}
-              onclick={() =>
-                onOpenSettings(
-                  task === "voice" ? "voice-transcription" : "server",
-                )}>Change</Button
+              onclick={openTranscription}>Change</Button
             >
           </div>
         </section>
@@ -236,25 +227,29 @@
               Connect to your own speech server or an online provider.
             </p>
           </div>
-          <Button
-            variant={localFirst || reuse ? "outline" : "default"}
-            disabled={busy}
-            onclick={() => (connecting = true)}>Connect to a server</Button
-          >
+          <div class="flex flex-wrap gap-2">
+            {#if hasConnections}<Button
+                variant={localFirst || reuse ? "outline" : "default"}
+                disabled={busy}
+                onclick={openTranscription}>Choose a saved server</Button
+              >{/if}
+            <Button
+              variant={localFirst || reuse || hasConnections
+                ? "outline"
+                : "default"}
+              disabled={busy}
+              onclick={() => (connecting = true)}
+              >{hasConnections
+                ? "Add a server"
+                : "Connect to a server"}</Button
+            >
+          </div>
         </div>
       {/if}
       <div class={["welcome-options", { divided: hasOptions }]}>
         {#if localSetup && local === "available" && !localFirst}
           <Disclosure title="Run a model on this computer">
             <div class="py-2">{@render localSetup()}</div>
-          </Disclosure>
-        {/if}
-        {#if serverControls && hasConnections && !reuse && !settingUp}
-          <Disclosure
-            title="Server and model"
-            description="On your computer, your server, or a provider."
-          >
-            <div class="py-2">{@render serverControls()}</div>
           </Disclosure>
         {/if}
         {#if !readiness.initialSetup}
@@ -268,8 +263,8 @@
         {/if}
         {#if configuredServer && !localFirst}<Disclosure title="Setup details">
             <p class="content-meta py-2">
-              Connection checks read server metadata only. Your first
-              transcription confirms that the selected model can run.
+              A check only asks the server what it offers. Your first
+              transcription shows whether the model works.
             </p>
             <div class="divide-y divide-hairline">
               {#each readiness.steps as step (step.id)}{@render readyStep(
@@ -330,14 +325,6 @@
           </div>
         </Disclosure>
       {/if}
-      {#if connectionNeedsAttention && serverControls}
-        <Disclosure
-          title="Server and model"
-          class="border-t border-hairline"
-        >
-          {@render serverControls()}
-        </Disclosure>
-      {/if}
     </div>
   {/if}
 </section>
@@ -353,7 +340,7 @@
         class="size-4 animate-spin motion-reduce:animate-none"
       />{/if}
     {testing
-      ? "Checking connection…"
+      ? "Checking the server…"
       : completing
         ? "Finishing…"
         : saving

@@ -9,7 +9,6 @@ import {
 import {
   ConnectionErrorKind,
   ConnectionProbe,
-  ModelPresence,
   type ConnectionResult,
 } from "$bindings/connection";
 import {
@@ -60,7 +59,6 @@ export {
   InsertionMode,
   RecordingMode,
   AutoStopState,
-  ModelPresence,
   SegmentPhase,
   State,
   VADState,

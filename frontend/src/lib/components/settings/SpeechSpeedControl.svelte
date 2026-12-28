@@ -12,19 +12,13 @@
     value: number;
     supported: boolean;
     disabled?: boolean;
-    onChange: (speed: number) => boolean | Promise<boolean>;
+    onChange: (speed: number) => void;
   } = $props();
-  let pending = $state(false);
   let preview = $state<number | null>(null);
   const shown = $derived(preview ?? value);
-  async function commit(speed: number) {
-    pending = true;
-    try {
-      await onChange(speed);
-    } finally {
-      preview = null;
-      pending = false;
-    }
+  function commit(speed: number) {
+    onChange(speed);
+    preview = null;
   }
 </script>
 
@@ -51,7 +45,7 @@
       max={4}
       step={0.05}
       value={shown}
-      disabled={disabled || pending || !supported}
+      disabled={disabled || !supported}
       onValueChange={(speed) => (preview = speed)}
       onValueCommit={commit}
       aria-label="Speech playback speed"
@@ -63,8 +57,8 @@
     <Button
       variant="outline"
       size="xs"
-      disabled={disabled || pending}
-      onclick={() => void commit(1)}
+      {disabled}
+      onclick={() => commit(1)}
     >
       Use normal speed
     </Button>

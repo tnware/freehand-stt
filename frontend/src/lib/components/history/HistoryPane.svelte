@@ -9,6 +9,8 @@
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import TurnOnHistory from "./TurnOnHistory.svelte";
   import HistorySidebar from "./HistorySidebar.svelte";
+  import ActionDialog from "$lib/components/common/ActionDialog.svelte";
+  import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import { Button } from "$lib/components/ui/button";
   import type { Session } from "$lib/stores/session.svelte";
   import {
@@ -19,16 +21,16 @@
 
   let {
     session,
-    onOpenHistorySettings,
   }: {
     session: Session;
-    onOpenHistorySettings: () => void;
   } = $props();
 
   const layout = getWorkbenchLayout();
   let query = $state("");
   let source = $state<HistorySourceFilter>("all");
   let selectedID = $state<number | null>(null);
+  /** Both throw away text that cannot be brought back. */
+  let asking = $state<"off" | "clear" | null>(null);
   let clearing = $state(false);
   const settings = $derived(session.editor.applied);
   const enabled = $derived(settings?.historyEnabled ?? false);
@@ -50,14 +52,18 @@
     }
   }
 
-  async function clearHistory() {
-    if (clearing || !retained.length) return;
+  async function drop() {
+    if (clearing) return;
     clearing = true;
-    try {
-      await session.history.clearHistory();
-    } finally {
-      clearing = false;
-    }
+    const done =
+      asking === "clear"
+        ? await session.history.clearHistory()
+        : await session.editor.updateQuickSettings(
+            { historyEnabled: false },
+            "history-enabled",
+          );
+    clearing = false;
+    if (done) asking = null;
   }
 </script>
 
@@ -74,8 +80,8 @@
         bind:query
         bind:source
         onSelect={choose}
-        onOpenSettings={onOpenHistorySettings}
-        onClear={() => void clearHistory()}
+        onTurnOff={() => (retained.length ? (asking = "off") : void drop())}
+        onClear={() => (asking = "clear")}
       />
     </SidebarContribution>
   {/if}
@@ -148,10 +154,7 @@
         <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {#snippet emptyActions()}
             {#if !enabled}
-              <TurnOnHistory
-                editor={session.editor}
-                onOpenSettings={onOpenHistorySettings}
-              />
+              <TurnOnHistory editor={session.editor} />
             {:else if filtered}
               <Button
                 variant="outline"
@@ -182,3 +185,29 @@
     </section>
   </div>
 </div>
+
+<ActionDialog
+  open={asking !== null}
+  busy={clearing}
+  icon={Trash2Icon}
+  tone="danger"
+  title={asking === "off" ? "Turn off history?" : "Clear history?"}
+  description={`This removes ${retained.length === 1 ? "the transcript" : `all ${retained.length} transcripts`} kept here. ${retained.length === 1 ? "It" : "They"} cannot be brought back.`}
+  error={session.messages.error}
+  ondismiss={() => (asking = null)}
+>
+  {#snippet actions()}
+    <Button
+      variant="outline"
+      disabled={clearing}
+      data-dialog-initial-focus
+      onclick={() => (asking = null)}>Cancel</Button
+    >
+    <Button
+      variant="destructive"
+      disabled={clearing}
+      onclick={() => void drop()}
+      >{asking === "off" ? "Turn off and clear" : "Clear history"}</Button
+    >
+  {/snippet}
+</ActionDialog>

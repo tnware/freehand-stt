@@ -15,15 +15,12 @@
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
   import ConnectionSaveActions from "$lib/components/settings/ConnectionSaveActions.svelte";
   import PendingChangesDialog from "$lib/components/settings/PendingChangesDialog.svelte";
-  import ConnectionDiagnostics from "$lib/components/settings/ConnectionDiagnostics.svelte";
-  import { connectionStatusLabel } from "$lib/utils/connection";
+  import ServerCheck from "$lib/components/settings/ServerCheck.svelte";
   import { sectionByID } from "$lib/navigation";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import CheckIcon from "@lucide/svelte/icons/check";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
-  import ActivityIcon from "@lucide/svelte/icons/activity";
-  import Disclosure from "$lib/components/common/Disclosure.svelte";
   import ServerIcon from "@lucide/svelte/icons/server";
   import * as Menu from "$lib/components/ui/dropdown-menu";
 
@@ -60,7 +57,7 @@
     discardOpen || deleteOpen ? "" : session.messages.error,
   );
   const editor = $derived(session.editor);
-  const busy = $derived(editor.saving || editor.managedConnectionTesting);
+  const busy = $derived(editor.saving);
   const selected = $derived(
     editor.applied?.savedConnections.entries?.find(
       (connection) => connection.id === selectedID,
@@ -78,14 +75,6 @@
     (editor.applied?.savedConnections.entries ?? []).filter(
       (entry) => !entry.builtIn,
     ),
-  );
-  /** A check made anywhere for a feature using this server is about it too. */
-  const checkResult = $derived(
-    editor.savedConnectionChecks[selectedID] ??
-      activeUses
-        .map((role) => editor.connectionMetadataResult(role.id))
-        .find(Boolean) ??
-      null,
   );
 
   async function prepare() {
@@ -138,7 +127,6 @@
     activateFor = undefined;
     deleteOpen = false;
     session.editor.cancelConnectionEdit();
-    session.editor.clearCredentialDraft();
   }
   async function close() {
     clear();
@@ -529,42 +517,14 @@
           >
             <ConnectionsSection
               {editor}
-              runtime={session.runtime}
               bind:activateFor
               chooseWorkflow={!request?.purpose || !request.create}
               formID="connection-editor"
               onSaved={saved}
             />
-            {#if selected}<Disclosure
-                title={`Server check · ${connectionStatusLabel(checkResult)}`}
-                icon={ActivityIcon}
-                class="border-t border-hairline"
-              >
-                <div class="space-y-3 pb-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onclick={() => editor.testSavedConnection(selected.id)}
-                  >
-                    {editor.managedConnectionTesting
-                      ? "Checking…"
-                      : "Check server"}
-                  </Button>
-                  <p class="content-meta">
-                    Checks metadata without running a model.
-                  </p>
-                  {#if editor.savedConnectionCheckErrors[selected.id]}<p
-                      role="alert"
-                      class="text-xs text-destructive"
-                    >
-                      {editor.savedConnectionCheckErrors[selected.id]}
-                    </p>{/if}
-                  {#if checkResult}<ConnectionDiagnostics
-                      result={checkResult}
-                    />{/if}
-                </div>
-              </Disclosure>{/if}
+            {#if selected}<div class="border-t border-hairline">
+                <ServerCheck {editor} id={selected.id} disabled={busy} />
+              </div>{/if}
           </main>
           <footer class="shrink-0 border-t border-hairline px-5 py-2">
             {#if inlineError}<p
@@ -583,7 +543,7 @@
         </section>
       {:else}
         <section
-          aria-label="Connection details"
+          aria-label="Server details"
           class="min-h-0 flex-1 overflow-y-auto px-5 py-5"
         >
           <h2 class="content-section-title flex items-center gap-2">

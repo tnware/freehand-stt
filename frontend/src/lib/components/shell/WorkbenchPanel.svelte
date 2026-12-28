@@ -1,23 +1,15 @@
 <script lang="ts">
-  import { Purpose } from "$bindings/savedconnection";
   import { getWorkbenchLayout } from "$lib/workbench-layout.svelte";
   import type { Session } from "$lib/stores/session.svelte";
   import HistoryPanel from "$lib/components/home/HistoryPanel.svelte";
   import RuntimeOutputDrawer from "$lib/components/runtimes/RuntimeOutputDrawer.svelte";
-  import ConnectionDiagnostics from "$lib/components/settings/ConnectionDiagnostics.svelte";
-  import { Button } from "$lib/components/ui/button";
-  import * as Select from "$lib/components/ui/select";
   import PanelTabs from "./PanelTabs.svelte";
   import RuntimeOutputTabs from "./RuntimeOutputTabs.svelte";
 
   let {
     session,
-    settingsOpen,
-    onOpenHistorySettings,
   }: {
     session: Session;
-    settingsOpen: boolean;
-    onOpenHistorySettings: () => void;
   } = $props();
 
   const layout = getWorkbenchLayout();
@@ -33,7 +25,6 @@
         : "Recent",
     },
     { id: "output", label: "Runtime output" },
-    { id: "diagnostics", label: "Diagnostics" },
   ]);
   const instances = $derived(
     [...session.runtime.instances].sort(
@@ -56,41 +47,12 @@
   });
 
   function selectTab(value: string) {
-    if (
-      layout &&
-      (value === "recent" || value === "output" || value === "diagnostics")
-    )
-      layout.tab = value;
+    if (value === "recent" || value === "output") layout.tab = value;
   }
 
   function selectRuntime(id: string) {
-    if (layout && session.runtime.statusFor(id)) layout.outputInstanceID = id;
+    if (session.runtime.statusFor(id)) layout.outputInstanceID = id;
   }
-
-  const diagnosticWorkflow = $derived(layout.diagnosticWorkflow);
-  const diagnosticPurpose = $derived(
-    diagnosticWorkflow === "file" ? Purpose.Transcription : Purpose.Voice,
-  );
-  const diagnosticResult = $derived(
-    session.editor.connectionMetadataResult(diagnosticPurpose),
-  );
-  const diagnosticBusy = $derived(
-    session.editor.connectionMetadataBusy(diagnosticPurpose),
-  );
-  const diagnosticStatus = $derived(
-    session.editor.connectionMetadataStatus(diagnosticPurpose),
-  );
-  const hasConnection = $derived(
-    Boolean(settings?.savedConnections.selected?.[diagnosticPurpose]),
-  );
-  const diagnosticsLocked = $derived(
-    settingsOpen || session.editor.saving || !hasConnection || diagnosticBusy,
-  );
-  function checkConnection() {
-    if (!diagnosticsLocked)
-      void session.editor.testAppliedConnection(diagnosticPurpose);
-  }
-
 </script>
 
   <section
@@ -117,7 +79,6 @@
           fileStatus={session.files.status}
           fileHistoryGeneration={session.files.historyGeneration}
           editor={session.editor}
-          onOpenSettings={onOpenHistorySettings}
           onCopy={(id) => session.history.copyHistoryEntry(id)}
           onCopyVersion={(id, version) =>
             session.history.copyHistoryEntryVersion(id, version)}
@@ -133,7 +94,7 @@
             session.speech.listenHistoryEntry(id, version)}
           onListenFile={() => session.speech.listenFileTranscript()}
         />
-      {:else if layout.tab === "output"}
+      {:else}
         <RuntimeOutputTabs
           {instances}
           selected={layout.outputInstanceID}
@@ -157,76 +118,6 @@
               {layout.outputInstanceID
                 ? "This engine is no longer installed. Choose another to see its output."
                 : "Set up a local model to see its output."}
-            </p>
-          {/if}
-        </div>
-      {:else}
-        <div class="workbench-toolbar flex-wrap py-1.5">
-          <label for={`${uid}-workflow`} class="text-xs text-muted-foreground"
-            >Workflow</label
-          >
-          <Select.Root
-            type="single"
-            value={diagnosticWorkflow}
-            onValueChange={(value) => {
-              if (value === "voice" || value === "file")
-                layout.diagnosticWorkflow = value;
-            }}
-          >
-            <Select.Trigger
-              id={`${uid}-workflow`}
-              size="sm"
-              class="max-w-full min-w-0 w-48"
-            >
-              {diagnosticWorkflow === "voice"
-                ? "Voice transcription"
-                : "Audio file"}
-            </Select.Trigger>
-            <Select.Content>
-              <Select.Item value="voice" label="Voice transcription"
-                >Voice transcription</Select.Item
-              >
-              <Select.Item value="file" label="Audio file"
-                >Audio file</Select.Item
-              >
-            </Select.Content>
-          </Select.Root>
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={diagnosticsLocked}
-            onclick={checkConnection}
-          >
-            {diagnosticBusy
-              ? "Checking…"
-              : diagnosticResult || diagnosticStatus === "failed"
-                ? "Check again"
-                : "Check server"}
-          </Button>
-        </div>
-        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-          {#if settingsOpen}<p class="mb-3 text-xs text-muted-foreground">
-              Finish configuring this workflow to check the saved connection.
-            </p>{/if}
-          {#if diagnosticResult}
-            <ConnectionDiagnostics
-              result={diagnosticResult}
-              platform={settings?.platform ?? "windows"}
-              busy={diagnosticBusy}
-            />
-          {:else}
-            <p class="text-[13px] text-muted-foreground" role="status">
-              {!hasConnection
-                ? "Set up this workflow first."
-                : diagnosticBusy
-                  ? "Checking the saved connection…"
-                  : diagnosticStatus === "failed"
-                    ? "The connection check did not complete. Check again to retry."
-                    : "No current endpoint check is available for this workflow."}
-            </p>
-            <p class="mt-2 text-xs text-muted-foreground">
-              Checks read server metadata using saved settings. They do not
-              invoke a model.
             </p>
           {/if}
         </div>

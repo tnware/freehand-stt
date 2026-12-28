@@ -250,10 +250,8 @@ func TestCredentialsCommitRollbackAndCrashCleanup(t *testing.T) {
 	s := testStore(t)
 	v := selectStorageConnection(t, s, loadStore(t, s))
 	vault := s.vault.(*memoryVault)
-	if err := s.BeginCredentialChanges(); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.STTCredentials().Set("first-secret"); err != nil {
+	v, err := stageFixtureCredential(t, s, v, "first-secret")
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.STTCredentials().Get(); !errors.Is(err, credential.ErrNotFound) {
@@ -265,8 +263,9 @@ func TestCredentialsCommitRollbackAndCrashCleanup(t *testing.T) {
 	}
 	s.DiscardCredentialChanges()
 	old := s.refs["stt"]
-	s.BeginCredentialChanges()
-	s.STTCredentials().Set("replacement-secret")
+	if _, err := stageFixtureCredential(t, s, v, "replacement-secret"); err != nil {
+		t.Fatal(err)
+	}
 	if got, _ := s.STTCredentials().Get(); got != "first-secret" {
 		t.Fatal("replacement exposed before commit")
 	}
@@ -274,18 +273,15 @@ func TestCredentialsCommitRollbackAndCrashCleanup(t *testing.T) {
 	if len(vault.values) != 1 || vault.values[old] != "first-secret" {
 		t.Fatal("rollback lost original or leaked replacement")
 	}
-	s.BeginCredentialChanges()
-	s.STTCredentials().Set("crashed-secret")
+	if _, err := stageFixtureCredential(t, s, v, "crashed-secret"); err != nil {
+		t.Fatal(err)
+	}
 	s = reopen(t, s)
 	loadStore(t, s)
 	if len(vault.values) != 1 || vault.values[old] != "first-secret" {
 		t.Fatal("startup did not reclaim orphan credential")
 	}
-	s.BeginCredentialChanges()
-	s.STTCredentials().Set("final-secret")
-	if err := s.Save(v); err != nil {
-		t.Fatal(err)
-	}
+	commitFixtureCredential(t, s, v, "final-secret")
 	if got, _ := s.STTCredentials().Get(); got != "final-secret" {
 		t.Fatal("committed credential not selected")
 	}
@@ -373,16 +369,7 @@ func TestBackupRetentionAndResetPreserveEvidence(t *testing.T) {
 		t.Fatal("backup retention unbounded")
 	}
 	v := selectStorageConnection(t, s, loadStore(t, s))
-	if err := s.BeginCredentialChanges(); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.STTCredentials().Set("keep-secret"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Save(v); err != nil {
-		t.Fatal(err)
-	}
-	s.DiscardCredentialChanges()
+	commitFixtureCredential(t, s, v, "keep-secret")
 	account := s.refs["stt"]
 	if err := s.Reset(config.Default()); err != nil {
 		t.Fatal(err)

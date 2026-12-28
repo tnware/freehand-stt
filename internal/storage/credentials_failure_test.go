@@ -22,16 +22,27 @@ func credentialFailureStore(t *testing.T) (*Store, config.Settings, string) {
 	return s, loadStore(t, s), s.ConnectionCatalog().Selected[savedconnection.Transcription]
 }
 
+// stageFixtureCredential edits the selected transcription server, which is the
+// only way a key changes. The caller saves or discards.
+func stageFixtureCredential(t *testing.T, s *Store, v config.Settings, value string) (config.Settings, error) {
+	t.Helper()
+	c := s.connections.entries[s.connections.selected[savedconnection.Transcription]]
+	c.Details.AuthenticationMode = config.AuthenticationModeAPIKey
+	next, err := s.BeginConnectionChange(savedconnection.Change{Action: savedconnection.Update, ID: c.ID, Name: c.Name, Uses: c.Uses, Details: &c.Details}, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return next, s.StageConnectionCredential(value, false)
+}
+
 func commitFixtureCredential(t *testing.T, s *Store, v config.Settings, value string) {
 	t.Helper()
-	if err := s.BeginCredentialChanges(); err != nil {
+	next, err := stageFixtureCredential(t, s, v, value)
+	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.DiscardCredentialChanges()
-	if err := s.STTCredentials().Set(value); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Save(v); err != nil {
+	if err := s.Save(next); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -53,10 +64,7 @@ func TestCredentialSetFailurePreservesCommittedConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	vault.failSet = true
-	if err := s.BeginCredentialChanges(); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.STTCredentials().Set("rejected-key"); err == nil {
+	if _, err := stageFixtureCredential(t, s, before, "rejected-key"); err == nil {
 		t.Fatal("vault write failure was accepted")
 	}
 	if pendingCredentialCount(t, s) != 1 {
@@ -140,10 +148,7 @@ func TestCredentialCleanupBackpressureRecoversAfterVaultDeletion(t *testing.T) {
 	vault := s.vault.(*memoryVault)
 	vault.failDelete = true
 	for range maxPendingCredentials {
-		if err := s.BeginCredentialChanges(); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.STTCredentials().Set("abandoned-key"); err != nil {
+		if _, err := stageFixtureCredential(t, s, before, "abandoned-key"); err != nil {
 			t.Fatal(err)
 		}
 		s.DiscardCredentialChanges()
@@ -151,10 +156,7 @@ func TestCredentialCleanupBackpressureRecoversAfterVaultDeletion(t *testing.T) {
 	if pendingCredentialCount(t, s) != maxPendingCredentials {
 		t.Fatal("fixture did not reach the pending cleanup limit")
 	}
-	if err := s.BeginCredentialChanges(); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.STTCredentials().Set("over-capacity-key"); err == nil {
+	if _, err := stageFixtureCredential(t, s, before, "over-capacity-key"); err == nil {
 		t.Fatal("credential staging exceeded the cleanup limit")
 	}
 	s.DiscardCredentialChanges()

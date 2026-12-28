@@ -78,15 +78,17 @@ export class HistoryState {
     }
   }
 
-  async clearHistory() {
+  async clearHistory(): Promise<boolean> {
     this.#messages.clear();
     try {
       await this.#service.ClearHistory();
       this.#historyRequest++;
       this.entries = [];
       this.#messages.announce("Transcript history cleared.");
+      return true;
     } catch (cause) {
       this.#messages.fail(cause);
+      return false;
     }
   }
 }

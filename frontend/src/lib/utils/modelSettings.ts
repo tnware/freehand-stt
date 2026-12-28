@@ -15,6 +15,31 @@ export function modelFor(settings: Settings, purpose: Purpose): string {
         ? settings.postProcessing.model
         : settings.textToSpeech.model;
 }
+/** A server is chosen, but not which of its models to use. */
+export function modelMissing(settings: Settings, purpose: Purpose): boolean {
+  const target =
+    purpose === Purpose.Voice
+      ? settings.voiceTranscription
+      : purpose === Purpose.Cleanup
+        ? settings.postProcessing
+        : purpose === Purpose.Speech
+          ? settings.textToSpeech
+          : settings;
+  if (
+    !settings.savedConnections.selected?.[purpose] ||
+    target.managedInstanceID ||
+    target.model.trim()
+  )
+    return false;
+  const profiles =
+    purpose === Purpose.Cleanup
+      ? settings.compatibilityProfiles.postProcessing
+      : purpose === Purpose.Speech
+        ? settings.compatibilityProfiles.speech
+        : settings.compatibilityProfiles.transcription;
+  return !profiles?.find(({ id }) => id === target.compatibilityProfile)
+    ?.capabilities.serverLoadedModel;
+}
 export function rememberedModels(settings: Settings, purpose: Purpose) {
   const connection = settings.savedConnections.selected?.[purpose];
   return (settings.rememberedModels?.entries ?? []).filter(

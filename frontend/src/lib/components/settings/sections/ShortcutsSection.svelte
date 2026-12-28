@@ -28,26 +28,13 @@
     try {
       const latest = await retryNative();
       if (disposed) return;
-      // Never replace the user's unsaved draft with the saved retry snapshot.
-      settings.holdAvailable = latest.holdAvailable;
-      settings.holdAvailabilityReason = latest.holdAvailabilityReason;
+      editor.applySettingsSnapshot(latest);
       retryMessage = latest.holdAvailabilityReason;
     } catch (cause) {
       if (disposed) return;
       retryError = String(cause).replace(/^(?:Runtime)?Error:\s*/, "");
-      // Wails rejects a (snapshot, error) response without delivering the DTO.
-      // A dirty editor also defers settings events, so explicitly refresh only
-      // runtime availability without replacing the unsaved shortcut draft.
-      try {
-        const latest = await SettingsService.GetSettings();
-        if (!disposed) {
-          settings.holdAvailable = latest.holdAvailable;
-          settings.holdAvailabilityReason = latest.holdAvailabilityReason;
-        }
-      } catch (refreshCause) {
-        if (!disposed)
-          retryError += ` Availability refresh failed: ${String(refreshCause).replace(/^(?:Runtime)?Error:\s*/, "")}`;
-      }
+      // A refused retry answers without the new state, so read it.
+      await editor.refresh();
     } finally {
       if (!disposed) {
         retrying = false;
@@ -59,6 +46,7 @@
   import ShortcutRecorder from "$lib/components/settings/ShortcutRecorder.svelte";
   import { Button } from "$lib/components/ui/button";
   import type { Settings, Status } from "$lib/state";
+  import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import { holdDelaysTyping, overlayShowsWords } from "$lib/utils/liveDictation";
   import type { ShortcutCapture } from "$lib/stores/shortcutCapture.svelte";
   import {
@@ -72,17 +60,18 @@
   } from "$lib/utils/shortcuts";
 
   let {
-    settings = $bindable(),
+    editor,
     status,
     busy = false,
     capture,
   }: {
-    settings: Settings;
+    editor: SettingsEditor;
     status: Status;
     busy?: boolean;
     capture: ShortcutCapture;
   } = $props();
 
+  const settings = $derived(editor.draft!);
   const editable = $derived(shortcutEditingAllowed(status, busy));
   const externalAvailabilityDeferred = $derived(
     capture.policies.some((policy) => !policy.externalAvailabilityKnown),
@@ -210,9 +199,9 @@
       {#if native.mac}
         If macOS or another app takes a shortcut first, choose a different one.
       {:else}
-        Shortcuts used by another app are only found when you save; until then
-        your previous ones keep working. If Ctrl+Alt types symbols on your
-        keyboard, choose a different combination.
+        If another app already uses a shortcut, Freehand says so and your
+        previous one keeps working. If Ctrl+Alt types symbols on your keyboard,
+        choose a different combination.
       {/if}
     </p>
   {/if}

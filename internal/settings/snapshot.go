@@ -15,6 +15,8 @@ import (
 // SettingsDTO is the renderer-safe settings snapshot. It reports credential
 // presence and native capability state but never returns credential values.
 type SettingsDTO struct {
+	// Revision orders snapshots: responses and events can arrive out of order.
+	Revision               uint64                  `json:"revision"`
 	Platform               string                  `json:"platform"`
 	RememberedModels       modelsettings.Catalog   `json:"rememberedModels"`
 	ModelProfiles          ModelProfileCatalog     `json:"modelProfiles"`
@@ -49,6 +51,7 @@ func (s *Service) GetSettings() SettingsDTO {
 
 func (s *Service) settingsSnapshotLocked() SettingsDTO {
 	v := s.current()
+	s.revision++
 	ok, reason := s.hold()
 	processingCredentialConfigured := s.processKeys != nil && s.processKeys.Configured()
 	ttsCredentialConfigured := s.ttsKeys != nil && s.ttsKeys.Configured()
@@ -63,6 +66,7 @@ func (s *Service) settingsSnapshotLocked() SettingsDTO {
 		models = store.RememberedModels()
 	}
 	return SettingsDTO{
+		Revision:                           s.revision,
 		Platform:                           runtime.GOOS,
 		RememberedModels:                   models,
 		SavedConnections:                   catalog,

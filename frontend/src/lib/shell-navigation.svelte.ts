@@ -18,9 +18,6 @@ export class ShellNavigation {
   open = $state(false);
   active = $state<SettingsSectionID>("general");
   origin = $state("");
-  get saveReturnsToTask() {
-    return this.origin !== "";
-  }
   connection = $state<ConnectionManagerRequest | null>(null);
   private returnSection: SettingsSectionID = "general";
   private connectionOrigin: "catalog" | "task" = "catalog";
@@ -62,10 +59,10 @@ export class ShellNavigation {
 }
 // Reject before the parent stores a continuation; the manager rejects the same busy states.
 export function acceptConnectionClose(
-  editor: { saving: boolean; managedConnectionTesting: boolean },
+  editor: { saving: boolean },
   accept: () => void,
 ) {
-  if (editor.saving || editor.managedConnectionTesting) return false;
+  if (editor.saving) return false;
   accept();
   return true;
 }

@@ -33,5 +33,5 @@ it("finds model management and live typing by the words users search", () => {
   );
   expect(
     matchingSettingsSections("live typing").map((section) => section.id),
-  ).toContain("general");
+  ).toContain("delivery");
 });

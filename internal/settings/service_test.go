@@ -73,14 +73,10 @@ func (f *startupFake) Set(on bool) error {
 }
 
 type keyFake struct {
-	log         *[]string
-	value       string
-	present     bool
-	getErr      error
-	setAt       map[int]error
-	deleteAt    map[int]error
-	setCalls    int
-	deleteCalls int
+	log     *[]string
+	value   string
+	present bool
+	getErr  error
 }
 
 func (f *keyFake) Get() (string, error) {
@@ -92,24 +88,6 @@ func (f *keyFake) Get() (string, error) {
 		return "", credential.ErrNotFound
 	}
 	return f.value, nil
-}
-func (f *keyFake) Set(value string) error {
-	*f.log = append(*f.log, "credential:set")
-	f.setCalls++
-	if err := f.setAt[f.setCalls]; err != nil {
-		return err
-	}
-	f.value, f.present = value, true
-	return nil
-}
-func (f *keyFake) Delete() error {
-	*f.log = append(*f.log, "credential:delete")
-	f.deleteCalls++
-	if err := f.deleteAt[f.deleteCalls]; err != nil {
-		return err
-	}
-	f.value, f.present = "", false
-	return nil
 }
 func (f *keyFake) Configured() bool { return f.present }
 
@@ -130,8 +108,8 @@ func transactionalService(failSave bool) (*Service, *[]string, *startupFake, *ke
 	return service, log, startup, keys
 }
 
-func request(settings config.Settings, credential string) SaveSettingsRequest {
-	return SaveSettingsRequest{Settings: settings, STTCredentialDraft: credential}
+func request(settings config.Settings) SaveSettingsRequest {
+	return SaveSettingsRequest{Settings: settings}
 }
 
 type transactionHarness struct {
@@ -177,11 +155,7 @@ func transactionRequest() SaveSettingsRequest {
 	next := config.Default()
 	next.ToggleShortcut = "Ctrl+Alt+A"
 	next.StartWithWindows = true
-	return SaveSettingsRequest{
-		Settings:                      next,
-		STTCredentialDraft:            "new-secret",
-		PostProcessingCredentialDraft: "new-processing-secret",
-	}
+	return request(next)
 }
 
 type blockingStore struct {
@@ -201,10 +175,10 @@ func TestSaveSettingsOrdersNativeChangesBeforePersistence(t *testing.T) {
 	next := config.Default()
 	next.ToggleShortcut = "Ctrl+Alt+A"
 	next.StartWithWindows = true
-	if _, err := service.SaveSettings(request(next, "new-secret")); err != nil {
+	if _, err := service.SaveSettings(request(next)); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"shortcuts:configure", "startup:set", "credential:get", "credential:set", "config:save"}
+	want := []string{"shortcuts:configure", "startup:set", "config:save"}
 	if !reflect.DeepEqual(*log, want) {
 		t.Fatalf("order = %v, want %v", *log, want)
 	}
@@ -217,7 +191,7 @@ func TestSaveSettingsPublishesTheCommittedRendererSnapshot(t *testing.T) {
 	next := config.Default()
 	next.BaseURL = "https://example.test/v1"
 	next.Model = "updated-model"
-	result, err := service.SaveSettings(request(next, ""))
+	result, err := service.SaveSettings(request(next))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +213,7 @@ func TestMicaSnapshotKeepsLaunchStateUntilRestart(t *testing.T) {
 	}
 	next := config.Default()
 	next.UseMica = true
-	result, err := launched(false).SaveSettings(request(next, ""))
+	result, err := launched(false).SaveSettings(request(next))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,10 +231,10 @@ func TestSaveSettingsRollsBackEveryEarlierStage(t *testing.T) {
 	next := config.Default()
 	next.ToggleShortcut = "Ctrl+Alt+A"
 	next.StartWithWindows = true
-	if _, err := service.SaveSettings(request(next, "new-secret")); err == nil {
+	if _, err := service.SaveSettings(request(next)); err == nil {
 		t.Fatal("save succeeded")
 	}
-	want := []string{"config:save", "credential:set", "startup:set", "shortcuts:configure"}
+	want := []string{"config:save", "startup:set", "shortcuts:configure"}
 	got := (*log)[len(*log)-len(want):]
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("rollback order = %v, want %v (all: %v)", got, want, *log)
@@ -285,18 +259,16 @@ func (f connectionCredentialStoreFake) StageConnectionCredential(string, bool) e
 func (connectionCredentialStoreFake) DiscardCredentialChanges() {}
 
 func TestSaveSettingsRejectsInvalidCredentialBeforeDependencies(t *testing.T) {
+	create := &savedconnection.Change{Action: savedconnection.Create}
 	for _, tt := range []struct {
 		name string
 		edit SaveSettingsRequest
 	}{
-		{"too long", SaveSettingsRequest{STTCredentialDraft: strings.Repeat("k", MaxAPIKeyBytes+1)}},
-		{"transcription", SaveSettingsRequest{STTCredentialDraft: " fixture-key"}},
-		{"cleanup", SaveSettingsRequest{PostProcessingCredentialDraft: "fixture-key\t"}},
-		{"speech", SaveSettingsRequest{TextToSpeechCredentialDraft: "\tfixture-key"}},
-		{"server", SaveSettingsRequest{
-			ConnectionChange:          &savedconnection.Change{Action: savedconnection.Create},
-			ConnectionCredentialDraft: "fixture-key ",
-		}},
+		{"too long", SaveSettingsRequest{ConnectionChange: create, ConnectionCredentialDraft: strings.Repeat("k", MaxAPIKeyBytes+1)}},
+		{"leading space", SaveSettingsRequest{ConnectionChange: create, ConnectionCredentialDraft: " fixture-key"}},
+		{"trailing tab", SaveSettingsRequest{ConnectionChange: create, ConnectionCredentialDraft: "fixture-key\t"}},
+		{"set and clear", SaveSettingsRequest{ConnectionChange: create, ConnectionCredentialDraft: "fixture-key", ClearConnectionCredential: true}},
+		{"no server", SaveSettingsRequest{ConnectionCredentialDraft: "fixture-key"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			service, log, _, keys := transactionalService(false)
@@ -327,7 +299,7 @@ func TestRecoveryBlocksOrdinarySettingsAndRequestProfiles(t *testing.T) {
 	if !snapshot.Configuration.RecoveryRequired || snapshot.Configuration.ErrorKind != "database_corrupt" {
 		t.Fatalf("configuration status = %#v", snapshot.Configuration)
 	}
-	if _, err := service.SaveSettings(request(config.Default(), "")); err == nil {
+	if _, err := service.SaveSettings(request(config.Default())); err == nil {
 		t.Fatal("ordinary settings save was accepted during recovery")
 	}
 	if _, err := RequestProfiles(service).Capture(); err == nil {
@@ -394,7 +366,7 @@ func TestResetConfigurationExplicitlyReplacesSettingsButKeepsCredentials(t *test
 	if snapshot.Configuration.RecoveryRequired || store.saved == nil || !reflect.DeepEqual(*store.saved, config.Default()) {
 		t.Fatalf("reset result = %#v saved=%#v", snapshot.Configuration, store.saved)
 	}
-	if !keys.present || keys.value != "keep-me" || keys.deleteCalls != 0 || keys.setCalls != 0 {
+	if !keys.present || keys.value != "keep-me" {
 		t.Fatalf("reset changed credential state: %#v", keys)
 	}
 }
@@ -447,28 +419,13 @@ func TestTextToSpeechProfileCapturesDedicatedCredential(t *testing.T) {
 	}
 }
 
-func TestTextToSpeechCredentialRollsBackWithSettingsTransaction(t *testing.T) {
-	persistErr := errors.New("persistence unavailable")
-	h := newTransactionHarness(&storeFake{log: &[]string{}, err: persistErr})
-	request := transactionRequest()
-	request.TextToSpeechCredentialDraft = "new-tts-secret"
-	if _, err := h.service.SaveSettings(request); !errors.Is(err, persistErr) {
-		t.Fatalf("save error = %v", err)
-	}
-	if !h.ttsKeys.present || h.ttsKeys.value != "old-tts-secret" || h.ttsKeys.setCalls != 2 {
-		t.Fatalf("TTS credential was not restored: %#v", h.ttsKeys)
-	}
-}
-
 func TestSaveSettingsRollsBackTheStageThatReportedFailure(t *testing.T) {
 	stageErr := errors.New("stage failed")
 	tests := []struct {
-		name                  string
-		fail                  func(*transactionHarness)
-		wantShortcuts         int
-		wantStartup           int
-		wantSTTSets           int
-		wantProcessingKeySets int
+		name          string
+		fail          func(*transactionHarness)
+		wantShortcuts int
+		wantStartup   int
 	}{
 		{
 			name:          "shortcuts",
@@ -481,21 +438,6 @@ func TestSaveSettingsRollsBackTheStageThatReportedFailure(t *testing.T) {
 			wantShortcuts: 2,
 			wantStartup:   2,
 		},
-		{
-			name:          "STT credential",
-			fail:          func(h *transactionHarness) { h.keys.setAt = map[int]error{1: stageErr} },
-			wantShortcuts: 2,
-			wantStartup:   2,
-			wantSTTSets:   2,
-		},
-		{
-			name:                  "post-processing credential",
-			fail:                  func(h *transactionHarness) { h.processingKeys.setAt = map[int]error{1: stageErr} },
-			wantShortcuts:         2,
-			wantStartup:           2,
-			wantSTTSets:           2,
-			wantProcessingKeySets: 2,
-		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -505,8 +447,8 @@ func TestSaveSettingsRollsBackTheStageThatReportedFailure(t *testing.T) {
 			if _, err := h.service.SaveSettings(transactionRequest()); err == nil {
 				t.Fatal("save succeeded")
 			}
-			if h.shortcutCalls != tt.wantShortcuts || h.startup.calls != tt.wantStartup || h.keys.setCalls != tt.wantSTTSets || h.processingKeys.setCalls != tt.wantProcessingKeySets {
-				t.Fatalf("calls: shortcuts=%d startup=%d stt=%d processing=%d", h.shortcutCalls, h.startup.calls, h.keys.setCalls, h.processingKeys.setCalls)
+			if h.shortcutCalls != tt.wantShortcuts || h.startup.calls != tt.wantStartup {
+				t.Fatalf("calls: shortcuts=%d startup=%d", h.shortcutCalls, h.startup.calls)
 			}
 			if h.service.current().ToggleShortcut != config.Default().ToggleShortcut {
 				t.Fatal("failed transaction changed the committed settings snapshot")
@@ -519,31 +461,27 @@ func TestSaveSettingsPreservesEveryRollbackFailure(t *testing.T) {
 	persistErr := errors.New("persistence unavailable")
 	shortcutRollbackErr := errors.New("shortcut-sensitive-detail")
 	startupRollbackErr := errors.New("startup-sensitive-detail")
-	credentialRollbackErr := errors.New("credential-sensitive-detail")
-	processingRollbackErr := errors.New("processing-sensitive-detail")
 	log := &[]string{}
 	h := newTransactionHarness(&storeFake{log: log, err: persistErr})
 	h.shortcutFailAt[2] = shortcutRollbackErr
 	h.startup.failAt = map[int]error{2: startupRollbackErr}
-	h.keys.setAt = map[int]error{2: credentialRollbackErr}
-	h.processingKeys.setAt = map[int]error{2: processingRollbackErr}
 
 	_, err := h.service.SaveSettings(transactionRequest())
 	if err == nil {
 		t.Fatal("save succeeded")
 	}
-	for _, want := range []error{persistErr, shortcutRollbackErr, startupRollbackErr, credentialRollbackErr, processingRollbackErr} {
+	for _, want := range []error{persistErr, shortcutRollbackErr, startupRollbackErr} {
 		if !errors.Is(err, want) {
 			t.Fatalf("error %q does not preserve %q", err, want)
 		}
 	}
-	for _, sensitive := range []string{"shortcut-sensitive-detail", "startup-sensitive-detail", "credential-sensitive-detail", "processing-sensitive-detail"} {
+	for _, sensitive := range []string{"shortcut-sensitive-detail", "startup-sensitive-detail"} {
 		if strings.Contains(err.Error(), sensitive) {
 			t.Fatalf("renderer-safe error exposes rollback detail %q: %q", sensitive, err)
 		}
 	}
-	if h.shortcutCalls != 2 || h.startup.calls != 2 || h.keys.setCalls != 2 || h.processingKeys.setCalls != 2 {
-		t.Fatalf("rollback calls: shortcuts=%d startup=%d stt=%d processing=%d", h.shortcutCalls, h.startup.calls, h.keys.setCalls, h.processingKeys.setCalls)
+	if h.shortcutCalls != 2 || h.startup.calls != 2 {
+		t.Fatalf("rollback calls: shortcuts=%d startup=%d", h.shortcutCalls, h.startup.calls)
 	}
 }
 
@@ -586,7 +524,7 @@ func TestSaveSettingsPublishesAfterReleasingTheTransaction(t *testing.T) {
 	service.settingsChanged = func(SettingsDTO) { published <- service.GetSettings() }
 	done := make(chan error, 1)
 	go func() {
-		_, err := service.SaveSettings(request(config.Default(), ""))
+		_, err := service.SaveSettings(request(config.Default()))
 		done <- err
 	}()
 	select {
@@ -649,9 +587,9 @@ func TestSettingsPublicationOrdersConcurrentSaves(t *testing.T) {
 	first, second := make(chan error, 1), make(chan error, 1)
 	next := config.Default()
 	next.HistoryEnabled = true
-	go func() { _, err := service.SaveSettings(request(next, "")); first <- err }()
+	go func() { _, err := service.SaveSettings(request(next)); first <- err }()
 	<-entered
-	go func() { _, err := service.SaveSettings(request(config.Default(), "")); second <- err }()
+	go func() { _, err := service.SaveSettings(request(config.Default())); second <- err }()
 	select {
 	case <-second:
 		t.Fatal("second save passed a pending runtime publication")
@@ -778,7 +716,7 @@ func TestLiveInsertPreferenceSurvivesUnavailableSettingsSnapshot(t *testing.T) {
 	next := config.Default()
 	next.LiveInsert = true
 	next.AutoInsert = false
-	result, err := service.SaveSettings(request(next, ""))
+	result, err := service.SaveSettings(request(next))
 	if err != nil {
 		t.Fatal(err)
 	}

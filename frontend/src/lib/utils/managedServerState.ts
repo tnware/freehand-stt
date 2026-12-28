@@ -1,30 +1,17 @@
-import { Purpose } from "$bindings/savedconnection";
 import type { InstanceStatus } from "$bindings/managedruntime";
 import { runtimePresentation } from "./managedRuntime";
-import type { Settings } from "$lib/state";
 
 export interface RuntimeMetadataSource {
   statusFor: (id: string) => InstanceStatus | undefined;
   pendingFor: (id: string) => string;
 }
 
-/** Metadata follows the selected process lifecycle, independently of drafts. */
-export function managedConnectionMetadata(
-  settings: Settings | null,
-  purpose: Purpose,
+/** Whether the local engine behind a server can answer, and what to say if not. */
+export function managedServerState(
+  id: string | undefined,
   runtime?: RuntimeMetadataSource,
 ) {
-  if (!settings || !runtime) return null;
-  const feature =
-    purpose === Purpose.Voice
-      ? settings.voiceTranscription
-      : purpose === Purpose.Transcription
-        ? settings
-        : purpose === Purpose.Cleanup
-          ? settings.postProcessing
-          : settings.textToSpeech;
-  const id = feature.managedInstanceID;
-  if (!id) return null;
+  if (!id || !runtime) return null;
   const row = runtime.statusFor(id);
   const pending = runtime.pendingFor(id);
   const state = row?.status.state ?? "loading";

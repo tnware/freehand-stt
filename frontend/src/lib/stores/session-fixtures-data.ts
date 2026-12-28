@@ -13,7 +13,6 @@ import {
   FileTranscriptionPhase,
   ConnectionErrorKind,
   ConnectionProbe,
-  ModelPresence,
   State,
   AppearanceMode,
   AuthenticationMode,
@@ -35,8 +34,9 @@ import {
 import type { SessionServices } from "$lib/stores/session.svelte";
 
 const settings: Settings = {
+  revision: 1,
   managedRuntimes: [],
-  vocabulary: { terms: "", voice: false, files: false, boost: 2 },
+  vocabulary: { terms: "", voice: false, files: false, boost: 1 },
   modelProfile: ModelProfileID.Generic,
   rememberedModels: { entries: [], defaults: {} },
   modelProfiles: {
@@ -266,12 +266,10 @@ const historyEntry: HistoryEntry = {
 const connectionResult: ConnectionResult = {
   reachable: true,
   probe: ConnectionProbe.ConnectionProbeModels,
-  requestedURL: "https://example.test/v1/models",
   httpStatus: 200,
   latencyMilliseconds: 42,
   errorKind: ConnectionErrorKind.$zero,
   checkedAt: "2026-08-30T15:00:00Z",
-  modelPresence: ModelPresence.ModelPresenceListed,
   modelIDs: ["speech/stt", "speech/alternate"],
 };
 
@@ -315,11 +313,7 @@ const serviceWithStatus = (
         truncated: false,
       }),
     TestSavedConnection: () => CancellablePromise.resolve(connectionResult),
-    TestConnection: () => CancellablePromise.resolve(connectionResult),
-    TestPostProcessingConnection: () =>
-      CancellablePromise.resolve(connectionResult),
-    TestTextToSpeechConnection: () =>
-      CancellablePromise.resolve(connectionResult),
+    TestServer: () => CancellablePromise.resolve(connectionResult),
     ...overrides.connection,
   },
   history: {

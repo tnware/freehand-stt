@@ -1,7 +1,7 @@
 import type { Status } from "$bindings/managedruntime";
 import {
   connectionCancelled,
-  connectionStatusLabel,
+  connectionDescription,
   connectionSucceeded,
   type TaskConnectionDetails,
 } from "$lib/utils/connection";
@@ -25,7 +25,7 @@ export const MICROPHONE_UNAVAILABLE: VoiceCaptureAvailability = {
   action: "",
 };
 
-/** Metadata failures describe availability; they cannot prove inference is unusable. */
+/** A failed check is a warning: only a recording proves whether a server works. */
 export function manualVoiceAvailability(
   connection: TaskConnectionDetails,
   checked: boolean,
@@ -46,38 +46,27 @@ export function manualVoiceAvailability(
       attention: true,
       action: "",
     };
-  const checking =
+  if (
     connection.loading ||
     connection.busy ||
-    (!!connection.selected && !checked);
-  if (checking)
+    (!!connection.selected && !checked)
+  )
     return {
-      label: "Checking connection",
-      detail: "Checking server availability…",
+      label: "Checking the server",
+      detail: "",
       blocked: true,
       busy: true,
       attention: false,
       action: "",
     };
-  if (
-    connection.stale ||
-    !connection.result ||
-    connectionCancelled(connection.result)
-  )
+  const { result } = connection;
+  if (!result || connectionCancelled(result) || !connectionSucceeded(result))
     return {
-      label: "Connection availability unknown",
-      detail: connection.stale
-        ? "The saved Voice connection changed. Check again or try recording."
-        : "Could not confirm server availability. Check again or try recording.",
-      blocked: false,
-      busy: false,
-      attention: true,
-      action: connection.selected ? "check" : "",
-    };
-  if (!connectionSucceeded(connection.result) || !connection.result.reachable)
-    return {
-      label: "Connection check failed",
-      detail: `${connectionSucceeded(connection.result) ? "Could not confirm server availability" : connectionStatusLabel(connection.result)}. Check again or try recording.`,
+      label:
+        !result || connectionCancelled(result)
+          ? "Server not checked"
+          : "The server may not work",
+      detail: `${result ? connectionDescription(result, connection.platform, connection.selected?.hasCredential) : "Could not check the server."} You can still try recording.`,
       blocked: false,
       busy: false,
       attention: true,
@@ -85,7 +74,7 @@ export function manualVoiceAvailability(
     };
   return {
     label: "",
-    detail: "Server reachable",
+    detail: "",
     blocked: false,
     busy: false,
     attention: false,

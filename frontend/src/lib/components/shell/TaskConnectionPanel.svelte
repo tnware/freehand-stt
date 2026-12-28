@@ -1,12 +1,9 @@
 <script lang="ts">
-  import Disclosure from "$lib/components/common/Disclosure.svelte";
   import RuntimeStatus from "$lib/components/common/RuntimeStatus.svelte";
   import StatusIndicator from "$lib/components/common/StatusIndicator.svelte";
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
-  import ConnectionDiagnostics from "$lib/components/settings/ConnectionDiagnostics.svelte";
   import { Button } from "$lib/components/ui/button";
   import StatusBadge from "$lib/components/common/StatusBadge.svelte";
-  import { CheckStatus } from "$bindings/connection";
   import {
     connectionCancelled,
     connectionDescription,
@@ -31,14 +28,9 @@
     onSettings: () => void;
   } = $props();
   const current = $derived(
-    !details.stale && !details.busy && details.runtime?.ready !== false
+    !details.busy && details.runtime?.ready !== false
       ? details.result
       : null,
-  );
-  const attention = $derived(
-    current?.checks?.filter(
-      (check) => check.status === CheckStatus.CheckAttention,
-    ) ?? [],
   );
 </script>
 
@@ -88,43 +80,27 @@
       >
         <StatusIndicator tone="accent" busy />Checking…
       </p>
-    {:else if details.stale}<StatusBadge tone="warning"
-        >Settings changed since the last check.</StatusBadge
-      >
-      <p class="text-xs text-muted-foreground">
-        Check again to see current results.
-      </p>
     {:else if current}
       <StatusBadge
         tone={connectionCancelled(current)
           ? "neutral"
           : connectionSucceeded(current)
-            ? attention.length
-              ? "warning"
-              : "success"
+            ? "success"
             : "danger"}
         dot
       >
         {connectionStatusLabel(current)}
       </StatusBadge>
-      {#if !connectionSucceeded(current)}<p
-          class="text-xs leading-relaxed text-muted-foreground"
-        >
-          {connectionDescription(current, details.platform)}
-        </p>{/if}
-      {#each attention as check (check.kind)}<p
-          class="text-xs leading-relaxed text-warning"
-        >
-          {check.summary}{check.detail ? ` ${check.detail}` : ""}
-        </p>{/each}
-      <p class="text-xs text-muted-foreground">
-        {current.latencyMilliseconds > 0
-          ? `${current.latencyMilliseconds.toLocaleString()} ms · `
-          : ""}Metadata check; no audio was sent.
+      <p class="text-xs leading-relaxed text-muted-foreground">
+        {connectionDescription(
+          current,
+          details.platform,
+          details.selected.hasCredential,
+        )}
       </p>
     {:else}<StatusBadge>Not checked yet.</StatusBadge>
       <p class="text-xs text-muted-foreground">
-        Check access without recording or running a model.
+        A check asks the server what it offers. It sends no audio or text.
       </p>{/if}
   </div>
   <div class="flex flex-wrap gap-2">
@@ -147,7 +123,7 @@
       >
         {details.busy
           ? "Checking…"
-          : details.result || details.stale
+          : details.result
             ? "Check again"
             : "Check now"}
       </Button>
@@ -164,15 +140,4 @@
           : "Set up"}</Button
     >
   </div>
-  {#if current && details.selected && details.enabled}
-    <Disclosure
-      title="Technical details"
-      compact
-      class="border-t border-hairline"
-    >
-      <div>
-        <ConnectionDiagnostics platform={details.platform} result={current} />
-      </div>
-    </Disclosure>
-  {/if}
 </div>

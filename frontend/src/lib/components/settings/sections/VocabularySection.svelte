@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { getContext } from "svelte";
+  import { SETTINGS_NAVIGATION, type SettingsSectionID } from "$lib/navigation";
+  import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import { Input } from "$lib/components/ui/input";
   import Disclosure from "$lib/components/common/Disclosure.svelte";
   import { Service as SettingsService } from "$bindings/settings";
@@ -13,22 +16,17 @@
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
   import SettingRow from "../SettingRow.svelte";
   import SettingsDisclosure from "../SettingsDisclosure.svelte";
-  import FieldHelp from "../FieldHelp.svelte";
   import { Button } from "$lib/components/ui/button";
   import { cn } from "$lib/utils";
   import { lengthNote } from "$lib/utils/settingsValidation";
 
-  let {
-    settings,
-    onChange,
-    disabled = false,
-    previewVocabulary = SettingsService.PreviewVocabulary,
-  }: {
-    settings: Settings;
-    onChange: (patch: Partial<Settings["vocabulary"]>) => void;
-    disabled?: boolean;
-    previewVocabulary?: typeof SettingsService.PreviewVocabulary;
-  } = $props();
+  let { editor }: { editor: SettingsEditor } = $props();
+  const settings = $derived(editor.draft!);
+  const openPage = getContext<(id: SettingsSectionID) => void>(
+    SETTINGS_NAVIGATION,
+  );
+  const onChange = (patch: Partial<Settings["vocabulary"]>) =>
+    Object.assign(settings.vocabulary, patch);
   let preview = $state<VocabularyPreview | null>(null);
   let error = $state("");
   let checking = $state(true);
@@ -71,7 +69,7 @@
     checking = true;
     error = "";
     const timer = setTimeout(() => {
-      void previewVocabulary(value)
+      void SettingsService.PreviewVocabulary(value)
         .then((result) => {
           if (!stale) {
             preview = result;
@@ -81,7 +79,7 @@
         .catch(() => {
           if (!stale) {
             preview = null;
-            error = "Could not check vocabulary support.";
+            error = "Could not check which models can use this list.";
             checking = false;
           }
         });
@@ -91,11 +89,6 @@
       clearTimeout(timer);
     };
   });
-  const modeLabels: Record<string, string> = {
-    "speech-contexts": "Vocabulary boosting",
-    hotwords: "Recognition hotwords",
-    prompt: "Appended to the transcription context",
-  };
   const lineProblems = $derived(
     preview?.issues?.some((issue) => issue.voiceProblem || issue.filesProblem),
   );
@@ -111,34 +104,34 @@
   const uses = $derived([
     {
       key: "voice" as const,
-      label: "Voice transcription",
+      label: "Voice",
+      page: "voice-transcription" as const,
       backend: settings.voiceTranscription.compatibilityProfile,
-      model: settings.voiceTranscription.model || "No model selected",
+      model: settings.voiceTranscription.model,
       support: preview?.voice,
     },
     {
       key: "files" as const,
-      label: "Audio-file transcription",
+      label: "Audio files",
+      page: "server" as const,
       backend: settings.compatibilityProfile,
-      model: settings.model || "No model selected",
+      model: settings.model,
       support: preview?.files,
     },
   ]);
+  /** The list itself is too long, which only shortening it fixes. */
+  const tooMuch = (use: (typeof uses)[number]) =>
+    !!use.support?.mode && !!use.support.problem;
+  const cannot = (use: (typeof uses)[number]) =>
+    !!use.support && !use.support.mode;
 </script>
 
 <div class="settings-stack">
   <div class="space-y-2">
-    <div class="flex items-center justify-between gap-3">
-      <label for="vocabulary-terms" class="form-label"
-        >Names and phrases</label
-      >
-      <FieldHelp
-        label="About vocabulary hints"
-        text="Add one name or phrase per line, including spaces within a name. These are recognition hints, not guaranteed replacements or cleanup instructions. Your list is saved locally and sent only to the workflows you enable. Changing a connection or model keeps the list and your workflow choices. Cleanup and text to speech use their own instructions; they do not use this list."
-      />
-    </div>
-    <p id="vocabulary-help" class="text-xs text-muted-foreground">
-      One name or phrase per line.
+    <label for="vocabulary-terms" class="form-label">Names and phrases</label>
+    <p id="vocabulary-help" class="form-help max-w-none">
+      One per line, such as a surname, a product or San Luis Obispo. The model
+      listens for them; it does not replace anything you said.
     </p>
     <Textarea
       bind:ref={input}
@@ -147,19 +140,16 @@
       bind:value={
         () => settings.vocabulary.terms, changeTerms
       }
-      {disabled}
       rows={7}
       maxlength={16384}
       aria-describedby="vocabulary-help vocabulary-size"
       aria-invalid={bytes > 16384}
-      placeholder={"Okonkwo\nKubernetes\nSan Luis Obispo"}
     />
     <div
       class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
     >
       <span role="status">
-        {#if checking}Checking vocabulary…
-        {:else if preview && bytes <= 16384}{preview.phraseCount} unique {preview.phraseCount ===
+        {#if preview && bytes <= 16384}{preview.phraseCount} {preview.phraseCount ===
           1
             ? "phrase"
             : "phrases"}
@@ -178,7 +168,7 @@
         <Button
           variant="outline"
           size="sm"
-          disabled={disabled || checking}
+          disabled={checking}
           onclick={() => retry++}>Try again</Button
         >
       </div>
@@ -207,7 +197,7 @@
                 <button
                   type="button"
                   class="rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  disabled={disabled || checking}
+                  disabled={checking}
                   onclick={() => selectLine(issue.line)}
                   >Line {issue.line}</button
                 >
@@ -228,43 +218,42 @@
     {/if}
   </div>
 
-  <SettingsCard title="Use these words in">
+  <SettingsCard title="Listen for these words in">
     {#each uses as use (use.key)}
-      <div
-        class="flex items-center gap-3 py-2.5"
-      >
+      <div class="flex items-center gap-3 py-2.5">
         <ProviderIcon profile={use.backend} />
         <div class="min-w-0 flex-1">
           <label for={`vocabulary-${use.key}`} class="form-label"
             >{use.label}</label
           >
           <p
+            id={`vocabulary-${use.key}-state`}
             class={cn(
-              "mt-0.5 text-xs",
-              !checking && use.support?.problem && settings.vocabulary[use.key]
+              "mt-0.5 text-xs [overflow-wrap:anywhere]",
+              settings.vocabulary[use.key] && (cannot(use) || tooMuch(use))
                 ? "text-warning"
                 : "text-muted-foreground",
             )}
             role="status"
           >
-            {#if checking}Checking support…
-            {:else if error}Support check unavailable
-            {:else if use.support?.problem}{use.support.mode
-                ? "Review vocabulary for this selection"
-                : "Unavailable with this selection"}
-            {:else if !settings.vocabulary[use.key]}Off
-            {:else if !preview?.phraseCount}Add phrases above
-            {:else}Hints enabled{/if}
+            {#if !use.support}{error ? "" : "Checking…"}
+            {:else if cannot(use)}{use.model
+                ? "The chosen model cannot use a word list, so these words are ignored."
+                : "Choose a model first."}
+            {:else if tooMuch(use)}{use.support.problem}
+            {:else}{use.model || "The server’s own model"}{/if}
           </p>
         </div>
-        <FieldHelp
-          label={`${use.label} vocabulary support`}
-          text={`${use.model}\n\n${checking ? "Checking this selection…" : error || (use.support?.problem ? `${use.support.problem} ${use.support.mode ? "Shorten the list or turn vocabulary off for this workflow." : "Your preference is kept for when you select a supported model."}` : modeLabels[use.support?.mode ?? ""] || "Support is unavailable.")}`}
-        />
+        {#if cannot(use)}<Button
+            variant="outline"
+            size="xs"
+            onclick={() => openPage(use.page)}
+            >{use.model ? "Change model type" : "Choose a model"}</Button
+          >{/if}
         <Switch
           id={`vocabulary-${use.key}`}
+          aria-describedby={`vocabulary-${use.key}-state`}
           checked={settings.vocabulary[use.key]}
-          {disabled}
           onCheckedChange={(value) => onChange({ [use.key]: value })}
         />
       </div>
@@ -279,7 +268,7 @@
   >
     <SettingRow
       title="Vocabulary strength"
-      description="Shared by Voice and audio files using Nemotron. Start at 2. Higher values can add these phrases where nobody said them. The server may cap this value."
+      description="Shared by Voice and audio files using Nemotron. Start at 1. Higher values can add these phrases where nobody said them. The server may cap this value."
     >
       {#snippet control()}<Input
           aria-label="Vocabulary strength"
@@ -291,7 +280,6 @@
             () => settings.vocabulary.boost,
             (boost) => onChange({ boost: boost ?? 0 })
           }
-          {disabled}
           class="w-20"
         />{/snippet}
     </SettingRow>

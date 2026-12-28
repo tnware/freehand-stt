@@ -1,51 +1,43 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { ConnectionResult } from "$lib/state";
-  import { CheckStatus } from "$bindings/connection";
+  import type { Purpose } from "$bindings/savedconnection";
+  import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import {
     connectionCancelled,
     connectionStatusLabel,
+    connectionSucceeded,
   } from "$lib/utils/connection";
   import SettingsDisclosure from "./SettingsDisclosure.svelte";
-  import ConnectionDiagnostics from "./ConnectionDiagnostics.svelte";
+  import ServerCheck from "./ServerCheck.svelte";
 
   let {
-    connection,
-    stale = false,
-    busy = false,
-    onCheck,
+    editor,
+    purpose,
     children,
   }: {
-    connection: ConnectionResult | null;
-    stale?: boolean;
-    busy?: boolean;
-    onCheck: () => void;
+    editor: SettingsEditor;
+    purpose: Purpose;
     children: Snippet;
   } = $props();
-  const unreachable = $derived(
-    !!connection && !connection.reachable && !connectionCancelled(connection),
-  );
-  // Name what needs attention; the connection itself may be fine.
-  const attention = $derived(
-    connection?.checks?.find(
-      (check) => check.status === CheckStatus.CheckAttention,
-    )?.summary,
-  );
-  const description = $derived(
-    // A changed setting says nothing about the server until it is checked again.
-    stale || !(unreachable || attention)
-      ? "Timeout and connection check"
-      : unreachable
-        ? `Timeout · Connection needs attention (${connectionStatusLabel(connection)}).`
-        : `Timeout · ${attention}`,
+  const id = $derived(editor.checks.selectedID(purpose));
+  // A local model has its own page, with its own state.
+  const local = $derived(!!editor.checks.runtimeOf(id));
+  const result = $derived(editor.checks.resultFor(purpose));
+  const problem = $derived(
+    result && !connectionSucceeded(result) && !connectionCancelled(result)
+      ? connectionStatusLabel(result)
+      : "",
   );
 </script>
 
-<SettingsDisclosure title="Request settings" {description}>
+<SettingsDisclosure
+  title="Request settings"
+  description={local
+    ? "Timeout"
+    : problem
+      ? `Timeout and server check · ${problem}`
+      : "Timeout and server check"}
+>
   {@render children()}
-  {#if connection}
-    <div class="py-3">
-      <ConnectionDiagnostics result={connection} {stale} {busy} {onCheck} />
-    </div>
-  {/if}
+  {#if !local}<ServerCheck {editor} {id} />{/if}
 </SettingsDisclosure>

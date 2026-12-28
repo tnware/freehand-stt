@@ -19,7 +19,6 @@
     fileStatus,
     fileHistoryGeneration,
     editor,
-    onOpenSettings,
     onCopy,
     onCopyVersion,
     onDelete,
@@ -36,7 +35,6 @@
     fileStatus: FileTranscriptionStatus;
     fileHistoryGeneration: number;
     editor: SettingsEditor;
-    onOpenSettings: () => void;
     onCopy: (id: number) => Promise<boolean>;
     onCopyVersion: (
       id: number,
@@ -139,7 +137,7 @@
           description="Keeps your recent transcripts until you quit."
         >
           {#snippet actions()}
-            <TurnOnHistory {editor} {onOpenSettings} />
+            <TurnOnHistory {editor} />
           {/snippet}
         </EmptyState>
       </div>

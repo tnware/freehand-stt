@@ -151,7 +151,9 @@ func testShortcutSnapshotRollback(t *testing.T, clear, toggleUnavailable, holdUn
 	if !reflect.DeepEqual(globals.active, priorGlobals) || hold.value != priorHold {
 		t.Errorf("failed save leaked native state: globals=%v hold=%q; want globals=%v hold=%q", globals.active, hold.value, priorGlobals, priorHold)
 	}
-	if !reflect.DeepEqual(service.GetSettings(), before) || !reflect.DeepEqual(store.saved, old) || startup.on != old.StartWithWindows || published != 0 {
+	after := service.GetSettings()
+	after.Revision = before.Revision
+	if !reflect.DeepEqual(after, before) || !reflect.DeepEqual(store.saved, old) || startup.on != old.StartWithWindows || published != 0 {
 		t.Error("failed save changed prior settings, persistence, startup, or publication")
 	}
 	for _, value := range globals.attempts {

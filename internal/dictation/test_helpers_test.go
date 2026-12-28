@@ -22,7 +22,7 @@ type testRecorder struct {
 
 // New preserves the compact setup used by the original state-machine tests
 // while constructing the new package-owned recorder and history dependency.
-func New(capture audio.Capture, platform insertion.Platform, client *inference.Client, keys credential.Store, source testSettings, changed func(Status)) *testRecorder {
+func New(capture audio.Capture, platform insertion.Platform, client *inference.Client, keys credential.Reader, source testSettings, changed func(Status)) *testRecorder {
 	settingsSource := settingspkg.Source(source.Current)
 	profiles := settingspkg.ProfileSource(func() (settingspkg.RequestProfile, error) {
 		cfg := source.Current()

@@ -10,7 +10,7 @@ func TestManagedSaveCannotRaceOlderPublication(t *testing.T) {
 	s, _, _, _ := transactionalService(false)
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	WithManagedRuntimes(nil, func([]managedruntime.Instance) { close(entered); <-release; _ = s.GetSettings() })(s)
-	go func() { _, err := s.SaveSettings(request(s.current(), "")); done <- err }()
+	go func() { _, err := s.SaveSettings(request(s.current())); done <- err }()
 	<-entered
 	err := SaveManagedInstances(s, []managedruntime.Instance{testInstance()})
 	close(release)

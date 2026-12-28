@@ -1,19 +1,10 @@
-import { ID } from "$bindings/compatibility";
-import { Purpose } from "$bindings/savedconnection";
-import { modelOptions } from "$lib/utils/modelSettings";
 import { CancellablePromise } from "@wailsio/runtime";
 import { describe, expect, it, vi } from "vitest";
-import {
-  AuthenticationMode,
-  PostProcessingPreset,
-  type ConnectionResult,
-  type Settings,
-} from "$lib/state";
+import { PostProcessingPreset, type Settings } from "$lib/state";
 import type { SessionServices } from "$lib/stores/session.svelte";
 import {
   settings,
   idle,
-  connectionResult,
   serviceWithStatus,
   createEditor,
 } from "./session-fixtures";
@@ -28,17 +19,18 @@ describe("SettingsEditor configuration recovery", () => {
     },
   };
 
-  it("adopts required recovery even when another window has an unsaved draft", () => {
+  it("adopts required recovery and drops everything typed so far", () => {
     const { editor } = createEditor(
       serviceWithStatus(() => CancellablePromise.resolve(idle)),
     );
     editor.applySettingsSnapshot(settings);
     editor.draft!.model = "unsaved-model";
-    editor.apiKey = "transient-fixture-key";
-    expect(editor.dirty).toBe(true);
-    expect(editor.applySettingsSnapshot(invalidSettings)).toBe(true);
+    editor.beginConnection();
+    editor.connectionDraft!.credentialDraft = "transient-fixture-key";
+    editor.applySettingsSnapshot(invalidSettings);
     expect(editor.applied?.configuration.recoveryRequired).toBe(true);
-    expect(editor.apiKey).toBe("");
+    expect(editor.connectionDraft).toBeNull();
+    expect(editor.dirty).toBe(false);
   });
 
   it("keeps the recovery state visible when retry still cannot load the database", async () => {
@@ -105,7 +97,7 @@ describe("SettingsEditor configuration recovery", () => {
     expect(TranscriptHistory).toHaveBeenCalledOnce();
   });
 
-  it("adopts explicit defaults and clears credential drafts after reset", async () => {
+  it("adopts explicit defaults and drops a typed key after reset", async () => {
     const ResetConfiguration: SessionServices["settings"]["ResetConfiguration"] =
       vi.fn(() => CancellablePromise.resolve(settings));
     const session = createEditor(
@@ -117,90 +109,57 @@ describe("SettingsEditor configuration recovery", () => {
       }),
     );
     await session.editor.load();
-    session.editor.apiKey = "unsaved-secret";
-    session.editor.processingAPIKey = "unsaved-processing-secret";
+    session.editor.beginConnection();
+    session.editor.connectionDraft!.credentialDraft = "unsaved-secret";
 
     expect(await session.editor.resetConfiguration()).toBe(true);
     expect(session.editor.applied?.configuration.recoveryRequired).toBe(false);
-    expect(session.editor.apiKey).toBe("");
-    expect(session.editor.processingAPIKey).toBe("");
+    expect(session.editor.connectionDraft).toBeNull();
     expect(session.messages.notice).toContain("Settings reset");
   });
 });
 
-describe("SettingsEditor credential draft", () => {
-  it("clears the key and pending deletion choice together", () => {
-    const session = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle)),
-    );
-    session.editor.apiKey = "temporary-secret";
-    session.editor.clearKey = true;
-
-    session.editor.clearCredentialDraft();
-
-    expect(session.editor.apiKey).toBe("");
-    expect(session.editor.clearKey).toBe(false);
-  });
-});
-
 describe("SettingsEditor settings snapshots", () => {
-  it("adopts a backend settings event when this renderer has no draft", async () => {
+  it("adopts settings changed elsewhere and keeps edits made here", async () => {
     const session = createEditor(
       serviceWithStatus(() => CancellablePromise.resolve(idle)),
     );
     await session.editor.load();
-    await session.editor.refreshDevices();
+    session.editor.draft!.language = "ja";
 
-    const changed = {
-      ...settings,
-      model: "speech/updated",
-      postProcessing: { ...settings.postProcessing },
-    };
-    expect(session.editor.applySettingsSnapshot(changed)).toBe(true);
-    expect(session.editor.applied?.model).toBe("speech/updated");
-    expect(session.editor.draft?.model).toBe("speech/updated");
-    expect(session.editor.connection).toBeNull();
-  });
-
-  it("does not overwrite an active settings-window draft", async () => {
-    const session = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle)),
-    );
-    await session.editor.load();
-    await session.editor.refreshDevices();
-    if (!session.editor.draft) throw new Error("expected settings");
-    session.editor.draft.model = "speech/draft";
-
-    const changed = {
-      ...settings,
+    session.editor.applySettingsSnapshot({
+      ...structuredClone(settings),
+      revision: 2,
       model: "speech/elsewhere",
-      postProcessing: { ...settings.postProcessing },
-    };
-    expect(session.editor.applySettingsSnapshot(changed)).toBe(false);
-    expect(session.editor.draft.model).toBe("speech/draft");
-    expect(session.editor.applied?.model).toBe("speech/stt");
-    expect(session.messages.info).toContain("Saved settings changed");
+    });
+    expect(session.editor.applied?.model).toBe("speech/elsewhere");
+    expect(session.editor.draft?.model).toBe("speech/elsewhere");
+    expect(session.editor.draft?.language).toBe("ja");
+    expect(session.editor.runtimeDirty).toBe(true);
   });
 
-  it("tracks and discards unsaved settings and credential drafts", async () => {
+  it("ignores settings older than the ones it has", () => {
+    const { editor } = createEditor(
+      serviceWithStatus(() => CancellablePromise.resolve(idle)),
+    );
+    editor.applySettingsSnapshot({ ...settings, revision: 3, model: "newer" });
+    editor.applySettingsSnapshot({ ...settings, revision: 2, model: "older" });
+    expect(editor.applied?.model).toBe("newer");
+  });
+
+  it("notices edits and drops them on request", async () => {
     const session = createEditor(
       serviceWithStatus(() => CancellablePromise.resolve(idle)),
     );
-
     expect(session.editor.dirty).toBe(false);
     await session.editor.load();
-    await session.editor.refreshDevices();
     expect(session.editor.dirty).toBe(false);
-    if (!session.editor.draft) throw new Error("expected settings");
 
-    session.editor.draft.baseURL = "https://draft.example/v1";
-    session.editor.apiKey = "temporary-secret";
+    session.editor.draft!.baseURL = "https://draft.example/v1";
     expect(session.editor.dirty).toBe(true);
-
     session.editor.discardSettingsDraft();
     expect(session.editor.dirty).toBe(false);
-    expect(session.editor.draft.baseURL).toBe("https://example.test/v1");
-    expect(session.editor.apiKey).toBe("");
+    expect(session.editor.draft!.baseURL).toBe("https://example.test/v1");
   });
 
   it("keeps draft fields and nested headers independent from applied settings", async () => {
@@ -282,14 +241,7 @@ describe("SettingsEditor settings snapshots", () => {
 
     expect(await session.editor.completeSetup()).toBe(true);
     expect(SaveSettings).toHaveBeenCalledWith({
-      clearConnectionCredential: false,
       settings: expect.objectContaining({ setupCompleted: true }),
-      sttCredentialDraft: "",
-      clearSTTCredential: false,
-      postProcessingCredentialDraft: "",
-      clearPostProcessingCredential: false,
-      textToSpeechCredentialDraft: "",
-      clearTextToSpeechCredential: false,
     });
     expect(session.editor.applied?.setupCompleted).toBe(true);
     expect(session.editor.draft?.setupCompleted).toBe(true);
@@ -344,62 +296,79 @@ describe("SettingsEditor settings snapshots", () => {
     expect(session.editor.applied?.baseURL).toBe("https://example.test/v1");
   });
 
-  it("applies quick settings from the confirmed snapshot instead of an unrelated draft", async () => {
-    let received:
-      Parameters<SessionServices["settings"]["SaveSettings"]>[0] | undefined;
-    const SaveSettings: SessionServices["settings"]["SaveSettings"] = vi.fn(
-      (request) => {
-        received = request;
-        return CancellablePromise.resolve({ ...settings, ...request.settings });
-      },
-    );
-    const session = createEditor(
+  it("keeps an edit made while the previous one is being saved", async () => {
+    const first = CancellablePromise.withResolvers<Settings>();
+    const SaveSettings = vi
+      .fn<SessionServices["settings"]["SaveSettings"]>()
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementation(({ settings }) =>
+        CancellablePromise.resolve({ ...settings, revision: 3 } as Settings),
+      );
+    const { editor } = createEditor(
       serviceWithStatus(() => CancellablePromise.resolve(idle), {
         settings: { SaveSettings },
       }),
     );
-
-    await session.editor.load();
-    await session.editor.refreshDevices();
-    if (!session.editor.draft) throw new Error("expected settings");
-    session.editor.draft.autoInsert = false;
-    session.editor.connection = connectionResult;
-    session.editor.processingConnection = connectionResult;
-
-    const saved = await session.editor.updateQuickSettings(
-      {
-        model: "speech/faster",
-        postProcessing: { model: "processor/faster", styling: "formal" },
-      },
-      "stt-model",
-    );
-
-    expect(saved).toBe(true);
-    expect(received?.settings.autoInsert).toBe(true);
-    expect(received?.settings.model).toBe("speech/faster");
-    expect(received?.settings.postProcessing.model).toBe("processor/faster");
-    expect(received?.settings.postProcessing.styling).toBe("formal");
-    expect(SaveSettings).toHaveBeenCalledWith({
-      clearConnectionCredential: false,
-      settings: expect.any(Object),
-      sttCredentialDraft: "",
-      clearSTTCredential: false,
-      postProcessingCredentialDraft: "",
-      clearPostProcessingCredential: false,
-      textToSpeechCredentialDraft: "",
-      clearTextToSpeechCredential: false,
+    editor.applySettingsSnapshot(settings);
+    editor.draft!.language = "ja";
+    const saving = editor.save();
+    await vi.waitFor(() => expect(SaveSettings).toHaveBeenCalledOnce());
+    editor.draft!.overlaySizePercent = 125;
+    first.resolve({
+      ...structuredClone(settings),
+      language: "ja",
+      revision: 2,
     });
-    expect(session.editor.draft.autoInsert).toBe(true);
-    expect(session.editor.connection).toBeNull();
-    expect(session.editor.processingConnection).toBeNull();
-    expect(session.editor.sttConnectionStale).toBe(true);
-    expect(session.editor.processingConnectionStale).toBe(true);
-    expect(session.editor.quickSettingsSaved).toBe("stt-model");
+    expect(await saving).toBe(true);
+    expect(editor.applied).toMatchObject({ language: "ja" });
+    expect(editor.draft!.overlaySizePercent).toBe(125);
+    expect(editor.runtimeDirty).toBe(true);
 
-    await session.editor.testConnection(session.editor.applied);
-    await session.editor.testPostProcessingConnection(session.editor.applied);
-    expect(session.editor.sttConnectionStale).toBe(false);
-    expect(session.editor.processingConnectionStale).toBe(false);
+    expect(await editor.save()).toBe(true);
+    expect(SaveSettings.mock.calls[1][0].settings).toMatchObject({
+      language: "ja",
+      overlaySizePercent: 125,
+    });
+    expect(editor.dirty).toBe(false);
+  });
+
+  it("changes one thing from the main window without sending unfinished edits", async () => {
+    const SaveSettings = vi.fn<SessionServices["settings"]["SaveSettings"]>(
+      (request) =>
+        CancellablePromise.resolve({
+          ...request.settings,
+          revision: 2,
+        } as Settings),
+    );
+    const { editor } = createEditor(
+      serviceWithStatus(() => CancellablePromise.resolve(idle), {
+        settings: { SaveSettings },
+      }),
+    );
+    editor.applySettingsSnapshot(settings);
+    editor.draft!.maxDurationSeconds = 0;
+
+    expect(
+      await editor.updateQuickSettings(
+        {
+          model: "speech/faster",
+          postProcessing: { model: "processor/faster", styling: "formal" },
+        },
+        "stt-model",
+      ),
+    ).toBe(true);
+    expect(SaveSettings).toHaveBeenCalledWith({
+      settings: expect.objectContaining({
+        model: "speech/faster",
+        maxDurationSeconds: settings.maxDurationSeconds,
+        postProcessing: expect.objectContaining({
+          model: "processor/faster",
+          styling: "formal",
+        }),
+      }),
+    });
+    expect(editor.draft!.model).toBe("speech/faster");
+    expect(editor.draft!.maxDurationSeconds).toBe(0);
   });
 
   it("keeps applied settings unchanged when a quick update fails", async () => {
@@ -472,7 +441,6 @@ describe("SettingsEditor settings snapshots", () => {
       postProcessing: { enabled: true },
     });
     expect(session.editor.microphoneChoice).toBe("usb-mic");
-    expect(session.editor.quickSettingsSaved).toBe("vad-enabled");
   });
 
   it("persists a processing behavior without changing its stored profile-specific values", async () => {
@@ -510,7 +478,6 @@ describe("SettingsEditor settings snapshots", () => {
       structure: "prose",
       context: "general",
     });
-    expect(session.editor.quickSettingsSaved).toBe("processing-profile");
   });
 
   it("serializes quick changes so each save starts from the latest confirmed snapshot", async () => {
@@ -607,165 +574,6 @@ describe("SettingsEditor microphone inventory", () => {
     expect(ListMicrophones).toHaveBeenCalledOnce();
     expect(session.editor.devices).toHaveLength(1);
     expect(session.editor.devicesBusy).toBe(false);
-  });
-});
-
-describe("SettingsEditor connection metadata", () => {
-  it("keeps the structured result for the settings-window lifetime", async () => {
-    const TestConnection: SessionServices["connection"]["TestConnection"] =
-      vi.fn(() => CancellablePromise.resolve(connectionResult));
-    const session = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        connection: { TestConnection },
-      }),
-    );
-    await session.editor.load();
-    await session.editor.refreshDevices();
-
-    await session.editor.testConnection();
-
-    expect(TestConnection).toHaveBeenCalledWith({
-      options: modelOptions(session.editor.draft!, Purpose.Transcription),
-      compatibilityProfile: ID.Generic,
-      baseURL: "https://example.test/v1",
-      allowInsecureHTTP: false,
-      authenticationMode: AuthenticationMode.AuthenticationModeAPIKey,
-      model: "speech/stt",
-      healthPath: "",
-      headers: { "X-Test": "applied" },
-      credentialDraft: "",
-    });
-    expect(session.editor.connection).toEqual(connectionResult);
-    expect(session.messages.notice).toBe("");
-  });
-
-  it("debounces a repeated check while one is in flight", async () => {
-    const response = CancellablePromise.withResolvers<ConnectionResult>();
-    const TestConnection: SessionServices["connection"]["TestConnection"] =
-      vi.fn(() => response.promise);
-    const session = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        connection: { TestConnection },
-      }),
-    );
-    await session.editor.load();
-    await session.editor.refreshDevices();
-
-    const first = session.editor.testConnection();
-    await session.editor.testConnection();
-    response.resolve(connectionResult);
-    await first;
-
-    expect(TestConnection).toHaveBeenCalledOnce();
-    expect(session.editor.connection).toEqual(connectionResult);
-  });
-
-  it("does not clear an existing confirmation during an automatic check", async () => {
-    const session = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle)),
-    );
-    await session.editor.load();
-    await session.editor.refreshDevices();
-    session.messages.notice = "Settings saved.";
-
-    await session.editor.testConnection(session.editor.applied, "", false);
-
-    expect(session.editor.connection).toEqual(connectionResult);
-    expect(session.messages.notice).toBe("Settings saved.");
-  });
-
-  it("sends focused post-processing metadata and local option checks", async () => {
-    const TestPostProcessingConnection: SessionServices["connection"]["TestPostProcessingConnection"] =
-      vi.fn(() => CancellablePromise.resolve(connectionResult));
-    const session = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        connection: { TestPostProcessingConnection },
-      }),
-    );
-    await session.editor.load();
-    await session.editor.refreshDevices();
-    if (!session.editor.draft) throw new Error("expected settings");
-    session.editor.draft.postProcessing.model = "processor/s1-mini";
-    session.editor.draft.postProcessing.systemPrompt =
-      "unrelated unsaved prompt";
-
-    await session.editor.testPostProcessingConnection();
-
-    expect(TestPostProcessingConnection).toHaveBeenCalledWith({
-      options: modelOptions(session.editor.draft!, Purpose.Cleanup),
-      compatibilityProfile: ID.Generic,
-      baseURL: "http://127.0.0.1:8080/v1",
-      allowInsecureHTTP: false,
-      model: "processor/s1-mini",
-      credentialDraft: "",
-    });
-  });
-
-  it("discovers speech playback models with its dedicated connection values", async () => {
-    const TestTextToSpeechConnection: SessionServices["connection"]["TestTextToSpeechConnection"] =
-      vi.fn(() => CancellablePromise.resolve(connectionResult));
-    const session = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle), {
-        connection: { TestTextToSpeechConnection },
-      }),
-    );
-    await session.editor.load();
-    await session.editor.refreshDevices();
-    if (!session.editor.draft) throw new Error("expected settings");
-    session.editor.draft.textToSpeech.baseURL = "http://127.0.0.1:8000/v1";
-    session.editor.draft.textToSpeech.allowInsecureHTTP = true;
-    session.editor.draft.textToSpeech.authenticationMode =
-      AuthenticationMode.AuthenticationModeNone;
-    session.editor.draft.textToSpeech.model = "local/kokoro";
-    session.editor.draft.textToSpeech.voice = "unrelated-voice";
-
-    await session.editor.testTextToSpeechConnection();
-
-    expect(TestTextToSpeechConnection).toHaveBeenCalledWith({
-      options: modelOptions(session.editor.draft!, Purpose.Speech),
-      compatibilityProfile: ID.Generic,
-      baseURL: "http://127.0.0.1:8000/v1",
-      allowInsecureHTTP: true,
-      authenticationMode: AuthenticationMode.AuthenticationModeNone,
-      model: "local/kokoro",
-      credentialDraft: "",
-    });
-    expect(session.editor.ttsConnection).toEqual(connectionResult);
-  });
-});
-
-describe("compatibility profile snapshots", () => {
-  it("invalidates connection observations when only compatibility selections change", async () => {
-    const session = createEditor(
-      serviceWithStatus(() => CancellablePromise.resolve(idle)),
-    );
-    await session.editor.load();
-    session.editor.connection = connectionResult;
-    session.editor.processingConnection = connectionResult;
-    session.editor.ttsConnection = connectionResult;
-    const changed: Settings = {
-      ...settings,
-      compatibilityProfile: ID.Speaches,
-      postProcessing: {
-        ...settings.postProcessing,
-        compatibilityProfile: ID.LlamaCPP,
-      },
-      textToSpeech: {
-        ...settings.textToSpeech,
-        compatibilityProfile: ID.Speaches,
-      },
-    };
-    expect(session.editor.applySettingsSnapshot(changed)).toBe(true);
-    expect(session.editor.applied?.compatibilityProfile).toBe(ID.Speaches);
-    expect(session.editor.draft?.postProcessing.compatibilityProfile).toBe(
-      ID.LlamaCPP,
-    );
-    expect(session.editor.connection).toBeNull();
-    expect(session.editor.processingConnection).toBeNull();
-    expect(session.editor.ttsConnection).toBeNull();
-    expect(session.editor.sttConnectionStale).toBe(true);
-    expect(session.editor.processingConnectionStale).toBe(true);
-    expect(session.editor.ttsConnectionStale).toBe(true);
   });
 });
 

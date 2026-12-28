@@ -307,7 +307,7 @@ func (s *Service) CaptureShortcut(request ShortcutCaptureRequest) (result Shortc
 		Outcome:  ShortcutCaptured,
 		Shortcut: shortcut,
 		Changed:  true,
-		Message:  "Captured. Save changes to register this shortcut with the operating system.",
+		Message:  "Captured.",
 	}, nil
 }
 

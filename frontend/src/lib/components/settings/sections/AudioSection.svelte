@@ -10,7 +10,8 @@
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
   import ValueInput from "$lib/components/settings/ValueInput.svelte";
   import ValueRow from "$lib/components/settings/ValueRow.svelte";
-  import { VADMode, type Device, type Settings } from "$lib/state";
+  import { VADMode } from "$lib/state";
+  import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import {
     SYSTEM_DEFAULT_LABEL,
     SYSTEM_DEFAULT_MICROPHONE,
@@ -18,21 +19,10 @@
     microphoneMissing,
   } from "$lib/utils/microphone";
 
-  let {
-    settings = $bindable(),
-    devices,
-    microphoneChoice,
-    busy = false,
-    onChooseMicrophone,
-    onRefreshDevices,
-  }: {
-    settings: Settings;
-    devices: Device[];
-    microphoneChoice: string;
-    busy?: boolean;
-    onChooseMicrophone: (choice: string) => void;
-    onRefreshDevices: () => void;
-  } = $props();
+  let { editor }: { editor: SettingsEditor } = $props();
+  const settings = $derived(editor.draft!);
+  const devices = $derived(editor.devices);
+  const microphoneChoice = $derived(editor.microphoneChoice);
 
   const VAD_MODES = [
     {
@@ -130,7 +120,7 @@
         <Select.Root
           type="single"
           value={microphoneChoice}
-          onValueChange={onChooseMicrophone}
+          onValueChange={(choice) => editor.chooseMicrophone(choice)}
         >
           <Select.Trigger id="microphone-select" class="w-full">
             <span class="flex min-w-0 items-center gap-2">
@@ -158,12 +148,12 @@
         <Button
           variant="ghost"
           size="icon-sm"
-          disabled={busy}
+          disabled={editor.devicesBusy}
           aria-label="Refresh microphones"
           title="Refresh microphones"
-          onclick={onRefreshDevices}
+          onclick={() => void editor.refreshDevices()}
         >
-          <RefreshCwIcon class={busy ? "animate-spin" : ""} />
+          <RefreshCwIcon class={editor.devicesBusy ? "animate-spin" : ""} />
         </Button>
       {/snippet}
     </ValueRow>
@@ -196,15 +186,15 @@
     {/if}
     <SettingRow
       controlID="vad-enabled"
-      title="Voice activity detection"
-      description="Detect speech locally to trim silence, stop automatically, or split long recordings."
+      title="Notice when I am speaking"
+      description="Lets Freehand trim silence, stop by itself, or split long recordings. It listens on this computer only."
     >
       {#snippet control()}
         <Switch
           id="vad-enabled"
           checked={settings.vadEnabled}
           onCheckedChange={toggleVAD}
-          aria-label="Enable voice activity detection"
+          aria-label="Notice when I am speaking"
         />
       {/snippet}
     </SettingRow>
@@ -293,7 +283,7 @@
           value={settings.vadMode}
           onValueChange={chooseVADMode}
         >
-          <Select.Trigger class="w-full" aria-label="Voice activity detection mode"
+          <Select.Trigger class="w-full" aria-label="Detection mode"
             >{vadMode?.label ?? "Choose a mode"}</Select.Trigger
           >
           <Select.Content>
@@ -354,8 +344,8 @@
       {/if}
       {#if settings.autoStopEnabled}
         <SettingRow
-          title="Speech required to arm"
-          description="Ignore brief noises before starting an automatic-stop countdown."
+          title="Speech needed first"
+          description="How long you must have spoken before a pause can stop the recording."
         >
           {#snippet control()}
             {settings.autoStopMinimumSpeechMilliseconds} ms
@@ -369,7 +359,7 @@
             value={settings.autoStopMinimumSpeechMilliseconds}
             onValueChange={(value) =>
               (settings.autoStopMinimumSpeechMilliseconds = value)}
-            aria-label="Speech required to arm automatic stop"
+            aria-label="Speech needed before stopping automatically"
           />
           <div class="form-scale">
             <span>100 ms</span>

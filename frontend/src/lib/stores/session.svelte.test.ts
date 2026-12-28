@@ -217,7 +217,7 @@ describe("Session owner composition", () => {
     expect(runtimeLoad).not.toHaveBeenCalled();
   });
 
-  it("disposes presentation timers and all credential drafts without stopping backend work", async () => {
+  it("disposes presentation timers and a typed key without stopping backend work", async () => {
     vi.useFakeTimers();
     const bindings = serviceWithStatus(() => CancellablePromise.resolve(idle));
     bindings.dictation.Cancel = vi.fn(bindings.dictation.Cancel);
@@ -229,19 +229,14 @@ describe("Session owner composition", () => {
         { autoInsert: false },
         "delivery",
       );
-      session.editor.apiKey = "stt-draft";
-      session.editor.processingAPIKey = "processing-draft";
-      session.editor.ttsAPIKey = "speech-draft";
+      session.editor.beginConnection();
+      session.editor.connectionDraft!.credentialDraft = "typed-key";
       session.messages.reportInfo("informational notice");
       session.messages.announce("saved notice");
-      expect(vi.getTimerCount()).toBe(3);
+      expect(vi.getTimerCount()).toBe(2);
       session.dispose();
       expect(vi.getTimerCount()).toBe(0);
-      expect([
-        session.editor.apiKey,
-        session.editor.processingAPIKey,
-        session.editor.ttsAPIKey,
-      ]).toEqual(["", "", ""]);
+      expect(session.editor.connectionDraft).toBeNull();
       expect(session.messages.info).toBe("");
       expect(session.messages.notice).toBe("");
       expect(bindings.dictation.Cancel).not.toHaveBeenCalled();

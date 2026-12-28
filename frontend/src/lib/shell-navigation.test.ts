@@ -16,7 +16,6 @@ describe("dedicated Settings navigation", () => {
     shell.returnFromConnection(Purpose.Speech);
     expect(shell.active).toBe("speech");
     expect(shell.open).toBe(true);
-    expect(shell.saveReturnsToTask).toBe(true);
   });
   it("routes direct catalog use to its purpose instead of a stale task", () => {
     const shell = new ShellNavigation();
@@ -45,49 +44,15 @@ describe("dedicated Settings navigation", () => {
     shell.done();
     expect(shell.open).toBe(false);
     expect(shell.origin).toBe("");
-    expect(shell.saveReturnsToTask).toBe(false);
   });
 });
 describe("connection close Save", () => {
-  it("does not retain a rejected close while a deferred managed check runs", async () => {
-    const editor = { saving: false, managedConnectionTesting: true };
-    let finish!: () => void;
-    const check = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    let afterConnection: (() => void) | null = null;
-    const calls: string[] = [];
-    const accepted = acceptConnectionClose(editor, () => {
-      afterConnection = () => calls.push("hide");
-      calls.push("request close");
-    });
-    expect(accepted).toBe(false);
-    finish();
-    await check;
-    editor.managedConnectionTesting = false;
-    await saveConnectionAndContinue(
-      async () => true,
-      Purpose.Speech,
-      () => {
-        calls.push("saved");
-        afterConnection?.();
-      },
-    );
-    expect(calls).toEqual(["saved"]);
-    expect(acceptConnectionClose(editor, () => calls.push("new close"))).toBe(
-      true,
-    );
-    expect(calls).toEqual(["saved", "new close"]);
-  });
   it("rejects close during save before storing its continuation", () => {
     let stored = false;
     expect(
-      acceptConnectionClose(
-        { saving: true, managedConnectionTesting: false },
-        () => {
-          stored = true;
-        },
-      ),
+      acceptConnectionClose({ saving: true }, () => {
+        stored = true;
+      }),
     ).toBe(false);
     expect(stored).toBe(false);
   });

@@ -2,8 +2,7 @@
   import { Input } from "$lib/components/ui/input";
   import { pickerControl } from "$lib/utils/controlStyles";
   import * as Picker from "$lib/components/ui/combobox";
-  import { untrack } from "svelte";
-  import { Combobox } from "bits-ui";
+    import { Combobox } from "bits-ui";
   import CheckIcon from "@lucide/svelte/icons/check";
   import type { Option } from "$bindings/speechlanguage";
   import ValueInput from "$lib/components/settings/ValueInput.svelte";
@@ -14,7 +13,6 @@
     languages,
     restricted = false,
     disabled = false,
-    immediate = false,
     unavailableReason = "",
   }: {
     id: string;
@@ -22,23 +20,11 @@
     languages: Option[];
     restricted?: boolean;
     disabled?: boolean;
-    /** Commit a custom value on blur or Enter instead of on every keystroke. */
-    immediate?: boolean;
     unavailableReason?: string;
   } = $props();
   let query = $state("");
   let open = $state(false);
   let custom = $state(false);
-  let customDraft = $state<string | null>(null);
-  $effect(() => {
-    void value;
-    untrack(() => (customDraft = null));
-  });
-  function commitCustom() {
-    if (!immediate || disabled || customDraft === null || customDraft === value)
-      return;
-    value = customDraft;
-  }
   const choices = $derived(
     restricted
       ? languages.map((l) => ({
@@ -182,20 +168,7 @@
     >
     <ValueInput
       id={`${id}-custom`}
-      bind:value={
-        () => (immediate ? (customDraft ?? value) : value),
-        (next) => {
-          if (immediate) customDraft = String(next ?? "");
-          else value = String(next ?? "");
-        }
-      }
-      onchange={commitCustom}
-      onkeydown={(event) => {
-        if (immediate && event.key === "Enter") {
-          event.preventDefault();
-          commitCustom();
-        }
-      }}
+      bind:value={() => value, (next) => (value = String(next ?? ""))}
       maxlength={32}
       {disabled}
       placeholder="Server-specific language code"
