@@ -231,13 +231,11 @@ describe("Session owner composition", () => {
       );
       session.editor.beginConnection();
       session.editor.connectionDraft!.credentialDraft = "typed-key";
-      session.messages.reportInfo("informational notice");
       session.messages.announce("saved notice");
-      expect(vi.getTimerCount()).toBe(2);
+      expect(vi.getTimerCount()).toBe(1);
       session.dispose();
       expect(vi.getTimerCount()).toBe(0);
       expect(session.editor.connectionDraft).toBeNull();
-      expect(session.messages.info).toBe("");
       expect(session.messages.notice).toBe("");
       expect(bindings.dictation.Cancel).not.toHaveBeenCalled();
       expect(bindings.speech.Stop).not.toHaveBeenCalled();

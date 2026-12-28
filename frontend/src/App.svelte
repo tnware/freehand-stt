@@ -18,6 +18,11 @@
   import { onMount, setContext, tick, untrack } from "svelte";
   import { Application, Browser, Events, Window } from "@wailsio/runtime";
   import { ModeWatcher, setMode } from "mode-watcher";
+  import * as UpdatesService from "$bindings/updates/service";
+  import {
+    State as UpdateState,
+    type Status as UpdateStatus,
+  } from "$bindings/updates";
   import * as WindowingService from "$bindings/windowing/service";
   import ActivityRail from "$lib/components/shell/ActivityRail.svelte";
   import TitleBar from "$lib/components/shell/TitleBar.svelte";
@@ -117,6 +122,7 @@
   let inspectorOpen = $state(false);
   let inspectorRealm = $state<WorkflowPane>("voice");
   let aboutOpen = $state(false);
+  let updateStatus = $state<UpdateStatus | null>(null);
   let configuration = $state<SettingsPane>();
   let alive = true;
   let navigationGeneration = 0;
@@ -204,14 +210,6 @@
   const messages = $derived.by(() => {
     const items: Message[] = [];
     if (layout.notificationsPaused) return items;
-    if (session.messages.info)
-      items.push({
-        id: "info",
-        tone: "info",
-        source: "system",
-        text: session.messages.info,
-        onDismiss: () => session.messages.dismissInfo(),
-      });
     const speechFailureVisible =
       session.speech.status.phase === TTSPhase.Failed &&
       session.messages.isSpeechFailure(session.speech.status.generation);
@@ -219,7 +217,6 @@
       items.push({
         id: "error",
         tone: "error",
-        source: "action",
         text: session.messages.error,
         onDismiss: () => session.messages.dismissError(),
       });
@@ -227,7 +224,6 @@
       items.push({
         id: "notice",
         tone: "success",
-        source: "action",
         text: session.messages.notice,
         onDismiss: () => session.messages.dismissNotice(),
       });
@@ -265,6 +261,12 @@
     leaveSettings(() => {
       void Application.Quit().catch((cause) => session.messages.fail(cause));
     });
+  }
+
+  function reviewUpdate() {
+    void UpdatesService.CheckForUpdates().catch((cause) =>
+      session.messages.fail(cause),
+    );
   }
 
   let commandsOpen = $state(false);
@@ -634,11 +636,23 @@
       levels.push(event.data);
     });
 
-    const offSecondInstance = Events.On("app:second-instance-revealed", () => {
-      session.messages.reportInfo(
-        "Freehand is already running — that launch revealed this window instead of starting a second recorder.",
-      );
-    });
+    // A dictation ended while this window was hidden, and the overlay or tray
+    // said to open Freehand for the rest.
+    const offVoice = Events.On("voice:open", () => selectPane("voice"));
+    let updateReported = false;
+    const offUpdates = Events.On(
+      "updates:status",
+      (event: { data: UpdateStatus }) => {
+        updateReported = true;
+        updateStatus = event.data;
+      },
+    );
+    void UpdatesService.Current()
+      .then((current) => {
+        if (alive && !updateReported) updateStatus = current;
+      })
+      // About reports a failure here; the status bar only offers an update.
+      .catch(() => {});
     // The tray's Settings entry is now main-window navigation, carrying the
     // section it asked for.
     const offSettings = Events.On("settings:open", () => {
@@ -716,7 +730,8 @@
       // Svelte HMR remounts App while retaining its imported session module.
       if (session !== defaultSession) session.dispose();
       offLevel();
-      offSecondInstance();
+      offVoice();
+      offUpdates();
       offSettings();
       window.removeEventListener("keydown", commandKey);
       window.removeEventListener("focus", focused);
@@ -1062,5 +1077,11 @@
       )}
     {aboutOpen}
     onAbout={openAbout}
+    onOpenVoice={activePane === "voice"
+      ? undefined
+      : () => selectPane("voice")}
+    onUpdate={updateStatus?.state === UpdateState.StateAvailable
+      ? reviewUpdate
+      : undefined}
   />
 </div>

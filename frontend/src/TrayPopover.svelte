@@ -171,7 +171,7 @@
           ? status.copyExpected && !status.attention
             ? "Copy the result below."
             : status.message ||
-              "Copy the result below. Check your destination for any text already inserted before pasting."
+              "Copy the result below. Some of it may already be there, so check before you paste."
           : failed
             ? explainFailure(
                 status,

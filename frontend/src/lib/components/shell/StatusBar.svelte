@@ -33,6 +33,8 @@
     onSettings,
     aboutOpen = false,
     onAbout,
+    onOpenVoice,
+    onUpdate,
   }: {
     dictation: Status;
     resources?: ResourceState;
@@ -51,6 +53,10 @@
     onSettings: () => void;
     aboutOpen?: boolean;
     onAbout: () => void;
+    /** Left out on the Voice page, which already shows the details. */
+    onOpenVoice?: () => void;
+    /** Present while a newer version has been found. */
+    onUpdate?: () => void;
   } = $props();
 
   let open = $state(false);
@@ -144,7 +150,16 @@
                 : 'border border-muted-foreground'}"
         aria-hidden="true"
       ></span>
-      <span class="figure font-medium" role="status">{capture.label}</span>
+      {#if dictation.state === State.Failed && onOpenVoice}
+        <button
+          type="button"
+          class="figure rounded-sm font-medium underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-ring"
+          title="Open Voice for details"
+          onclick={onOpenVoice}><span role="status">{capture.label}</span></button
+        >
+      {:else}
+        <span class="figure font-medium" role="status">{capture.label}</span>
+      {/if}
       {#if dictation.state === State.Recording}
         <span class="figure font-medium" aria-label={`Recording time ${clock}`}
           >{clock}</span
@@ -208,6 +223,16 @@
   </div>
 
   <div class="flex shrink-0 items-center gap-2.5">
+    {#if onUpdate}
+      <Button
+        variant="ghost"
+        size="xs"
+        class="h-6 rounded-sm px-1.5 text-xs font-medium text-accent-text focus-visible:ring-inset"
+        onclick={onUpdate}
+      >
+        Update available
+      </Button>
+    {/if}
     {#if resources}<ResourceStatus {resources} />{/if}
     <Button
       variant="ghost"

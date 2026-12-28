@@ -1,11 +1,14 @@
 package app
 
 import (
-	"github.com/tnware/freehand-stt/internal/windowing"
+	"path/filepath"
 	"reflect"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/tnware/freehand-stt/internal/dictation"
+	"github.com/tnware/freehand-stt/internal/windowing"
 )
 
 func TestShellNavigationStartupCloseSurvivesNavigation(t *testing.T) {
@@ -88,5 +91,51 @@ func TestStartupCloseDoesNotRevealMain(t *testing.T) {
 	}
 	if !a.shell.pendingClose {
 		t.Fatal("startup close dropped")
+	}
+}
+
+func TestHiddenWindowTurnsToAFailedDictation(t *testing.T) {
+	failed := dictation.Status{State: dictation.Failed}
+	for _, tc := range []struct {
+		name    string
+		visible bool
+		status  dictation.Status
+		want    string
+	}{
+		{"hidden", false, failed, voiceOpenEvent},
+		{"on screen", true, failed, ""},
+		{"nothing to explain", false, dictation.Status{State: dictation.Idle}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := &App{shell: &shellNavigation{}, mainWindow: &windowController{}}
+			a.mainVisible.Store(tc.visible)
+			a.turnToDictation(tc.status)
+			if a.shell.event != tc.want || a.mainWindow.pending {
+				t.Fatalf("navigation = %q, revealed = %t", a.shell.event, a.mainWindow.pending)
+			}
+		})
+	}
+}
+
+func TestSaveDialogStartsInAFolderThatExists(t *testing.T) {
+	a := &App{}
+	source, chosen := t.TempDir(), t.TempDir()
+	if got := a.saveFolder(source); got != source {
+		t.Fatalf("first save starts in %q, want the source folder", got)
+	}
+	if got := a.saveFolder(filepath.Join(source, "gone")); got == filepath.Join(source, "gone") {
+		t.Fatal("offered a folder that does not exist")
+	}
+	if _, err := a.rememberSaveFolder("", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.saveFolder(source); got != source {
+		t.Fatalf("closing the dialog moved the start folder to %q", got)
+	}
+	if _, err := a.rememberSaveFolder(filepath.Join(chosen, "saved.txt"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.saveFolder(source); got != chosen {
+		t.Fatalf("second save starts in %q, want the last one used", got)
 	}
 }

@@ -50,6 +50,9 @@
 
   const label = $derived(microphoneLabel(microphoneChoice, devices));
   const missing = $derived(microphoneMissing(microphoneChoice, devices));
+  const none = $derived(
+    editor.devicesListed && !editor.devicesBusy && devices.length === 0,
+  );
   const vadMode = $derived(
     VAD_MODES.find((mode) => mode.value === settings.vadMode),
   );
@@ -113,7 +116,9 @@
       label="Microphone"
       hint={missing
         ? "This device is not connected right now. Reconnect it or choose System default; the saved choice is kept."
-        : ""}
+        : none
+          ? "No microphone was found. Connect one, then refresh this list."
+          : ""}
     >
       {#snippet control()}
         <Select.Root

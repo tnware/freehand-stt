@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/tnware/freehand-stt/internal/activity"
@@ -51,9 +52,9 @@ const (
 	statusEvent          = "dictation:status"
 	fileStatusEvent      = "file-transcription:status"
 	ttsStatusEvent       = "tts:status"
-	secondInstanceEvent  = "app:second-instance-revealed"
 	settingsChangedEvent = "settings:changed"
 	settingsOpenEvent    = "settings:open"
+	voiceOpenEvent       = "voice:open"
 	shellCloseEvent      = "shell:close-requested"
 	aboutVisibilityEvent = "about:visibility"
 )
@@ -105,6 +106,9 @@ type App struct {
 	outputWindow    *windowController
 	windowState     *windowstate.Store
 	mainPlacement   *windowstate.Placement
+	mainVisible     atomic.Bool
+	saveMu          sync.Mutex
+	savedIn         string
 	levels          *levelPump
 	overlay         *overlayservice.Service
 	tray            *traycontroller.Controller
@@ -129,6 +133,9 @@ func New(opts Options) (*App, error) {
 	}
 	// Claim the single instance before opening anything it owns. A second launch
 	// hands off and exits here, so it never touches the settings database.
+	if !opts.StartupLaunch {
+		yieldForeground(opts.Release.ProductIdentifier)
+	}
 	a.newWailsApp()
 	store, err := storage.NewStore()
 	if err != nil {
@@ -363,6 +370,7 @@ func (a *App) configureUpdater() error {
 		return err
 	}
 	updates.Configure(a.updates, a.wails.Updater)
+	a.wails.Event.On(updater.EventUserSkip, func(*application.CustomEvent) { updates.Skipped(a.updates) })
 	return nil
 }
 
@@ -462,7 +470,6 @@ func (a *App) newWailsApp() {
 				// recorder, unless Windows started it at sign-in.
 				if !StartupRequested(data.Args) {
 					a.showMain()
-					a.wails.Event.Emit(secondInstanceEvent)
 				}
 			},
 		},
@@ -511,6 +518,16 @@ func (a *App) publishStatus(status dictation.Status) {
 		a.wails.Event.Emit(statusEvent, status)
 	}
 	overlayservice.ApplyStatus(a.overlay, status)
+	a.turnToDictation(status)
+}
+
+// turnToDictation puts the Voice page behind a hidden window when a dictation
+// ends there with something to read or copy, because the overlay and tray then
+// say to open Freehand. A page someone can see is never changed.
+func (a *App) turnToDictation(status dictation.Status) {
+	if status.State == dictation.Failed && !a.mainVisible.Load() {
+		a.shell.request(voiceOpenEvent, "", a.emitShell)
+	}
 }
 
 func (a *App) publishFileStatus(status filetranscription.FileTranscriptionStatus) {
@@ -529,6 +546,9 @@ func (a *App) publishTTSStatus(status tts.Status) {
 }
 
 func (a *App) publishUpdateStatus(status updates.Status) {
+	if a.tray != nil {
+		a.tray.SetUpdateAvailable(status.State == updates.StateAvailable)
+	}
 	if a.wails != nil {
 		a.wails.Event.Emit(updates.StatusEvent, status)
 	}

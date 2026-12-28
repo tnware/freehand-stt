@@ -132,10 +132,14 @@ export function localSetupOption(
   };
 }
 
-/** A short list to choose from. Reads metadata only and selects nothing. */
+/**
+ * A short list to choose from, led by a model already set up for the task.
+ * Reads metadata only and selects nothing.
+ */
 export function localSetupOptions(
   providers: readonly ProviderDescriptor[],
   task: LocalSetupTask,
+  instances: readonly InstanceStatus[] = [],
 ): LocalSetupOption[] {
   const available = providers.filter((provider) => provider.supported);
   const starting =
@@ -158,11 +162,29 @@ export function localSetupOptions(
         const model = models?.find((item) => item.recommended) ?? models?.[0];
         return model ? [{ provider, model }] : [];
       });
-  return choices
+  const suggested = choices
     .slice(0, maximumChoices)
     .map(({ provider, model }, index) =>
       localSetupOption(provider, model, task, index === 0),
     );
+  const current = available.flatMap((provider) =>
+    instances
+      .filter((row) => row.instance.provider === provider.id)
+      .flatMap((row) => modelsInUse(provider, row.instance, [task]))
+      .flatMap((id) => {
+        const model = provider.models?.find((entry) => entry.id === id);
+        return model ? [localSetupOption(provider, model, task)] : [];
+      }),
+  );
+  const known = new Set(suggested.map((option) => option.id));
+  return [
+    ...new Map(
+      current
+        .filter((option) => !known.has(option.id))
+        .map((option) => [option.id, option]),
+    ).values(),
+    ...suggested,
+  ];
 }
 
 export type LocalSetupPlan = {
@@ -206,12 +228,13 @@ export function localSetupPlan(
   {
     task = null,
     backend,
-    autoStart = true,
+    autoStart: startsAlone,
     update = false,
     start,
   }: {
     task?: LocalSetupTask | null;
     backend?: string;
+    /** Leave out to keep what is saved, or start it for a new engine. */
     autoStart?: boolean;
     /** Replace older engine files and models even if they still work. */
     update?: boolean;
@@ -223,6 +246,7 @@ export function localSetupPlan(
   const instance = instances
     .filter((row) => row.instance.provider === provider.id)
     .toSorted((a, b) => a.instance.id.localeCompare(b.instance.id))[0];
+  const autoStart = startsAlone ?? instance?.instance.autoStart ?? true;
   const models = catalog(provider, instance);
   const primary = provider.models?.filter(
     (model) =>

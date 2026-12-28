@@ -141,8 +141,10 @@
           <p class="welcome-description">
             {connecting && !settingUp
               ? "Use your own speech server or an online provider."
-              : settingUp || localPending
+              : settingUp
               ? "Freehand downloads the model, starts it, and selects it for you."
+              : localPending
+                ? "Start the model you chose, or pick another one."
               : configuredServer
                 ? task === "voice"
                   ? "Check your server and recording settings."

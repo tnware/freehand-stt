@@ -26,6 +26,7 @@ type snapshot struct {
 	latest     operationSource
 	last       string
 	mainWindow bool
+	update     bool
 }
 
 type presentation struct {
@@ -36,6 +37,7 @@ type presentation struct {
 	cancelLabel string
 	copy        operationSource
 	windowLabel string
+	update      bool
 }
 
 func present(state snapshot) presentation {
@@ -44,6 +46,7 @@ func present(state snapshot) presentation {
 		detail:      state.last,
 		tooltip:     "Freehand — Ready",
 		windowLabel: "Show Freehand",
+		update:      state.update,
 	}
 	if state.mainWindow {
 		result.windowLabel = "Hide Freehand"

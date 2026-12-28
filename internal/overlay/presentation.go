@@ -148,7 +148,7 @@ func outcomeDetail(status dictation.Status) string {
 		case status.CanCopy:
 			return "Your text could not be typed. Copy it in Freehand"
 		case status.Failure.Source == failure.Microphone:
-			return "The microphone stopped. Open Freehand for details"
+			return "The microphone is not available. Open Freehand for details"
 		default:
 			return "Your words were not transcribed. Open Freehand for details"
 		}

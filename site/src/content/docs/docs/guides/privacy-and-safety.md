@@ -203,8 +203,9 @@ runtime, as described [above](#managed-local-recognition).
 | Disable automatic checks | **Settings → General** |
 
 Checks read GitHub release metadata without sending recordings or transcripts.
-When an update is available, the updater can download and checksum-verify the
-platform asset, then waits for you to restart. macOS uses an app-bundle ZIP;
+A found update never opens a window by itself: **Update available** appears in
+the status bar and the tray menu. Choosing it opens the updater, which downloads
+and checksum-verifies the platform asset, then waits for you to restart. macOS uses an app-bundle ZIP;
 checksum verification does not establish Developer ID trust or notarization.
 See [macOS updates](../macos-setup/#update) or
 [Windows updates](../windows-installer/#upgrade).

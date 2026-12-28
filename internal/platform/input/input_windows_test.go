@@ -85,6 +85,9 @@ func TestInsertUnicodeModifierWaitRejectsWithoutDispatch(t *testing.T) {
 				dispatchUnicodeEvents = func([]inputEvent) uintptr { t.Fatal("unexpected dispatch"); return 0 }
 				if err := (Input{}).InsertUnicode(ctx, target, "private text"); !errors.Is(err, test.want) {
 					t.Fatalf("error=%v, want %v", err, test.want)
+				} else if errors.Is(err, insertion.ErrCopyRequired) &&
+					insertion.CopyRequiredMessage(err) != insertion.CopyRequiredMessage(insertion.Unsent(err)) {
+					t.Fatal("a refusal before the first dispatch lost that it sent nothing")
 				}
 			})
 		})
@@ -169,6 +172,11 @@ func TestInsertUnicodeStopsBeforeBatchWhenFocusChanges(t *testing.T) {
 	err := (Input{}).InsertUnicode(context.Background(), target, strings.Repeat("x", unicodeInputFastPathUnits+1))
 	if !errors.Is(err, insertion.ErrCopyRequired) || dispatches != 1 {
 		t.Fatalf("error = %v, dispatches = %d", err, dispatches)
+	}
+	// The first batch may already be in the old window, so the explanation must
+	// not be the one for a refusal before anything was sent.
+	if insertion.CopyRequiredMessage(err) == insertion.CopyRequiredMessage(insertion.Unsent(err)) {
+		t.Fatal("a partly sent transcript was reported as never typed")
 	}
 }
 

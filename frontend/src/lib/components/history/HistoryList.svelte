@@ -294,9 +294,7 @@
           <div
             class="history-footer mt-1.5 flex min-h-8 min-w-0 items-center justify-between gap-2"
           >
-            <span class="text-xs text-accent-text"
-              >Audio file · {live.status}</span
-            >
+            <span class="text-xs text-accent-text">Audio file</span>
             <div class="flex items-center">
               {#if ttsEnabled && onListenLive && !live.working}
                 <TooltipButton

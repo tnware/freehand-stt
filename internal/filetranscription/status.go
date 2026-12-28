@@ -147,7 +147,13 @@ func (s *Service) CurrentFileTranscription() FileTranscriptionStatus {
 	if !filePhaseActive(s.fileStatus.Phase) {
 		s.fileStatus.DiarizationAvailable = available
 	}
-	return s.snapshotFileStatusLocked()
+	status := s.snapshotFileStatusLocked()
+	// Settings changes keep this current; before the first one, nothing has
+	// said yet what the selected model can do with a file.
+	if status.Phase == FileTranscriptionEmpty && s.settings != nil {
+		s.applyFileStreamingCapabilityLocked(&status, s.settings.Current())
+	}
+	return status
 }
 
 // PlaybackTranscript is an ordinary Go collaboration boundary. It keeps the

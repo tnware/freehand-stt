@@ -203,7 +203,7 @@ export function appReadiness(
         : view.busy
           ? view.activity
           : view.error || runtime.state === "error"
-            ? "Review the error before continuing."
+            ? view.error || runtime.error || "Review the error before continuing."
             : !view.installed
               ? "Set it up to continue."
               : !view.selected?.installed
@@ -228,14 +228,8 @@ export function appReadiness(
       status: "complete",
       blocking: false,
     };
-    allSteps[4] = {
-      id: "connection",
-      label: "Local model",
-      detail: runtime?.error || (view.busy ? view.activity : view.label),
-      status: view.ready ? "complete" : "attention",
-      blocking: !view.ready,
-      settingsSection: "local-runtime",
-    };
+    // The model above already says whether it is running.
+    allSteps.splice(4, 1);
   }
 
   const steps =

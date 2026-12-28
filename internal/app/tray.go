@@ -22,6 +22,7 @@ func (a *App) installTray(logger *slog.Logger) {
 		CancelFile:   a.files.CancelFileTranscription,
 		CopyVoice:    a.dictation.CopyPending,
 		CopyFile:     a.files.CopyFileTranscript,
+		Update:       a.updates.CheckForUpdates,
 		Quit:         a.wails.Quit,
 	}, logger)
 }

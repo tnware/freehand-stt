@@ -64,13 +64,13 @@ func TestRecorderInsertionDiagnosticDelivery(t *testing.T) {
 				want, _ = insertion.NoFieldMessage(p.captureErr)
 			case "validate":
 				p.validationErr = insertion.NewRejection(insertion.Validate, "focused_element_changed")
-				want = insertion.CopyRequiredMessage(p.validationErr)
+				want = insertion.CopyRequiredMessage(insertion.Unsent(p.validationErr))
 			case "send":
 				p.sendErr = insertion.NewRejection(insertion.Send, "modifiers_held")
 				want = insertion.CopyRequiredMessage(p.sendErr)
 			case "field-send":
 				p.sendErr = insertion.NewRejection(insertion.Send, "focused_element_changed")
-				want = "Focus moved away from the original target. Copy the transcript and paste it where you want it. Check the target for any text already inserted before pasting."
+				want = insertion.CopyRequiredMessage(p.sendErr)
 			default:
 				raw := errors.New("private AX app identity and field text")
 				if mode == "raw-capture" {
@@ -78,10 +78,9 @@ func TestRecorderInsertionDiagnosticDelivery(t *testing.T) {
 					want, _ = insertion.NoFieldMessage(raw)
 				} else if mode == "raw-validate" {
 					p.validationErr = raw
+					want = insertion.CopyRequiredMessage(insertion.Unsent(raw))
 				} else {
 					p.sendErr = raw
-				}
-				if mode != "raw-capture" {
 					want = insertion.CopyRequiredMessage(raw)
 				}
 			}

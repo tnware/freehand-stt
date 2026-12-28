@@ -36,7 +36,7 @@ export const statusMessage = (status: Status): string => {
     if (status.copyExpected) return status.attention ? (status.message ?? "") : "";
     return (
       status.message ||
-      "Copy the transcript and paste it where you want it. Check the target for any text already inserted before pasting."
+      "Copy the transcript and paste it where you want it. Some of it may already be there, so check before you paste."
     );
   }
   if (isFailure(status)) {

@@ -95,4 +95,9 @@ it("keeps a selected local installation as the setup destination", () => {
     kind: "settings",
     section: "local-runtime",
   });
+  expect(
+    readiness.steps.filter(
+      (step) => step.settingsSection === "local-runtime",
+    ),
+  ).toHaveLength(1);
 });
