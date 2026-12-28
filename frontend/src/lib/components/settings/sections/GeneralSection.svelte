@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { liveInsertionUnavailableReason } from "$lib/utils/liveInsertion";
+  import {
+    chooseTextDelivery,
+    holdDelaysTyping,
+    overlayShowsWords,
+    textDelivery,
+    typingWhileSpeakingBlocked,
+    type TextDelivery,
+  } from "$lib/utils/liveDictation";
+  import { shortcutText } from "$lib/utils/shortcuts";
   import PowerIcon from "@lucide/svelte/icons/power";
   import TextCursorInputIcon from "@lucide/svelte/icons/text-cursor-input";
   import PaletteIcon from "@lucide/svelte/icons/palette";
@@ -10,23 +18,18 @@
   import { Switch } from "$lib/components/ui/switch";
   import SettingRow from "$lib/components/settings/SettingRow.svelte";
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
-  import { AppearanceMode, InsertionMode, type Settings } from "$lib/state";
+  import { AppearanceMode, type Settings } from "$lib/state";
 
   let {
     settings = $bindable(),
     deliveryOnly = false,
   }: { settings: Settings; deliveryOnly?: boolean } = $props();
 
-  const liveInsertionReason = $derived(
-    liveInsertionUnavailableReason(settings),
-  );
+  const delivery = $derived(textDelivery(settings));
+  const blocked = $derived(typingWhileSpeakingBlocked(settings));
 
   const native = $derived(platformPresentation(settings.platform));
   const mica = $derived(native.supportsMica && settings.useMica);
-
-  let deliveryMode = $derived(
-    settings.autoInsert ? InsertionMode.DirectInput : InsertionMode.ManualCopy,
-  );
 
   const appearanceModes = $derived([
     {
@@ -49,11 +52,6 @@
   const chooseAppearanceMode = (value: string) => {
     const selected = appearanceModes.find((mode) => mode.value === value);
     if (selected && !mica) settings.appearanceMode = selected.value;
-  };
-
-  const chooseDeliveryMode = (value: string) => {
-    if (value === InsertionMode.DirectInput) settings.autoInsert = true;
-    if (value === InsertionMode.ManualCopy) settings.autoInsert = false;
   };
 </script>
 
@@ -160,47 +158,52 @@
 <SettingsCard title={deliveryOnly ? "" : "Text delivery"}>
   {#snippet icon()}<TextCursorInputIcon />{/snippet}
   <SettingRow
-    title="Finished dictation"
-    description={settings.autoInsert
-      ? "Types into the app you were using when recording started, and only if it is still focused. The clipboard is not touched."
-      : "Stays in Freehand until you choose Copy. Nothing is inserted or copied for you."}
+    title="When to type your words"
+    description={delivery === "speaking"
+      ? "Words are typed as you say them. Typing pauses while you are in another window. Cancel does not remove words already typed."
+      : delivery === "stopping"
+        ? "Types into the app you were using when recording started, and only if it is still focused. The clipboard is not touched."
+        : "Text stays in Freehand until you choose Copy. Nothing is typed or copied for you."}
   >
     <ToggleGroup.Root
       layout="segments"
-      class="grid-cols-2"
+      class="grid-cols-3"
       type="single"
       spacing={1}
       size="sm"
-      value={deliveryMode}
-      onValueChange={(value) => value && chooseDeliveryMode(value)}
+      value={delivery}
+      onValueChange={(value) =>
+        value && chooseTextDelivery(settings, value as TextDelivery)}
       aria-label="Transcript delivery mode"
     >
       <ToggleGroup.Item
-        id="delivery-direct-input"
-        value={InsertionMode.DirectInput}>Type into app</ToggleGroup.Item
+        id="delivery-speaking"
+        value="speaking"
+        disabled={!!blocked}
+        title={blocked || undefined}>As you speak</ToggleGroup.Item
       >
-      <ToggleGroup.Item
-        id="delivery-manual-copy"
-        value={InsertionMode.ManualCopy}>Copy myself</ToggleGroup.Item
+      <ToggleGroup.Item id="delivery-stopping" value="stopping"
+        >When I stop</ToggleGroup.Item
+      >
+      <ToggleGroup.Item id="delivery-copying" value="copying"
+        >Copy myself</ToggleGroup.Item
       >
     </ToggleGroup.Root>
   </SettingRow>
-  <SettingRow
-    controlID="live-insert"
-    title="Type words as you speak"
-    description={liveInsertionReason ||
-      "Types into the app without waiting for Stop. Pauses while you are in another window or holding a key such as Shift or Ctrl. Cancel does not remove typed text."}
-  >
-    {#snippet control()}
-      <Switch
-        id="live-insert"
-        bind:checked={
-          () => settings.liveInsert && !liveInsertionReason,
-          (value) => (settings.liveInsert = value)
-        }
-        disabled={!!liveInsertionReason}
-        aria-label="Type words as you speak"
-      />
-    {/snippet}
-  </SettingRow>
+  {#if delivery !== "speaking" && settings.voiceTranscription.realtime}
+    <p class="form-note">
+      Live dictation is on, so your words still show {overlayShowsWords(
+        settings,
+      )
+        ? "on the overlay and "
+        : ""}in Freehand while you speak. To see nothing until you stop, turn
+      off Live dictation on the Transcription page.
+    </p>
+  {/if}
+  {#if blocked || holdDelaysTyping(settings)}
+    <p class="form-note">
+      {blocked ||
+        `While you hold ${shortcutText(settings.holdShortcut ?? "", settings.platform)} to talk, words wait until you let go, because held keys would turn them into commands. To see them typed as you speak, start and stop with ${shortcutText(settings.toggleShortcut, settings.platform)} instead.`}
+    </p>
+  {/if}
 </SettingsCard>

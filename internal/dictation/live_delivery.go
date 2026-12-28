@@ -32,6 +32,7 @@ type liveDelivery struct {
 	final, posted       string
 	attempted, disabled bool
 	away                bool // paused because another window is focused
+	held                bool // words are waiting for held keys, such as a held shortcut
 	err                 error
 	notify              func(string)
 }
@@ -39,6 +40,7 @@ type liveDelivery struct {
 const (
 	liveTypingMessage = "Recording; typing as you speak"
 	livePausedMessage = "Recording; typing paused until you return to the original window"
+	liveHeldMessage   = "Recording; words are typed when you let go of the keys"
 	modifierPoll      = 20 * time.Millisecond
 	focusPoll         = 100 * time.Millisecond
 )
@@ -149,6 +151,8 @@ func (d *liveDelivery) report() {
 	message := liveTypingMessage
 	if d.away {
 		message = livePausedMessage
+	} else if d.held {
+		message = liveHeldMessage
 	}
 	if d.disabled {
 		message = "Recording; text will be typed after stopping"
@@ -188,7 +192,13 @@ func (d *liveDelivery) run() {
 		focused := d.focused()
 		d.mu.Lock()
 		want := d.want
-		if d.disabled || d.err != nil || want == d.posted || d.ctx.Err() != nil {
+		after := ""
+		if finishing {
+			after = separator(want)
+		}
+		// Only the space after the last word is left. Losing it is harmless.
+		onlySpace := want == d.posted
+		if d.disabled || d.err != nil || d.ctx.Err() != nil || onlySpace && (after == "" || !focused) {
 			d.mu.Unlock()
 			return
 		}
@@ -212,7 +222,7 @@ func (d *liveDelivery) run() {
 			}
 			return
 		}
-		suffix := want[len(d.posted):]
+		suffix := want[len(d.posted):] + after
 		// Adopt and reserve the attempt atomically with mailbox eligibility.
 		// BeginSession performs no native validation for a valid target.
 		if session == nil {
@@ -232,7 +242,7 @@ func (d *liveDelivery) run() {
 		err := session.Deliver(sendCtx, segment, suffix)
 		cancel()
 		d.mu.Lock()
-		if err != nil {
+		if err != nil && !onlySpace {
 			d.err = insertion.CopyRequired(err)
 			d.disabled = true
 		} else {
@@ -261,8 +271,9 @@ func (d *liveDelivery) run() {
 func (d *liveDelivery) waitUntilTypeable() {
 	for {
 		focused := d.focused()
-		d.setAway(!focused)
-		if focused && d.policy.ModifiersReleased() {
+		held := focused && !d.policy.ModifiersReleased()
+		d.setWaiting(!focused, held)
+		if focused && !held {
 			return
 		}
 		poll := modifierPoll
@@ -287,10 +298,10 @@ func (d *liveDelivery) focused() bool {
 	return !d.target.Valid() || d.policy.TargetFocused(d.target)
 }
 
-func (d *liveDelivery) setAway(away bool) {
+func (d *liveDelivery) setWaiting(away, held bool) {
 	d.mu.Lock()
-	changed := d.away != away
-	d.away = away
+	changed := d.away != away || d.held != held
+	d.away, d.held = away, held
 	d.mu.Unlock()
 	if changed {
 		d.report()

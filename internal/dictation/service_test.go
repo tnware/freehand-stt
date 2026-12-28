@@ -169,7 +169,7 @@ func TestStopRecordingReturnsAfterCaptureWhileCompletionContinues(t *testing.T) 
 
 	releaseOnce.Do(func() { close(releaseRequest) })
 	waitForServiceState(t, service, Idle)
-	if got := platform.insertion(); got != "managed transcript" {
+	if got := platform.insertion(); got != "managed transcript " {
 		t.Fatalf("inserted = %q", got)
 	}
 }
@@ -280,7 +280,7 @@ func TestDeliveredResultAvailableWithoutHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	status := waitForServiceState(t, service, Idle)
-	if status.Transcript != "Current result" || platform.insertion() != status.Transcript {
+	if status.Transcript != "Current result" || platform.insertion() != status.Transcript+" " {
 		t.Fatal("delivered text missing from current result")
 	}
 	if err := service.CopyCurrent(status.Generation); err != nil {

@@ -31,7 +31,7 @@
   label="Server type"
   hint={selected && !selected.available
     ? selected.description
-    : "Not sure? Generic works with most servers and providers."}
+    : "Not sure? Generic works with most servers, without live dictation."}
 >
   {#snippet control()}
     <Select.Root

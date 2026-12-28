@@ -22,12 +22,11 @@ For a manual Connection, choose **Nemotron 3.5 ASR streaming** beneath the model
 | ---------------------- | ------------------------------------------- | --------------------------------- |
 | Spoken language        | Automatic or one of 32 base-model locales   | Same language choices             |
 | Shared vocabulary      | Recognition phrases with a strength setting | Same vocabulary support           |
-| Realtime transcription | Voice can switch to live mode               | Live text in the results pane     |
-| Live overlay captions  | Not used                                    | Optional single-row caption strip |
+| Live dictation         | Voice can switch to live mode               | Words as you speak                |
 
 Selecting this profile shows the supported language list and vocabulary
-controls. In Voice, it also reveals **Realtime transcription** inside the
-Voice model options. Enabling it uses your selected connection and model;
+controls. In Voice, it also makes **Live dictation** available on the
+**Transcription** page. Enabling it uses your selected connection and model;
 turning it off restores completed recording and checkpoint behavior.
 Audio-file settings remain independent.
 
@@ -40,7 +39,7 @@ For a manually configured NeMo service:
 1. Follow the [NeMo-Speech.cpp setup guide](../../backends/nemo-speech/#connect-freehand) to add the server connection.
 2. Open **Transcription** in Voice transcription or Audio file, then select that connection and the loaded model ID.
 3. Select **Nemotron 3.5 ASR streaming** as the model profile, then choose automatic detection or your spoken language.
-4. For live dictation, enable **Realtime transcription**. Enable **Live overlay captions** for the caption strip; the main Overlay preference must also be on.
+4. For live dictation, turn on **Live dictation**. It types your words and shows them on the overlay as you speak.
 5. Choose **Save**.
 
 </Steps>

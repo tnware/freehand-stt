@@ -241,7 +241,7 @@ func (c *recorder) completeStopped(work *stoppedRecording) error {
 			e = insertion.ErrCopyRequired
 		}
 	} else {
-		e = c.policy.Deliver(ctx, target.target, text, deliveryMode)
+		e = c.policy.Deliver(ctx, target.target, text+separator(text), deliveryMode)
 	}
 	if errors.Is(e, insertion.ErrCopyRequired) && target.rejection != nil {
 		e = target.rejection

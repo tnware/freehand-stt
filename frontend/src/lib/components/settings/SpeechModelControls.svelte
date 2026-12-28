@@ -181,7 +181,7 @@
             }
           }
         />
-        {#if magpie && !voices?.languages?.length}<p
+        {#if magpie && profile.capabilities.voiceDiscovery && !voices?.languages?.length}<p
             class="text-xs leading-relaxed text-muted-foreground"
           >
             Japanese and Mandarin require optional server language support.

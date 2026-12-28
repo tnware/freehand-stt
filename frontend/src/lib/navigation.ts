@@ -156,22 +156,22 @@ export const sectionByID = (id: SettingsSectionID): SettingsSection =>
 export const SETTINGS_KEYWORDS: Record<SettingsSectionID, string> = {
   "local-runtime":
     "local model models runtime offline private windows macos nemo nemotron whisper parakeet llama cpp download install gpu cuda engine runtime realtime live speaker labels",
-  "voice-transcription": "realtime live language context prompt model profile",
+  "voice-transcription": "realtime live words while speaking typing streaming language context prompt model profile",
   server: "file upload speaker labels language context prompt streaming timeout",
   processing:
-    "post processing s1 mini instructions reasoning temperature timeout",
+    "filler words um punctuation grammar tidy rewrite post processing s1 mini instructions reasoning temperature timeout",
   speech:
     "tts model models voice preview speed language style instructions timeout",
   connections:
     "backend provider endpoint url api key authentication headers server",
   vocabulary: "names phrases terminology hotwords boosting",
-  shortcuts: "hotkey keyboard hold toggle cancel record",
+  shortcuts: "hotkey keyboard hold push to talk toggle cancel record",
   audio:
     "audio input device duration speech detection vad silence trim padding automatic stop segment split sensitivity",
   overlay:
-    "layout position size surface glass glow opacity visualizer motion animation preview",
+    "live words captions text while speaking layout position size surface glass glow opacity visualizer motion animation preview",
   general:
-    "startup login tray updates theme appearance colour color mode light dark system mica clipboard paste insert direct input manual copy live typing delivery",
+    "startup login tray updates theme appearance colour color mode light dark system mica clipboard paste insert direct input manual copy live words typing while speaking delivery",
   history: "retention recent transcripts clear delete memory",
 };
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { realtimeDeliverySummary } from "$lib/utils/liveInsertion";
-  import { Button } from "$lib/components/ui/button";
+  import { liveDictationBlocked, liveDictationPatch } from "$lib/utils/liveDictation";
+  import LiveDictationSummary from "../settings/LiveDictationSummary.svelte";
   import ModelSelectionSummary from "$lib/components/settings/ModelSelectionSummary.svelte";
   import NeMoTranscriptionControls from "../settings/NeMoTranscriptionControls.svelte";
   import SettingsCard from "../settings/SettingsCard.svelte";
@@ -14,6 +14,7 @@
   import { rememberedModels, voiceRealtime } from "$lib/utils/modelSettings";
   import { Purpose } from "$bindings/savedconnection";
   import type { Settings } from "$lib/state";
+  import type { QuickSettingsPatch } from "$lib/utils/settingsDraft";
   import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import ConnectionSelect from "$lib/components/settings/ConnectionSelect.svelte";
   import { Switch } from "$lib/components/ui/switch";
@@ -32,6 +33,7 @@
     sidebar = false,
     onOpenAdvanced,
     onOpenDelivery,
+    onOpenOverlay,
     onAddConnection,
     runtime,
     runtimeWorkBusy = false,
@@ -46,6 +48,7 @@
     sidebar?: boolean;
     onOpenAdvanced?: () => void;
     onOpenDelivery?: () => void;
+    onOpenOverlay?: () => void;
     onAddConnection: (purpose: Purpose) => void;
     runtime?: ManagedRuntimeState;
     runtimeWorkBusy?: boolean;
@@ -100,20 +103,27 @@
       language !== cfg.language
         ? `The previous language is unavailable. ${selected.languages?.find((l) => l.code === language)?.label ?? language} selected.`
         : "";
-    update({
-      language,
-      modelProfile: selected.id,
-      realtime: voiceRealtime(settings, selected.id, cfg.realtime),
-      transcriptionOptions: {
-        nemo: {
-          disablePunctuation: false,
-          normalize: false,
-          profanityFilter: false,
-          endpointingMilliseconds: 0,
+    const realtime = voiceRealtime(settings, selected.id, cfg.realtime);
+    const live =
+      realtime && !cfg.realtime ? liveDictationPatch(true) : undefined;
+    save({
+      ...live,
+      voiceTranscription: {
+        ...live?.voiceTranscription,
+        language,
+        modelProfile: selected.id,
+        realtime,
+        transcriptionOptions: {
+          nemo: {
+            disablePunctuation: false,
+            normalize: false,
+            profanityFilter: false,
+            endpointingMilliseconds: 0,
+          },
+          prompt: "",
+          temperatureOverride: false,
+          temperature: 0,
         },
-        prompt: "",
-        temperatureOverride: false,
-        temperature: 0,
       },
     });
   }
@@ -158,24 +168,24 @@
           "voice-transcription",
         );
   }
-  function update(patch: Partial<Settings["voiceTranscription"]>) {
+  function save(patch: QuickSettingsPatch) {
     if (busy) return;
     if (draft) {
-      if (patch.model !== undefined)
-        editor.chooseModel(Purpose.Voice, patch.model);
-      Object.assign(settings.voiceTranscription, patch);
-    } else
-      void editor.updateQuickSettings(
-        { voiceTranscription: patch },
-        "voice-transcription",
-      );
+      const { voiceTranscription, ...shared } = patch;
+      if (voiceTranscription?.model !== undefined)
+        editor.chooseModel(Purpose.Voice, voiceTranscription.model);
+      Object.assign(settings.voiceTranscription, voiceTranscription);
+      Object.assign(settings, shared);
+    } else void editor.updateQuickSettings(patch, "voice-transcription");
   }
+  const update = (patch: Partial<Settings["voiceTranscription"]>) =>
+    save({ voiceTranscription: patch });
   function test() {
     void editor.testAppliedConnection(Purpose.Voice);
   }
   function setRealtime(realtime: boolean) {
-    if (busy || (sidebar && realtime && !realtimeAvailable)) return;
-    update({ realtime });
+    if (busy || (realtime && !realtimeAvailable)) return;
+    save(liveDictationPatch(realtime));
   }
 </script>
 
@@ -313,15 +323,17 @@
     >
       {profileNotice}
     </p>{/if}
-  {#if sidebar ? realtimeAvailable || cfg.realtime : profile?.capabilities.realtime}
+  {#if !sidebar || realtimeAvailable || cfg.realtime}
     <div class="form-row" data-shape="inline">
       <div class="form-caption min-w-0">
         <label for={controlID("voice-realtime")} class="form-label"
-          >{sidebar ? "Live dictation" : "Realtime transcription"}</label
+          >Live dictation</label
         >
         {#if !sidebar}<p class="form-help">{liveOnly
-              ? "This model only transcribes while you speak."
-              : "Show words as you speak."}</p>{/if}
+              ? "Always on for this model."
+              : !cfg.realtime && !realtimeAvailable
+                ? liveDictationBlocked(settings)
+              : "See and type your words while you are still speaking."}</p>{/if}
       </div>
       <div class="form-control">
         <Switch
@@ -329,17 +341,26 @@
           bind:checked={() => cfg.realtime, setRealtime}
           disabled={busy ||
             (liveOnly && cfg.realtime) ||
-            (sidebar && !cfg.realtime && !realtimeAvailable) ||
+            (!cfg.realtime && !realtimeAvailable) ||
             (!managed && !cfg.realtime && (!connectionID || !cfg.model))}
         />
       </div>
+      {#if cfg.realtime && !sidebar}
+        <LiveDictationSummary
+          {settings}
+          disabled={busy}
+          onShowOnOverlay={() => update({ captions: true })}
+          {onOpenDelivery}
+          {onOpenOverlay}
+        />
+      {/if}
     </div>
   {/if}
   {#if cfg.realtime && cfg.modelProfile === ID.Qwen3ASR}
     <p class="form-note">
       {#if sidebar}Language is detected automatically in live dictation.
       {:else}Qwen realtime uses automatic language detection. Language, context,
-        vocabulary, and temperature hints apply only with realtime off.{/if}
+        vocabulary, and temperature hints apply only with live dictation off.{/if}
     </p>
   {/if}
   {#if (profile?.capabilities.languageHint || profile?.languages?.length) && (!cfg.realtime || profile?.realtimeLanguageHint)}
@@ -416,37 +437,13 @@
     {@render requestControls()}
   {/if}
   {#if cfg.realtime}
-    <div class="form-row" data-shape="inline">
-      <div class="form-caption min-w-0">
-        <label for={controlID("voice-captions")} class="form-label"
-          >Live overlay captions</label
-        >
-      </div>
-      <div class="form-control">
-        <Switch
-          id={controlID("voice-captions")}
-          checked={cfg.captions}
-          disabled={busy}
-          onCheckedChange={(captions) => update({ captions })}
-        />
-      </div>
-    </div>
     <p class="form-note">
-      Microphone audio streams while recording. {realtimeDeliverySummary(
-        settings,
-      )}
+      Microphone audio is sent while you record.
       {#if liveOnly}Silence trimming, checkpoints, automatic stop, and vocabulary
-        do not apply to this model.{:else}Changing previews are never typed.
-        Silence trimming, checkpoints, and automatic stop apply only with
-        realtime off.{/if}
+        do not apply to this model.{:else}Silence trimming, checkpoints, and
+        automatic stop apply only with live dictation off.{/if}
       {#if maxLiveMinutes}A recording stops after {maxLiveMinutes} minutes.{/if}
     </p>
-    {#if onOpenDelivery}<Button
-        variant="ghost"
-        size="sm"
-        class="self-start"
-        onclick={onOpenDelivery}>Text delivery and live typing</Button
-      >{/if}
   {/if}
 {/snippet}
 

@@ -188,6 +188,12 @@
     </SettingRow>
   </SettingsCard>
   <SettingsCard title="Silence">
+    {#if settings.voiceTranscription.realtime}
+      <p class="form-note">
+        Not used while live dictation is on. These apply when Freehand
+        transcribes after you stop.
+      </p>
+    {/if}
     <SettingRow
       controlID="vad-enabled"
       title="Voice activity detection"

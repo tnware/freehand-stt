@@ -6,7 +6,7 @@ description: Enable realtime microphone transcription and review words while you
 import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 Live transcription streams microphone audio to your selected server while you
-speak. Review the preview in Freehand or enable overlay captions. With
+speak. Your words show in Freehand and on the overlay. With
 Nemotron 3.5 on NeMo-Speech.cpp or Voxtral on llama.cpp, words can be
 [typed as you speak](#type-words-as-you-speak). Otherwise, stop recording to
 finalize the text, run optional cleanup, and deliver it while the original
@@ -29,10 +29,11 @@ explicit model profile; a compatible URL or model name alone does not enable liv
 <Steps>
 
 1. **Open Voice transcription → Transcription** and select the connection and loaded model.
-2. **Open Transcription** and select the model profile.
-3. **Enable Realtime transcription**, shown for a supported combination.
-4. **Optionally enable Live overlay captions.** The main **Overlay** preference
-   must also be on.
+2. **Select the model profile.** Local models set it for you.
+3. **Turn on Live dictation.** This one switch shows your words in Freehand and on
+   the overlay, and types them as you speak. If it is unavailable, the page says why.
+4. **Read the two lines under the switch.** They say what happens in your app and
+   on the overlay. **Change** opens the page for each.
 5. **Choose Save**, then focus the destination and start with your recording shortcut.
 
 </Steps>
@@ -43,30 +44,43 @@ Voice's **Vocabulary** page.
 
 ## Type words as you speak
 
-This option is **on for new installations**, and setting up a local Nemotron or Voxtral model
-turns it on together with Realtime transcription. Upgrading keeps your existing
-choice. To change it, open Voice's **Text delivery** page, choose **Type into
-app**, and set **Type words as you speak**. It requires
-Nemotron 3.5 on NeMo-Speech.cpp or Voxtral Mini Realtime on llama.cpp, Realtime
-transcription on, and transcript cleanup off. Save before starting a recording.
+Turning on **Live dictation** also turns this on, and so does setting up a local
+Nemotron or Voxtral model. Upgrading does not change your saved choices. Voice's
+**Text delivery** page has the three choices:
+
+| Choice | What happens |
+| --- | --- |
+| **As you speak** | Words are typed while you talk. Choosing this turns Live dictation on. |
+| **When I stop** | All the text is typed after you stop. |
+| **Copy myself** | Nothing is typed. The text waits in Freehand for you to copy. |
+
+**As you speak** needs Nemotron 3.5 on NeMo-Speech.cpp or Voxtral Mini Realtime on
+llama.cpp, with transcript cleanup off. Save before starting a recording.
 
 Words are typed as the model recognizes them, and closing punctuation follows when you
 stop. Freehand only adds text; it never deletes or rewrites what it typed. If the
 server changes words that are already typed, live typing stops and the final
-transcript is ready to copy.
+transcript is ready to copy. As with
+[all dictation](../using-freehand/#voice-dictation), a space follows the last word.
 
 Each insertion is checked against the original destination. If you switch away,
 typing pauses, recording continues, and the words catch up when you return. If you
 stop while you are elsewhere, the full transcript is ready to copy. Moving the
 cursor before you return changes where the remaining words go.
 
-Typing also pauses while you hold Shift, Ctrl, Alt, or the Windows or Command key,
-then catches up on release. With a hold-to-talk shortcut that uses those keys, text
-arrives when you let go.
 **Cancel cannot remove text that was already typed.**
 
-The choice stays saved when unavailable, with a reason shown beside the disabled
-control. With cleanup enabled, text waits until Stop and cleanup completes. vLLM
+### Hold to talk
+
+Typing waits while you hold Shift, Ctrl, Alt, or the Windows or Command key,
+because a held key would turn your words into commands. With **Hold to talk** on
+those keys, the overlay shows your words as you speak and they are typed when you
+let go. To see them typed as you speak, start and stop with the **Toggle recording**
+shortcut instead.
+
+### When it is unavailable
+
+The choice stays saved, and Freehand shows what is in the way. With cleanup enabled, text waits until Stop and cleanup completes. vLLM
 provides its authoritative final transcript after Stop, so its live previews are
 never typed. Your saved choice applies again when the selected mode supports it.
 
@@ -74,14 +88,14 @@ never typed. Your saved choice applies again when the selected mode supports it.
 
 | What you do | What happens |
 | --- | --- |
-| Speak | The preview can change; overlay captions show the newest words |
+| Speak | The preview can change; the overlay shows the newest words |
 | Stop or release hold-to-talk | Final text replaces the preview and can proceed to cleanup and delivery |
 | Cancel | The preview is discarded; any words already typed stay in the destination |
 | Lose the stream | Unfinished previews are discarded. With live typing enabled, words already typed stay in the destination and remain available to copy |
-| Turn realtime off for the next run | The same connection/model remain, with saved completed capture preferences |
+| Turn live dictation off for the next run | The same connection/model remain, with saved completed capture preferences |
 
 :::caution[Preview text is not a completed transcript]
-Unless **Type words as you speak** is on, only finalized text can be copied or
+Unless words are typed **As you speak**, only finalized text can be copied or
 inserted. Cleanup and optional history always use finalized text. Freehand does not replay captured audio after a connection failure.
 :::
 

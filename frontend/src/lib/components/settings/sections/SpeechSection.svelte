@@ -11,12 +11,11 @@
   import { Switch } from "$lib/components/ui/switch";
   import { Button } from "$lib/components/ui/button";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
-  import DownloadIcon from "@lucide/svelte/icons/download";
   import SquareIcon from "@lucide/svelte/icons/square";
-  import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import Volume2Icon from "@lucide/svelte/icons/volume-2";
   import {
     TTSPhase,
+    TTSSource,
     type Settings,
     type ConnectionResult,
     type TTSStatus,
@@ -43,7 +42,6 @@
     onDiscoverVoices,
     onPreview,
     onStop,
-    onSave,
     onClear,
   }: {
     settings: Settings;
@@ -66,15 +64,21 @@
     onDiscoverVoices: () => void;
     onPreview: () => void;
     onStop: () => void;
-    onSave: () => void;
     onClear: () => void;
   } = $props();
   const speech = $derived(settings.textToSpeech);
-  const active = $derived(
-    status.phase === TTSPhase.Generating ||
-      status.phase === TTSPhase.Playing ||
-      status.phase === TTSPhase.Paused,
+  const previewing = $derived(
+    status.source === TTSSource.SourcePreview &&
+      [TTSPhase.Generating, TTSPhase.Playing, TTSPhase.Paused].includes(
+        status.phase,
+      ),
   );
+  /** A preview of the old choice must not play as if it were the new one. */
+  function forgetPreview() {
+    if (previewing) onStop();
+    else if (status.source === TTSSource.SourcePreview && status.canClear)
+      onClear();
+  }
   $effect(() => {
     if (settings.textToSpeech.enabled && settings.textToSpeech.speed === 0)
       settings.textToSpeech.speed = 1;
@@ -111,55 +115,40 @@
       {onDiscoverVoices}
       onOptions={(options) => {
         settings.textToSpeech.options = options;
+        forgetPreview();
         return true;
       }}
       onVoice={(voice) => {
         settings.textToSpeech.voice = voice;
+        forgetPreview();
         return true;
       }}
       onSpeed={(speed) => {
         settings.textToSpeech.speed = speed;
+        forgetPreview();
         return true;
       }}
     >
       {#snippet voiceActions()}
-        {#if status.canSave}
-          <Button variant="outline" size="sm" onclick={onSave}
-            ><DownloadIcon data-icon="inline-start" />Save</Button
-          >
-        {/if}
-        {#if active}
-          <Button variant="secondary" size="sm" onclick={onStop}
-            ><SquareIcon data-icon="inline-start" />Stop</Button
-          >
-        {:else if status.canClear}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Clear generated speech from memory"
-            onclick={onClear}><Trash2Icon /></Button
-          >
-          <Button
-            size="sm"
-            disabled={busy || !canPreview || !settings.textToSpeech.enabled}
-            title="Preview your current edits without saving them"
-            onclick={onPreview}
-            ><Volume2Icon data-icon="inline-start" />Preview again</Button
-          >
-        {:else}
-          <Button
-            size="sm"
-            disabled={busy || !canPreview || !settings.textToSpeech.enabled}
-            title="Preview your current edits without saving them"
-            onclick={onPreview}
-          >
-            {#if busy}<LoaderCircleIcon
-                data-icon="inline-start"
-                class="animate-spin"
-              />{:else}<Volume2Icon data-icon="inline-start" />{/if}
-            Preview
-          </Button>
-        {/if}
+        <!-- One button of one width: the picker beside it never moves. Saving
+             and clearing the audio stay with the playback bar. -->
+        <Button
+          variant="outline"
+          size="sm"
+          class="w-24 shrink-0"
+          disabled={!previewing &&
+            (busy || !canPreview || !settings.textToSpeech.enabled)}
+          title={previewing ? undefined : "Hear this voice before saving it"}
+          onclick={previewing ? onStop : onPreview}
+        >
+          {#if status.phase === TTSPhase.Generating && previewing}<LoaderCircleIcon
+              data-icon="inline-start"
+              class="animate-spin motion-reduce:animate-none"
+            />{:else if previewing}<SquareIcon
+              data-icon="inline-start"
+            />{:else}<Volume2Icon data-icon="inline-start" />{/if}
+          {previewing ? "Stop" : "Preview"}
+        </Button>
       {/snippet}
       {#snippet modelDetails()}
         <ModelProfilePicker
@@ -170,7 +159,13 @@
             settings.textToSpeech.modelProfile = id;
             settings.textToSpeech.options = { language: "", instructions: "" };
             if (id === ID.Qwen3TTS) settings.textToSpeech.voice = "ryan";
-            if (id === ID.MagpieTTS) settings.textToSpeech.voice = "default";
+            if (
+              id === ID.MagpieTTS &&
+              !settings.modelProfiles.speech
+                ?.find((p) => p.id === id)
+                ?.voices?.includes(settings.textToSpeech.voice)
+            )
+              settings.textToSpeech.voice = "default";
           }}
         />
       {/snippet}

@@ -112,10 +112,10 @@ test("managed Voice keeps runtime actions in the chooser and live mode in full c
   await expect(chooser).toBeHidden();
   const inspector = page.locator('[data-pane="configuration"]');
   await expect(
-    inspector.getByRole("switch", { name: "Realtime transcription" }),
+    inspector.getByRole("switch", { name: "Live dictation" }),
   ).toBeChecked();
   await expect(
-    inspector.getByRole("switch", { name: "Live overlay captions" }),
+    inspector.getByLabel("What live dictation does"),
   ).toBeVisible();
   await expect(
     inspector.getByText("Spoken language", { exact: true }),

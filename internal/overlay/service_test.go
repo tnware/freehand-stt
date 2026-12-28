@@ -167,6 +167,16 @@ func TestPreviewUsesDraftPreferencesAndRealDictationPreemptsIt(t *testing.T) {
 	if !preview.Preview || preview.Kind != nativeoverlay.OverlayRecordingSpeech || preview.Shortcut == "" {
 		t.Fatalf("initial preview = %#v", preview)
 	}
+	if preview.CaptionEnabled {
+		t.Fatal("preview promised words without live dictation")
+	}
+	request.Words = true
+	if err := service.StartPreview(request); err != nil {
+		t.Fatal(err)
+	}
+	if live := fake.updates[len(fake.updates)-1]; !live.CaptionEnabled || live.Caption == "" {
+		t.Fatalf("live preview = %#v", live)
+	}
 
 	ApplyStatus(service, dictation.Status{State: dictation.Recording, Generation: 8, StartedAt: time.Now()})
 	service.mu.Lock()

@@ -3,7 +3,32 @@ package dictation
 import (
 	"context"
 	"errors"
+	"unicode"
+	"unicode/utf8"
 )
+
+// unspaced scripts are written without spaces between sentences.
+var unspaced = []*unicode.RangeTable{unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar}
+
+// separator returns what to type after text so the next dictation does not run
+// into it. It follows the text because the next target may be an empty field,
+// and it never becomes part of the transcript, history or a copy.
+func separator(text string) string {
+	if last, _ := utf8.DecodeLastRuneInString(text); text == "" || unicode.IsSpace(last) {
+		return ""
+	}
+	for text != "" {
+		r, size := utf8.DecodeLastRuneInString(text)
+		if unicode.In(r, unspaced...) {
+			return ""
+		}
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			break
+		}
+		text = text[:len(text)-size]
+	}
+	return " "
+}
 
 func (c *recorder) copyPending() error {
 	c.mu.Lock()

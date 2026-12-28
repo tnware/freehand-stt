@@ -1,3 +1,4 @@
+import { liveDictationPatch } from "$lib/utils/liveDictation";
 import { Action, Purpose } from "$bindings/savedconnection";
 import type {
   BinaryOptions,
@@ -330,10 +331,7 @@ export class LocalSetup {
       model?.realtime &&
       !this.editor.applied?.voiceTranscription.realtime
     )
-      await this.#update(
-        { liveInsert: true, voiceTranscription: { realtime: true } },
-        "voice-transcription",
-      );
+      await this.#update(liveDictationPatch(true), "voice-transcription");
     if (
       main === Purpose.Cleanup &&
       !this.editor.applied?.postProcessing.enabled

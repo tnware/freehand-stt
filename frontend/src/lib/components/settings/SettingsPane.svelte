@@ -74,6 +74,9 @@
       },
       toggleShortcut: settings.toggleShortcut,
       holdShortcut: settings.holdShortcut,
+      words:
+        settings.voiceTranscription.realtime &&
+        settings.voiceTranscription.captions,
     }).catch((cause) => {
       if (current !== revision) return;
       overlayPreviewing = false;

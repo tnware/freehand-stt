@@ -130,6 +130,9 @@
           class={pickerControl}
           aria-describedby={`${id}-help`}
           placeholder="Search languages…"
+          onclick={() => {
+            if (!disabled) open = true;
+          }}
           oninput={(event) => {
             query = event.currentTarget.value;
             open = true;

@@ -197,7 +197,9 @@
         </Select.Content>
       </Select.Root>
       {#if setup.profile === ID.Generic}<p class="content-meta">
-          Works with most servers and online providers.
+          Works with most servers and online providers{purpose === Purpose.Voice
+            ? ", but not for live dictation."
+            : "."}
         </p>{/if}
     </div>
   {:else}

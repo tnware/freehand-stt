@@ -310,14 +310,10 @@
 
   // Keep the active job visible. A hotkey can start voice capture while the
   // file tab is selected, so the UI must follow the work rather than hide it.
+  // Speech needs no such pull: its playback bar follows the user to every page.
   $effect(() => {
     if (voiceActive) inputMode = "voice";
     else if (fileWorking) inputMode = "file";
-    else if (
-      ttsWorking &&
-      session.speech.status.source === TTSSource.SourceCompose
-    )
-      inputMode = "tts";
   });
 
   const messages = $derived.by(() => {
@@ -618,6 +614,9 @@
                     "transcribing"}
                   liveFinal={session.dictation.status.liveFinal ?? ""}
                   livePartial={session.dictation.status.livePartial ?? ""}
+                  liveNote={session.dictation.status.liveTyping
+                    ? session.dictation.status.message
+                    : ""}
                   message={inputMode === "voice"
                     ? isFailure(session.dictation.status)
                       ? ""

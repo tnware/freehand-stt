@@ -125,6 +125,20 @@
       {/snippet}
     </SettingRow>
     <SettingRow
+      controlID="overlay-words"
+      title="Show words while you speak"
+      description="With live dictation on, the overlay becomes one line with your newest words."
+    >
+      {#snippet control()}
+        <Switch
+          id="overlay-words"
+          bind:checked={settings.voiceTranscription.captions}
+          disabled={!settings.overlayEnabled}
+          aria-label="Show words while you speak"
+        />
+      {/snippet}
+    </SettingRow>
+    <SettingRow
       title="Layout"
       description="Choose how much status detail to show."
     >
