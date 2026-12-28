@@ -10,6 +10,9 @@ import (
 	"github.com/tnware/freehand-stt/internal/config"
 	"github.com/tnware/freehand-stt/internal/credential"
 	"github.com/tnware/freehand-stt/internal/savedconnection"
+	"go.tnw.sh/freehand/inference"
+	"go.tnw.sh/freehand/local"
+	"go.tnw.sh/freehand/managedruntime"
 	"go.tnw.sh/freehand/modelprofile"
 )
 
@@ -56,6 +59,23 @@ func RequestProfiles(service *Service) FileProfileSource {
 type TextToSpeechProfile struct {
 	Settings   config.TextToSpeechSettings
 	Credential string
+	managed    *managedruntime.ResolvedEndpoint
+}
+
+// SpeechRequest keeps the selected voice in settings. The library translates
+// it only for the installation captured when the user requested playback.
+func (p TextToSpeechProfile) SpeechRequest(text string) (inference.SpeechRequest, error) {
+	s := p.Settings
+	req := inference.SpeechRequest{Input: text, Voice: s.Voice, Speed: s.Speed, Options: s.Options}
+	if s.ManagedInstanceID != "" {
+		if p.managed == nil || p.managed.InstanceID != s.ManagedInstanceID {
+			return inference.SpeechRequest{}, ErrManagedUnavailable
+		}
+		return local.SpeechRequestFor(*p.managed, req)
+	}
+	req.Endpoint = inference.Endpoint{BaseURL: s.BaseURL, AllowInsecureHTTP: s.AllowInsecureHTTP, APIKey: p.Credential}
+	req.Model, req.ModelProfile, req.CompatibilityProfile = s.Model, s.ModelProfile, s.CompatibilityProfile
+	return req, nil
 }
 
 // TextToSpeechPreview contains only non-secret, request-level draft options.
@@ -231,8 +251,9 @@ func (s *Service) captureTextToSpeechProfile(draft *TextToSpeechPreview) (TextTo
 		return TextToSpeechProfile{}, err
 	}
 	profile.Settings = resolved.TextToSpeech
-	// Only this request uses it; settings keep the name the user chose.
-	profile.Settings.Voice = endpoint.Voice(profile.Settings.Voice)
+	if profile.Settings.ManagedInstanceID != "" {
+		profile.managed = &endpoint
+	}
 	if draft != nil || profile.Settings.ManagedInstanceID != "" {
 		if err := config.ValidateTextToSpeech(profile.Settings, true); err != nil {
 			return TextToSpeechProfile{}, err

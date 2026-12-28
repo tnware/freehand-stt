@@ -18,7 +18,7 @@ func TestCombinedNeMoCapturesRoleSpecificEndpoint(t *testing.T) {
 		s.cfg = savedconnection.Apply(s.cfg, purpose, savedconnection.Details{ManagedInstanceID: i.ID})
 	}
 	s.cfg.TextToSpeech.Enabled = true
-	s.cfg.TextToSpeech.Voice = "default"
+	s.cfg.TextToSpeech.Voice = "John"
 	s.cfg.TextToSpeech.Options.Language = "fr-FR"
 	s.ttsKeys = keys
 	keys.getErr = errors.New("manual credential unavailable")
@@ -37,6 +37,14 @@ func TestCombinedNeMoCapturesRoleSpecificEndpoint(t *testing.T) {
 	}
 	if speech.Settings.Model != "loaded-magpie-tts" || voice.Settings.Model != "loaded-nemotron-3.5" || speech.Settings.BaseURL != voice.Settings.BaseURL || speech.Credential != "" || voice.STTCredential != "" {
 		t.Fatal("combined runtime mixed task identities or manual credentials")
+	}
+	request, err := speech.SpeechRequest("fixture")
+	if err != nil || request.Model != speech.Settings.Model || request.Voice != "John" || request.Options.Language != "fr-FR" ||
+		request.Endpoint.BaseURL != speech.Settings.BaseURL || request.Endpoint.APIKey != "" || !request.Endpoint.AllowInsecureHTTP {
+		t.Fatal("managed playback lost its captured endpoint or options", err)
+	}
+	if speech.Settings.Voice != "John" || s.current().TextToSpeech.Voice != "John" {
+		t.Fatal("playback changed the selected voice")
 	}
 	if s.current().TextToSpeech.BaseURL != "" || s.current().TextToSpeech.Model != "magpie-tts" {
 		t.Fatal("request capture persisted the live endpoint")
