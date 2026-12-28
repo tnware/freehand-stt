@@ -4,6 +4,7 @@ import type {
   ProviderID,
   Instance,
   InstanceStatus,
+  Operation as RuntimeOperation,
   ProviderDescriptor,
 } from "$bindings/managedruntime";
 import type * as Manager from "$bindings/managedruntime/manager";
@@ -39,6 +40,14 @@ export type ManagedRuntimeService = {
 type Operation =
   "Install" | "Remove" | "Start" | "Stop" | "Restart" | "RefreshCatalog";
 
+// A binding response, status event and inventory read can arrive in any
+// order. Operation IDs increase across workers for the life of the process.
+function newerOperation(a: RuntimeOperation, b: RuntimeOperation) {
+  if (!a?.id || !b?.id) return false;
+  if (a.id !== b.id) return a.id > b.id;
+  return a.outcome !== "running" && b.outcome === "running";
+}
+
 export class ManagedRuntimeState {
   instances = $state<InstanceStatus[]>([]);
   providers = $state<ProviderDescriptor[]>([]);
@@ -47,6 +56,8 @@ export class ManagedRuntimeState {
   #pending = $state<Record<string, string>>({});
   #errors = $state<Record<string, string>>({});
   #retries = $state<Record<string, (() => Promise<boolean>) | undefined>>({});
+  // Cancellation may replace a binding call before its result arrives.
+  #attempts = new Map<string, symbol>();
   #revision = 0;
   #events = new Map<string, number>();
   #deleted = new Set<string>();
@@ -100,12 +111,23 @@ export class ManagedRuntimeState {
     this.#errors[id] = "";
     this.#retries[id] = undefined;
   }
+  #canReinspect(id: string) {
+    const status = this.statusFor(id)?.status;
+    return (
+      !!status?.supported &&
+      !status.backend &&
+      status.operation?.outcome === "failed" &&
+      ["startup", "catalog"].includes(status.operation.kind)
+    );
+  }
   canRetry(id: string) {
-    return !!this.#retries[id];
+    return this.#canReinspect(id) || !!this.#retries[id];
   }
   applyStatus(row: InstanceStatus) {
     const id = row.instance.id;
     if (this.#disposed || !id || this.#deleted.has(id)) return;
+    const seen = this.statusFor(id)?.status.operation;
+    if (seen && newerOperation(seen, row.status.operation)) return;
     this.#events.set(id, ++this.#revision);
     this.instances = [
       ...this.instances.filter((item) => item.instance.id !== id),
@@ -129,10 +151,13 @@ export class ManagedRuntimeState {
         const id = row.instance.id,
           current = this.statusFor(id);
         this.#deleted.delete(id);
-        return current &&
-          ((this.#events.get(id) ?? 0) > revision || (target && target !== id))
-          ? current
-          : row;
+        if (!current) return row;
+        if (target && target !== id) return current;
+        if (newerOperation(row.status.operation, current.status.operation))
+          return row;
+        if (newerOperation(current.status.operation, row.status.operation))
+          return current;
+        return (this.#events.get(id) ?? 0) > revision ? current : row;
       });
       for (const current of this.instances) {
         const id = current.instance.id;
@@ -159,7 +184,7 @@ export class ManagedRuntimeState {
   async #perform(
     id: string,
     label: string,
-    action: () => Promise<void>,
+    action: () => Promise<void | RuntimeOperation>,
     inventory = false,
     cancel = false,
   ): Promise<boolean> {
@@ -176,6 +201,9 @@ export class ManagedRuntimeState {
       return false;
     }
     if (!inventory && !this.statusFor(id)?.status.supported) return false;
+    const attempt = Symbol();
+    this.#attempts.set(id, attempt);
+    const current = () => !this.#disposed && this.#attempts.get(id) === attempt;
     this.#pending[id] = label;
     this.#errors[id] = "";
     // Destructive retries require a fresh UI confirmation instead of an opaque retry.
@@ -184,12 +212,22 @@ export class ManagedRuntimeState {
     );
     this.#retries[id] = undefined;
     try {
-      await action();
-      if (this.#disposed) return false;
+      const result = await action();
+      if (!current()) return false;
       if (inventory) await this.preferencesChanged();
-      return await this.load(inventory ? undefined : id);
+      const refreshed = await this.load(inventory ? undefined : id);
+      if (!current()) return false;
+      if (result && result.outcome !== "succeeded") {
+        this.#errors[id] =
+          result.error ||
+          (result.outcome === "cancelled"
+            ? "Operation cancelled."
+            : "The runtime operation did not finish. Try again.");
+        return false;
+      }
+      return refreshed;
     } catch {
-      if (!this.#disposed) {
+      if (current()) {
         this.#errors[id] =
           label === "Delete instance"
             ? "Could not delete it. Choose another server where it is used, let running work finish, then try again."
@@ -203,8 +241,10 @@ export class ManagedRuntimeState {
       }
       return false;
     } finally {
-      if (!this.#disposed && this.#pending[id] === label)
+      if (current()) {
         this.#pending[id] = "";
+        this.#attempts.delete(id);
+      }
       this.#wake();
     }
   }
@@ -288,6 +328,9 @@ export class ManagedRuntimeState {
     );
   }
   retry(id: string) {
+    // A second owner can block inspection before any backend is known.
+    // Retry ownership and inspection only, never an install or model start.
+    if (this.#canReinspect(id)) return this.run(id, "RefreshCatalog");
     return this.#retries[id]?.() ?? Promise.resolve(false);
   }
   dispose() {

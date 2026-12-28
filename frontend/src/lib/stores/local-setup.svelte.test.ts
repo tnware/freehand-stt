@@ -4,6 +4,7 @@ import {
   ProviderID,
   type InstanceStatus,
   type Model,
+  type Operation,
   type ProviderDescriptor,
 } from "$bindings/managedruntime";
 import { ID as CompatibilityID, Role } from "$bindings/compatibility";
@@ -105,30 +106,56 @@ function computer(failing = "", engine = provider) {
   const calls: string[] = [];
   let row: InstanceStatus | undefined;
   let operation = 0;
-  let held = "";
+  let held: { kind: string; started: () => void } | undefined;
   let leftover = false;
+  let refreshAfterDownload = false;
   const publish = () => state.applyStatus(structuredClone(row!));
-  function work(kind: string, finish: () => void) {
+  let cancelWork: (() => void) | undefined;
+  function work(kind: string, finish: () => void, model = "") {
+    const done = Promise.withResolvers<Operation>();
     calls.push(kind);
     const status = row!.status;
     status.phase = kind;
     status.operation = {
       id: ++operation,
       kind,
-      model: "",
+      model,
       outcome: "running",
       error: "",
     };
-    if (held === kind) return;
-    setTimeout(() => {
+    const accepted = status.operation;
+    cancelWork = () => {
       status.phase = "";
-      if (status.operation.outcome !== "running") return;
+      accepted.outcome = "cancelled";
+      publish();
+      done.resolve({ ...accepted });
+    };
+    publish();
+    if (held?.kind === kind) {
+      held.started();
+      held = undefined;
+      return done.promise;
+    }
+    setTimeout(() => {
+      if (accepted.outcome !== "running") return;
+      status.phase = "";
       const failed = failing === kind;
       status.operation.outcome = failed ? "failed" : "succeeded";
       status.operation.error = failed ? `${kind} failed` : "";
       if (!failed) finish();
+      if (kind === "download" && refreshAfterDownload) {
+        status.operation = {
+          id: ++operation,
+          kind: "catalog",
+          model: "",
+          outcome: "succeeded",
+          error: "",
+        };
+      }
       publish();
+      done.resolve({ ...accepted });
     });
+    return done.promise;
   }
   const service: ManagedRuntimeService = {
     GetProviders: async () => [engine],
@@ -178,19 +205,28 @@ function computer(failing = "", engine = provider) {
         row!.status.state = "installed";
         row!.status.updateAvailable = false;
       }),
-    Install: async () => {},
-    DownloadModel: async ({ model }) =>
-      work("download", () => {
-        const entry = row!.status.models!.find((entry) => entry.id === model)!;
-        entry.installed = true;
-        entry.updateAvailable = false;
+    Install: async () =>
+      work("install", () => {
+        row!.status.state = "installed";
       }),
-    Start: async () => work("start", () => (row!.status.state = "running")),
-    Stop: async () => work("stop", () => (row!.status.state = "stopped")),
+    DownloadModel: async ({ model }) =>
+      work(
+        "download",
+        () => {
+          const entry = row!.status.models!.find(
+            (entry) => entry.id === model,
+          )!;
+          entry.installed = true;
+          entry.updateAvailable = false;
+        },
+        model,
+      ),
+    Start: async () =>
+      void work("start", () => (row!.status.state = "running")),
+    Stop: async () => void work("stop", () => (row!.status.state = "stopped")),
     Cancel: async () => {
       calls.push("cancel");
-      row!.status.phase = "";
-      row!.status.operation.outcome = "cancelled";
+      cancelWork?.();
     },
     Restart: async () => {},
     Remove: async () => {},
@@ -202,6 +238,7 @@ function computer(failing = "", engine = provider) {
   return {
     state,
     calls,
+    refreshAfterDownload: () => (refreshAfterDownload = true),
     fail: (kind: string) => (failing = kind),
     /** Freehand now ships a newer engine, and newer files for these models. */
     release: (...models: string[]) => {
@@ -213,7 +250,11 @@ function computer(failing = "", engine = provider) {
     /** An earlier entry was deleted, but its engine and base model remain. */
     leaveFiles: () => (leftover = true),
     /** Leaves this step running until it is cancelled. */
-    hold: (kind: string) => (held = kind),
+    hold: (kind: string) => {
+      const started = Promise.withResolvers<void>();
+      held = { kind, started: started.resolve };
+      return started.promise;
+    },
   };
 }
 
@@ -249,7 +290,8 @@ async function prepare(
   selected: Record<string, string> = {},
   failing = "",
 ) {
-  const { state, calls, fail, hold, release, leaveFiles } = computer(failing);
+  const app = computer(failing);
+  const { state } = app;
   await state.load();
   const editor = workflows(selected);
   const setup = new LocalSetup(state, editor);
@@ -261,7 +303,7 @@ async function prepare(
       setup.optionsFor(provider),
       { task: "voice" },
     );
-  return { state, calls, editor, setup, plan, fail, hold, release, leaveFiles };
+  return { ...app, editor, setup, plan };
 }
 
 describe("one-click local setup", () => {
@@ -334,6 +376,16 @@ describe("one-click local setup", () => {
     expect(calls).toEqual(["start"]);
   });
 
+  it("stops after a failed download even if a later catalog refresh succeeded", async () => {
+    const app = await prepare("base", {}, "download");
+    app.refreshAfterDownload();
+    expect(await app.setup.run(app.plan())).toBe(false);
+    expect(app.state.instances[0].status.operation.kind).toBe("catalog");
+    expect(app.calls).not.toContain("start");
+    expect(app.editor.changeConnection).not.toHaveBeenCalled();
+    expect(app.setup.error).not.toBe("");
+  });
+
   it("replaces a running model by stopping first", async () => {
     const { state, calls, setup, plan } = await prepare();
     await setup.run(plan());
@@ -355,7 +407,7 @@ describe("one-click local setup", () => {
       await setup.run(plan());
       calls.length = 0;
       if (ending === "fails") fail("download");
-      else hold("download");
+      const started = ending === "fails" ? null : hold("download");
       const running = setup.run(
         localSetupPlan(
           { provider, model: provider.models![1] },
@@ -363,8 +415,8 @@ describe("one-click local setup", () => {
           null,
         ),
       );
-      if (ending !== "fails") {
-        await vi.waitFor(() => expect(calls).toContain("download"));
+      if (started) {
+        await started;
         await setup.cancel();
       }
       expect(await running).toBe(false);
@@ -381,19 +433,22 @@ describe("one-click local setup", () => {
     },
   );
 
-  it("cancels the running step and selects nothing afterwards", async () => {
-    const { calls, editor, setup, plan } = await prepare();
-    const running = setup.run(plan());
-    // Act while the install is still under way.
-    for (let turn = 0; turn < 1000 && !calls.includes("install"); turn++)
-      await Promise.resolve();
-    expect(calls).toContain("install");
-    await setup.cancel();
-    expect(await running).toBe(false);
-    expect(calls).not.toContain("download");
-    expect(editor.changeConnection).not.toHaveBeenCalled();
-    expect(setup.phase).toBe("idle");
-  });
+  it.each(["setup", "home"])(
+    "cancels the running install from %s and selects nothing afterwards",
+    async (origin) => {
+      const { state, calls, editor, setup, plan, hold } = await prepare();
+      const started = hold("install");
+      const running = setup.run(plan());
+      await started;
+      if (origin === "setup") await setup.cancel();
+      else await state.cancel(setup.instanceID);
+      expect(await running).toBe(false);
+      expect(calls).not.toContain("download");
+      expect(editor.changeConnection).not.toHaveBeenCalled();
+      expect(setup.phase).toBe(origin === "setup" ? "idle" : "failed");
+      expect(state.isBusy(provider.id)).toBe(false);
+    },
+  );
 });
 
 describe("optional speaker labels", () => {
@@ -554,9 +609,9 @@ describe("optional speaker labels", () => {
         fail("download");
         expect(await setup.run(plan(preferred))).toBe(false);
       } else {
-        hold("download");
+        const started = hold("download");
         const running = setup.run(plan(preferred));
-        await vi.waitFor(() => expect(calls).toContain("download"));
+        await started;
         await setup.cancel();
         expect(await running).toBe(false);
       }
@@ -725,7 +780,11 @@ describe("local model choices", () => {
   });
 
   it("leads with the model already set up, and keeps how it starts", () => {
-    const own = { ...provider.models![0], id: "own-choice", recommended: false };
+    const own = {
+      ...provider.models![0],
+      id: "own-choice",
+      recommended: false,
+    };
     const extended = { ...provider, models: [...provider.models!, own] };
     const rowFor = (model: string) =>
       ({

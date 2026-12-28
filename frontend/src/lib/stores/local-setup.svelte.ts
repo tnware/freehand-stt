@@ -176,6 +176,24 @@ export class LocalSetup {
   async #step(plan: LocalSetupPlan, step: LocalSetupStep, run: number) {
     const id = plan.instance?.instance.id ?? plan.provider.id;
     if (run !== this.#run) throw new SetupStopped();
+    // Provisioning waits for its own operation in Go. A later catalog
+    // refresh must never substitute its result for the requested download.
+    const provision = async (result: Promise<boolean>) => {
+      const succeeded = await result;
+      if (run !== this.#run || this.#disposed) throw new SetupStopped();
+      if (succeeded) return;
+      // Cancel can also come from the Home controls. Let it settle before
+      // restoring the previous selection or reporting the failure.
+      const row = await this.runtime.settled(id);
+      if (run !== this.#run || this.#disposed) throw new SetupStopped();
+      throw new SetupStopped(
+        this.runtime.errorFor(id) ||
+          this.runtime.error ||
+          (row?.status.operation?.outcome === "cancelled"
+            ? "Setup was cancelled."
+            : "The local engine could not finish this step. Try again."),
+      );
+    };
     const operate = async (action: () => Promise<boolean>) => {
       const previous = this.runtime.statusFor(id)?.status.operation?.id ?? 0;
       const accepted = await action();
@@ -202,10 +220,13 @@ export class LocalSetup {
       await this.#releaseFiles(plan, id);
       await this.#saveSelection(plan, id, operate);
       // Files can outlive a deleted entry, and then start on their own.
-      if (!plan.instance && this.runtime.statusFor(id)?.status.state === "running")
+      if (
+        !plan.instance &&
+        this.runtime.statusFor(id)?.status.state === "running"
+      )
         await operate(() => this.runtime.run(id, "Stop"));
       if (plan.installEngine && !this.#engineOnDisk(plan, id))
-        await operate(() =>
+        await provision(
           plan.backend
             ? this.runtime.installBackend(id, plan.backend)
             : this.runtime.run(id, "Install"),
@@ -215,7 +236,7 @@ export class LocalSetup {
         .statusFor(id)
         ?.status.models?.find((model) => model.id === step.model);
       if (!plan.instance && found?.installed && !found.updateAvailable) return;
-      await operate(() => this.runtime.downloadModel(id, step.model!));
+      await provision(this.runtime.downloadModel(id, step.model!));
     } else if (step.id === "start") {
       const row = await operate(() => this.runtime.run(id, "Start"));
       if (row?.status.state !== "running")
@@ -245,7 +266,9 @@ export class LocalSetup {
 
   /** Audio files cannot follow this engine to a dictation-only model. */
   async #releaseFiles(plan: LocalSetupPlan, id: string) {
-    const model = plan.provider.models?.find((entry) => entry.id === plan.model);
+    const model = plan.provider.models?.find(
+      (entry) => entry.id === plan.model,
+    );
     if (!model || servesTask(model, "file")) return;
     const catalog = this.editor.applied?.savedConnections;
     const selected = catalog?.selected?.[Purpose.Transcription];
