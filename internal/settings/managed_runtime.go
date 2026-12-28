@@ -167,7 +167,7 @@ func (s *Service) resolveManaged(v config.Settings, id string, role compatibilit
 }
 
 // Only the requested role is projected. Task-owned options are not reset.
-func (s *Service) managedSettings(v config.Settings, voice bool) (config.Settings, error) {
+func (s *Service) managedSettings(v config.Settings, voice bool) (config.Settings, managedruntime.ResolvedEndpoint, error) {
 	id, role := v.ManagedInstanceID, compatibility.Transcription
 	if voice {
 		id = v.VoiceTranscription.ManagedInstanceID
@@ -176,11 +176,11 @@ func (s *Service) managedSettings(v config.Settings, voice bool) (config.Setting
 		}
 	}
 	if id == "" {
-		return v, nil
+		return v, managedruntime.ResolvedEndpoint{}, nil
 	}
 	e, err := s.resolveManaged(v, id, role)
 	if err != nil {
-		return config.Settings{}, err
+		return config.Settings{}, managedruntime.ResolvedEndpoint{}, err
 	}
 	if voice {
 		r := &v.VoiceTranscription
@@ -199,7 +199,7 @@ func (s *Service) managedSettings(v config.Settings, voice bool) (config.Setting
 		v.Headers = map[string]string{}
 		v.HealthPath = ""
 	}
-	return v, nil
+	return v, e, nil
 }
 func (s *Service) managedCleanup(v config.Settings) (config.Settings, error) {
 	p := &v.PostProcessing
@@ -243,7 +243,7 @@ func (s *Service) effectiveCurrent() config.Settings {
 	defer s.saveMu.Unlock()
 	v := s.current()
 	for _, voice := range []bool{false, true} {
-		next, err := s.managedSettings(v, voice)
+		next, _, err := s.managedSettings(v, voice)
 		if err == nil {
 			v = next
 			continue

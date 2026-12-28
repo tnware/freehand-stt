@@ -73,6 +73,9 @@ func TestManagedVoiceAdmitsResolvedTransportWithoutPersistingIt(t *testing.T) {
 		if profile.Settings.BaseURL != endpoint.BaseURL || profile.Settings.Model != endpoint.Model || profile.STTCredential != "" || len(*log) != 0 {
 			t.Fatal("managed capture did not retain its credential-free resolved endpoint")
 		}
+		if realtime != (profile.ManagedRealtime != nil) || realtime && profile.ManagedRealtime.Contract.Role != compatibility.Realtime {
+			t.Fatal("recording captured the wrong managed endpoint")
+		}
 		if !reflect.DeepEqual(s.current().VoiceTranscription, voice) {
 			t.Fatal("request resolution changed saved Voice settings")
 		}

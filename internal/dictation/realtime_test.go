@@ -16,6 +16,7 @@ import (
 	"github.com/tnware/freehand-stt/internal/failure"
 	"github.com/tnware/freehand-stt/internal/testwait"
 	"go.tnw.sh/freehand/compatibility"
+	"go.tnw.sh/freehand/managedruntime"
 	"go.tnw.sh/freehand/modelprofile"
 	"go.tnw.sh/freehand/realtime"
 )
@@ -204,7 +205,7 @@ func TestRealtimeStartsWithSavedCompletedPreferences(t *testing.T) {
 			if err := config.ValidateVoiceRecording(voice); err != nil {
 				t.Fatalf("fixture is not a recordable Voice selection: %v", err)
 			}
-			options, err := realtimeOptions(voice)
+			options, err := realtimeOptions(voice, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -213,6 +214,28 @@ func TestRealtimeStartsWithSavedCompletedPreferences(t *testing.T) {
 			}
 			if options.Language != tc.wantLanguage || options.TranscriptionOptions.NeMo != voice.TranscriptionOptions.NeMo {
 				t.Fatalf("live settings changed: language %q, NeMo %+v", options.Language, options.TranscriptionOptions.NeMo)
+			}
+			if tc.backend == compatibility.VLLM {
+				return
+			}
+			voice.ManagedInstanceID = "local"
+			if _, err := realtimeOptions(voice, nil); err == nil {
+				t.Fatal("managed recording fell back to manual transport")
+			}
+			i := managedruntime.Instance{ID: "local", Name: "Voice", Provider: managedruntime.NeMoSpeechCPP, Model: "nemotron-3.5"}
+			if tc.backend == compatibility.LlamaCPP {
+				i.Provider, i.Model = managedruntime.LlamaCPP, "voxtral-mini-realtime"
+			}
+			c, err := managedruntime.QualifyInstance(i, compatibility.Realtime)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ep := managedruntime.ResolvedEndpoint{InstanceID: i.ID, Provider: i.Provider, CatalogModel: i.Model, Generation: 1, Contract: c, BaseURL: "http://127.0.0.1:1234/v1", Model: "server-model"}
+			voice.Headers = map[string]string{"Private": "secret"}
+			voice.AuthenticationMode = config.AuthenticationModeAPIKey
+			managed, err := realtimeOptions(voice, &ep)
+			if err != nil || managed.Validate("") != nil || managed.BaseURL != ep.BaseURL || managed.Model != ep.Model || len(managed.Headers) != 0 || managed.AuthenticationMode != realtime.AuthenticationModeNone || managed.Language != options.Language || managed.TranscriptionOptions != options.TranscriptionOptions {
+				t.Fatal("managed session lost task options or reused manual transport", err)
 			}
 		})
 	}

@@ -24,6 +24,7 @@ type Source func() config.Settings
 func (source Source) Current() config.Settings { return source() }
 
 type RequestProfile struct {
+	ManagedRealtime           *managedruntime.ResolvedEndpoint `json:"-"`
 	Settings                  config.Settings
 	STTCredential             string
 	VoiceCredential           string
@@ -142,10 +143,13 @@ func (s *Service) captureProfile(request transcriptionRequest) (RequestProfile, 
 		// resolve the cleanup model or access its credential for this request.
 		profile.Settings.PostProcessing.Enabled = false
 	}
-	var managedErr error
-	profile.Settings, managedErr = s.managedSettings(profile.Settings, dictation)
+	resolved, endpoint, managedErr := s.managedSettings(profile.Settings, dictation)
 	if managedErr != nil {
 		return RequestProfile{}, managedErr
+	}
+	profile.Settings = resolved
+	if dictation && resolved.VoiceTranscription.Realtime && resolved.VoiceTranscription.ManagedInstanceID != "" {
+		profile.ManagedRealtime = &endpoint
 	}
 	if request == speakerFileRequest && profile.Settings.ManagedInstanceID != "" && !profile.Settings.ManagedFileCapabilities.FileDiarization {
 		return RequestProfile{}, ErrManagedUnavailable
