@@ -39,8 +39,8 @@ acceptance. Skipped tests establish no native evidence.
 | Change field within the same window on macOS with stable, usable identity | Confirmed change stops delivery and preserves the transcript for explicit Copy |
 | Missing, unsupported, transiently unavailable, or stale macOS field identity | Existing app/window checks remain; missing identity alone is not reported as a focus change |
 | Explicit Copy and clipboard contention | Recovery stays explicit; unrelated clipboard content is not mutated by automatic delivery |
-| Realtime captions, disconnects, cancellation | Provisional text authorizes neither insertion nor retention, unless **Type words as you speak** is on; no automatic audio replay |
-| **Type words as you speak**: switch apps and hold Shift mid-sentence | Typing pauses with nothing in the other app, then catches up in the original window on return or release; stopping while away leaves the transcript to copy |
+| Realtime captions, disconnects, cancellation | Provisional text authorizes neither insertion nor retention, unless text delivery is **As you speak**; no automatic audio replay |
+| Text delivery **As you speak**: switch apps and hold Shift mid-sentence | Typing pauses with nothing in the other app, then catches up in the original window on return or release; stopping while away leaves the transcript to copy |
 | Cleanup failure | Finalized raw text survives |
 
 :::note[Check for partial insertion before copying]

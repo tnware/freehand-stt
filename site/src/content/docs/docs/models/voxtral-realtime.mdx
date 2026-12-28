@@ -14,7 +14,7 @@ Open **Local models → llama.cpp**, choose **Voxtral Mini Realtime 4B**, then
 **Download and set up**. Freehand installs llama.cpp, downloads 3.6 GB, and selects
 the model for Voice. A graphics card with about 6 GB of memory is a good match.
 
-On llama.cpp, Voxtral only transcribes while you speak: **Realtime transcription**
+On llama.cpp, Voxtral only transcribes while you speak: **Live dictation**
 stays on, a recording stops after 10 minutes, and audio files need another model.
 Words can be [typed as you speak](../../guides/live-transcription/#type-words-as-you-speak).
 
@@ -32,8 +32,8 @@ vllm serve mistralai/Voxtral-Mini-4B-Realtime-2602
 1. Add a **vLLM** connection using the server's HTTP API root, ending in `/v1`.
 2. In **Voice transcription**, choose the connection and the served model ID.
 3. Choose **Voxtral Mini Realtime** as the model profile.
-4. Enable **Realtime transcription** and optionally **Live overlay captions**.
-   Captions also require the main Overlay preference to be on. Save your changes.
+4. Turn on **Live dictation** and save. Your words show on the overlay as you
+   speak, unless the overlay is off.
 
 </Steps>
 

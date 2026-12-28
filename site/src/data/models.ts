@@ -42,7 +42,7 @@ export const modelProfiles = [
       { name: "Live mode", detail: "Results and optional captions" },
     ],
     inApp:
-      "The Transcription panel shows Nemotron's languages and vocabulary controls. In Voice, the Realtime transcription toggle switches the same connection and model into live mode.",
+      "The Transcription panel shows Nemotron's languages and vocabulary controls. In Voice, the Live dictation switch puts the same connection and model into live mode.",
     note: "Language and vocabulary work in completed and live modes. Audio files keep their own settings and can label speakers when a speaker model is added.",
   },
   {
@@ -167,7 +167,7 @@ export const modelProfiles = [
       },
     ],
     inApp:
-      "Select Voxtral Mini Realtime and enable Realtime transcription in Voice’s Transcription panel. Stop recording to finalize the text and apply your usual cleanup and delivery settings.",
+      "Select Voxtral Mini Realtime and turn on Live dictation in Voice’s Transcription panel. Stop recording to finalize the text and apply your usual cleanup and delivery settings.",
     note: "Uses the Voxtral Mini 4B Realtime checkpoint. With llama.cpp it only works live, for up to 10 minutes per recording. Audio files retain their own selection.",
   },
   {
