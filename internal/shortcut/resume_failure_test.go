@@ -11,7 +11,7 @@ import (
 func TestResumeHoldAndGlobalFailureRemainRecoverable(t *testing.T) {
 	globals := &globalFake{active: map[string]bool{}}
 	hold := &reviewHold{}
-	c := New(globals, hold, func() {}, func() {})
+	c := New(globals, hold, Actions{})
 	saved := config.Default()
 	saved.ToggleShortcut = "Ctrl+Shift+Space"
 	saved.ShowShortcut = "Ctrl+Shift+D"

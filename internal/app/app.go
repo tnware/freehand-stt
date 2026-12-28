@@ -225,7 +225,7 @@ func New(opts Options) (*App, error) {
 	settingsSource := settingsservice.CurrentSource(a.settingsService)
 	profileSource := settingsservice.RequestProfiles(a.settingsService)
 	a.dictation = dictation.NewService(a.audio, nativeInput, client, processor, settingsSource, settingsservice.DictationProfiles(a.settingsService), transcripts, admission, a.publishStatus, rootLogger.With("component", "dictation"))
-	a.files = filetranscription.NewService(settingsSource, profileSource, client, processor, transcripts, nativeInput, a.chooseAudioFile, a.publishFileStatus, a.publishFileDelta, admission, rootLogger)
+	a.files = filetranscription.NewService(settingsSource, profileSource, client, processor, transcripts, nativeInput, a.chooseAudioFile, a.chooseTranscriptSaveFile, a.publishFileStatus, a.publishFileDelta, admission, rootLogger)
 	a.playback = &nativeaudio.Playback{}
 	a.tts = tts.NewService(
 		settingsservice.TextToSpeechProfiles(a.settingsService),
@@ -306,7 +306,11 @@ func New(opts Options) (*App, error) {
 		a.persistMainWindowPlacement(a.mainWindow.current())
 		a.tray.Close()
 	})
-	a.shortcuts = shortcut.New(a.wails.GlobalShortcut, a.hold, a.toggleRecording, a.showMain)
+	a.shortcuts = shortcut.New(a.wails.GlobalShortcut, a.hold, shortcut.Actions{
+		Toggle:   a.toggleRecording,
+		Show:     a.showMain,
+		CopyLast: a.copyLast,
+	})
 	a.wails.Event.OnApplicationEvent(events.Common.ApplicationStarted, a.onStarted)
 	a.installTray(rootLogger.With("component", "tray"))
 
@@ -572,6 +576,13 @@ func (a *App) Resume() error {
 		return errors.New("shortcut controller is not ready")
 	}
 	return a.shortcuts.Resume()
+}
+
+// copyLast is the global copy shortcut.
+func (a *App) copyLast() {
+	if err := dictation.CopyLast(a.dictation); err != nil {
+		a.logger.Warn("copying the last dictation failed", "error_kind", diagnostics.ErrorKind(err))
+	}
 }
 
 // toggleRecording is the global toggle shortcut. It never cancels an in-flight

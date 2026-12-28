@@ -100,7 +100,7 @@ func testShortcutSnapshotRollback(t *testing.T, clear, toggleUnavailable, holdUn
 	if holdUnavailable {
 		hold.rejected = old.HoldShortcut
 	}
-	controller := shortcut.New(globals, hold, func() {}, func() {})
+	controller := shortcut.New(globals, hold, shortcut.Actions{})
 	if err := controller.Start(old); (err != nil) != (toggleUnavailable || holdUnavailable) {
 		t.Fatalf("unexpected startup result: %v", err)
 	}

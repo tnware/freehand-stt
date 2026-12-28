@@ -16,11 +16,7 @@ export type ShortcutFeedback = {
   message: string;
 };
 
-const emptyFeedback = (): Partial<Record<ShortcutAction, ShortcutFeedback | null>> => ({
-  [ShortcutAction.ToggleRecording]: null,
-  [ShortcutAction.ShowFreehand]: null,
-  [ShortcutAction.HoldToTalk]: null,
-});
+type Feedback = Partial<Record<ShortcutAction, ShortcutFeedback | null>>;
 
 type ShortcutService = Pick<
   typeof Service,
@@ -33,7 +29,7 @@ export class ShortcutCapture {
   preview = $state("");
   policies = $state<ShortcutPolicy[]>([]);
   policyError = $state("");
-  feedback = $state<Partial<Record<ShortcutAction, ShortcutFeedback | null>>>(emptyFeedback());
+  feedback = $state<Feedback>({});
 
   readonly #service: ShortcutService;
   #policyRequest: Promise<void> | null = null;
@@ -166,7 +162,7 @@ export class ShortcutCapture {
     this.#captureGeneration++;
     this.active = null;
     this.preview = "";
-    this.feedback = emptyFeedback();
+    this.feedback = {};
   }
 }
 

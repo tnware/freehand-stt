@@ -17,6 +17,8 @@ export type FileTranscriptionStateService = Pick<
   | "EditFileSpeakers"
   | "PreviewFileSpeakers"
   | "CopyFileSpeakers"
+  | "SaveFileSpeakers"
+  | "SaveFileTranscript"
   | "TryFileStreamingAgain"
   | "CancelFileTranscription"
   | "CopyFileTranscript"
@@ -238,6 +240,18 @@ export class FileTranscriptionState {
     try {
       await this.#service.CopyFileTranscript();
       return true;
+    } catch (cause) {
+      this.#messages.fail(cause);
+      return false;
+    }
+  }
+
+  /** False when the save dialog was closed without choosing a place. */
+  async saveFileTranscript(): Promise<boolean> {
+    if (this.speakers?.result) return this.speakers.save();
+    this.#messages.clear();
+    try {
+      return await this.#service.SaveFileTranscript();
     } catch (cause) {
       this.#messages.fail(cause);
       return false;

@@ -59,6 +59,7 @@ type Settings struct {
 	ToggleShortcut                  string                     `json:"toggleShortcut"`
 	ShowShortcut                    string                     `json:"showShortcut"`
 	HoldShortcut                    string                     `json:"holdShortcut,omitempty"`
+	CopyShortcut                    string                     `json:"copyShortcut,omitempty"`
 	MicrophoneID                    string                     `json:"microphoneID,omitempty"`
 	MaxDurationSeconds              int                        `json:"maxDurationSeconds"`
 	TranscriptionTimeoutSeconds     int                        `json:"transcriptionTimeoutSeconds"`
@@ -244,15 +245,11 @@ func validate(s Settings, stored bool) error {
 	if len(s.MicrophoneID) > 1024 {
 		return fieldError("microphoneID", "This microphone cannot be used. Choose another.", errors.New("microphone identifier is too long"))
 	}
-	if err := hotkey.ValidateAssignments(hotkey.ShortcutAssignments{
-		ToggleRecording: s.ToggleShortcut,
-		ShowFreehand:    s.ShowShortcut,
-		HoldToTalk:      s.HoldShortcut,
-	}); err != nil {
+	if err := hotkey.ValidateAssignments(s.Shortcuts()); err != nil {
 		if rejection, ok := errors.AsType[*hotkey.Rejection](err); ok {
 			return ShortcutFieldError(rejection.Action, rejection.Error()+".", err)
 		}
-		return fieldError("toggleShortcut", "Choose valid, distinct shortcuts for recording, showing Freehand, and hold-to-talk.", fmt.Errorf("invalid shortcut settings: %w", err))
+		return fieldError("toggleShortcut", "Choose valid shortcuts that are all different.", fmt.Errorf("invalid shortcut settings: %w", err))
 	}
 	if err := modelprofile.ValidateCleanup(modelprofile.ID(s.PostProcessing.Preset), s.PostProcessing.CompatibilityProfile, s.PostProcessing.GenerationOptions); err != nil {
 		return fieldError("postProcessing.preset", "Choose a compatible cleanup model profile and generation options.", err)

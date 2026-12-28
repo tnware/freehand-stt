@@ -440,6 +440,9 @@
                     inputMode === "file"
                       ? session.files.copyFileTranscript()
                       : session.dictation.copyCurrent()}
+                  onSave={inputMode === "file"
+                    ? () => session.files.saveFileTranscript()
+                    : undefined}
                   onClear={() => {
                     if (inputMode === "file")
                       void session.files.clearAudioFile();

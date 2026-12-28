@@ -38,6 +38,8 @@ type Service struct {
 	history                  *history.Store
 	input                    insertion.Platform
 	pickAudioFile            func() (string, error)
+	saveFile                 func(name string) (string, error)
+	saving                   atomic.Bool
 	fileChanged              func(FileTranscriptionStatus)
 	fileDelta                func(FileTranscriptionDelta)
 	activity                 *activity.Coordinator
@@ -66,14 +68,14 @@ type Service struct {
 	shutdownDone             chan struct{}
 }
 
-func NewService(source settings.Source, profiles settings.FileProfileSource, client *inference.Client, processor transcriptProcessor, transcripts *history.Store, input insertion.Platform, pickAudioFile func() (string, error), changed func(FileTranscriptionStatus), delta func(FileTranscriptionDelta), admission *activity.Coordinator, logger *slog.Logger) *Service {
+func NewService(source settings.Source, profiles settings.FileProfileSource, client *inference.Client, processor transcriptProcessor, transcripts *history.Store, input insertion.Platform, pickAudioFile func() (string, error), saveFile func(name string) (string, error), changed func(FileTranscriptionStatus), delta func(FileTranscriptionDelta), admission *activity.Coordinator, logger *slog.Logger) *Service {
 	if admission == nil {
 		admission = activity.New(activity.Sources{})
 	}
 	if logger == nil {
 		logger = diagnostics.DiscardLogger()
 	}
-	return &Service{shutdownDone: make(chan struct{}), settings: source, profiles: profiles, client: client, processor: processor, history: transcripts, input: input, pickAudioFile: pickAudioFile, fileChanged: changed, fileDelta: delta, activity: admission, logger: logger.With("component", "file-transcription")}
+	return &Service{shutdownDone: make(chan struct{}), settings: source, profiles: profiles, client: client, processor: processor, history: transcripts, input: input, pickAudioFile: pickAudioFile, saveFile: saveFile, fileChanged: changed, fileDelta: delta, activity: admission, logger: logger.With("component", "file-transcription")}
 }
 
 func (s *Service) log() *slog.Logger {

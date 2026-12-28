@@ -8,7 +8,7 @@ import (
 
 func TestToggleCanBeClearedCapturedAndReassigned(t *testing.T) {
 	globals := &globalFake{active: map[string]bool{}}
-	c := New(globals, &holdFake{}, func() {}, func() {})
+	c := New(globals, &holdFake{}, Actions{})
 	cfg := config.Default()
 	cfg.ToggleShortcut = "Ctrl+Shift+Space"
 	if err := c.Start(cfg); err != nil {

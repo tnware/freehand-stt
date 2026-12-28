@@ -47,7 +47,7 @@ const (
 	RecordingHold   RecordingMode = "hold"
 )
 
-// Outcome is something worth knowing about a run that ended without a failure.
+// Outcome is something worth telling the user that is not a failure.
 type Outcome string
 
 const (
@@ -55,6 +55,9 @@ const (
 	TimeLimit      Outcome = "time-limit"
 	CleanupEmpty   Outcome = "cleanup-empty"
 	CleanupSkipped Outcome = "cleanup-skipped"
+	// The copy shortcut answers through the same status, from any app.
+	CopiedLast    Outcome = "copied-last"
+	NothingToCopy Outcome = "nothing-to-copy"
 )
 
 type Status struct {

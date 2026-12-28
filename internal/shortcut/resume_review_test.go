@@ -22,7 +22,7 @@ func TestReviewResumeHoldFailureMustNotTrapGlobalsAndRecovery(t *testing.T) {
 		t.Run(failure, func(t *testing.T) {
 			globals := &globalFake{active: map[string]bool{}}
 			hold := &reviewHold{}
-			controller := New(globals, hold, func() {}, func() {})
+			controller := New(globals, hold, Actions{})
 			saved := config.Default()
 			saved.ToggleShortcut = "Ctrl+Shift+Space"
 			saved.ShowShortcut = "Ctrl+Shift+D"

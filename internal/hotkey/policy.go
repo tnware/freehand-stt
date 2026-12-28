@@ -16,6 +16,7 @@ const (
 	ToggleRecording ShortcutAction = "toggle"
 	ShowFreehand    ShortcutAction = "show"
 	HoldToTalk      ShortcutAction = "hold"
+	CopyLast        ShortcutAction = "copy"
 )
 
 type ShortcutRejectionKind string
@@ -51,6 +52,7 @@ type ShortcutAssignments struct {
 	ToggleRecording string `json:"toggleRecording"`
 	ShowFreehand    string `json:"showFreehand"`
 	HoldToTalk      string `json:"holdToTalk,omitempty"`
+	CopyLast        string `json:"copyLast,omitempty"`
 }
 
 func Policies() []ShortcutPolicy {
@@ -62,6 +64,7 @@ func policiesForPlatform(platform string) []ShortcutPolicy {
 		policy(ToggleRecording, false, 0, "Ctrl+Shift+Space", "CmdOrCtrl+Shift+Space"),
 		policy(ShowFreehand, false, 0, ""),
 		policy(HoldToTalk, false, minModifierOnly, ""),
+		policy(CopyLast, false, 0, ""),
 	}
 	if platform == "darwin" {
 		for i := range policies {
@@ -99,6 +102,11 @@ func policyForPlatform(action ShortcutAction, platform string) (ShortcutPolicy, 
 	return ShortcutPolicy{}, false
 }
 
+// Actions lists every editable shortcut in the order settings show them.
+func Actions() []ShortcutAction {
+	return []ShortcutAction{ToggleRecording, ShowFreehand, HoldToTalk, CopyLast}
+}
+
 func ActionLabel(action ShortcutAction) string {
 	switch action {
 	case ToggleRecording:
@@ -107,6 +115,8 @@ func ActionLabel(action ShortcutAction) string {
 		return "Show Freehand"
 	case HoldToTalk:
 		return "Hold to talk"
+	case CopyLast:
+		return "Copy last dictation"
 	default:
 		return "Shortcut"
 	}

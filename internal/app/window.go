@@ -201,6 +201,24 @@ func (a *App) chooseAudioFile() (string, error) {
 	return normalizeDialogSelection(selection, err)
 }
 
+// chooseTranscriptSaveFile returns a user-authorized destination for the
+// finished audio file transcript.
+func (a *App) chooseTranscriptSaveFile(name string) (string, error) {
+	if a.wails == nil || a.wails.Dialog == nil {
+		return "", nil
+	}
+	selection, err := a.wails.Dialog.SaveFileWithOptions(&application.SaveFileDialogOptions{
+		Title:                "Save transcript",
+		Message:              "Save this transcript as a text file.",
+		Filename:             name,
+		ButtonText:           "Save",
+		CanCreateDirectories: true,
+		Filters:              []application.FileFilter{{DisplayName: "Text", Pattern: "*.txt"}},
+		Window:               a.mainWindow.current(),
+	}).PromptForSingleSelection()
+	return normalizeDialogSelection(selection, err)
+}
+
 // chooseSpeechSaveFile returns a user-authorized destination for the current
 // in-memory TTS session. The service writes the canonical WAV only after this
 // native dialog succeeds.

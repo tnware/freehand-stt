@@ -68,7 +68,7 @@ func TestFileStreamingFailureNeverAutomaticallyResubmits(t *testing.T) {
 			input := &processingInput{}
 			service := NewService(settings.Source(func() config.Settings { return cfg }), settings.FileProfileSource(func(bool) (settings.RequestProfile, error) {
 				return settings.RequestProfile{Settings: cfg}, nil
-			}), client, postprocess.New(client, nil), transcripts, input, nil, nil, nil, nil, nil)
+			}), client, postprocess.New(client, nil), transcripts, input, nil, nil, nil, nil, nil, nil)
 			t.Cleanup(func() { _ = service.ServiceShutdown() })
 			path := filepath.Join(t.TempDir(), "recording.wav")
 			if err := os.WriteFile(path, []byte("RIFF audio"), 0600); err != nil {

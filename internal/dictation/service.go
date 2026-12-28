@@ -177,6 +177,9 @@ func (s *Service) Cancel() error { return s.recorder.cancelRecording() }
 
 func (s *Service) CopyPending() error { return s.recorder.copyPending() }
 
+// CopyLast copies the last finished dictation. Only the shortcut uses it.
+func CopyLast(service *Service) error { return service.recorder.copyLast() }
+
 func (s *Service) CurrentStatus() Status { return s.recorder.currentStatus() }
 
 // Snapshot is for backend collaborators and the composition root. Keeping it a

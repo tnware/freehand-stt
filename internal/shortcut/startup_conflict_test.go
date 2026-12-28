@@ -11,7 +11,7 @@ func TestStartupConflictKeepsIndependentBindingsAndAllowsCapture(t *testing.T) {
 		t.Run(failed, func(t *testing.T) {
 			globals := &globalFake{active: map[string]bool{}, fail: failed}
 			hold := &holdFake{}
-			c := New(globals, hold, func() {}, func() {})
+			c := New(globals, hold, Actions{})
 			cfg := config.Default()
 			cfg.ToggleShortcut, cfg.ShowShortcut, cfg.HoldShortcut = "Ctrl+Shift+Space", "Ctrl+Shift+D", "Ctrl+Alt"
 			if err := c.Start(cfg); err == nil {

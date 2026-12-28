@@ -186,7 +186,19 @@ export class FileSpeakers {
     }
   }
 
-  async copy() {
+  copy() {
+    return this.#deliver(async (format) => {
+      await this.service.CopyFileSpeakers(format);
+      return true;
+    });
+  }
+
+  save() {
+    return this.#deliver((format) => this.service.SaveFileSpeakers(format));
+  }
+
+  /** Reports success only while the result still looks as it did when asked. */
+  async #deliver(deliver: (format: SpeakerFormat) => Promise<boolean>) {
     const view = this.view,
       timestamps = this.timestamps;
     if (this.#pending && !(await this.#pending)) return false;
@@ -195,8 +207,8 @@ export class FileSpeakers {
       return false;
     this.messages.clear();
     try {
-      await this.service.CopyFileSpeakers(format);
       return (
+        (await deliver(format)) &&
         !this.#disposed &&
         this.#revision === format.revision &&
         this.view === view &&

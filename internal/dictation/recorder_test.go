@@ -219,6 +219,40 @@ func TestCopyPendingIsExplicitAndClearsMemory(t *testing.T) {
 	}
 }
 
+func TestCopyLastUsesTheLastFinishedDictation(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		status  Status
+		pending string
+		kept    string
+		copies  int
+		outcome Outcome
+	}{
+		{"typed", Status{State: Idle, Transcript: "typed"}, "", "", 1, CopiedLast},
+		{"waiting for copy", Status{State: Failed, CanCopy: true, Transcript: "waiting"}, "waiting", "", 1, CopiedLast},
+		{"nothing yet", Status{State: Idle}, "", "", 0, NothingToCopy},
+		// The recording goes on as if nothing happened.
+		{"while recording", Status{State: Recording}, "", "earlier", 1, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			platform := &platFake{}
+			c := New(capFake{}, platform, nil, nil, settingsFake{}, nil)
+			c.status, c.pending = test.status, test.pending
+			c.kept.status.Transcript = test.kept
+			if err := c.copyLast(); err != nil {
+				t.Fatal(err)
+			}
+			got := c.Status()
+			if platform.copies != test.copies || platform.inserts != 0 || got.Outcome != test.outcome || got.CanCopy {
+				t.Fatalf("copies=%d inserts=%d status=%+v", platform.copies, platform.inserts, got)
+			}
+			if test.status.State == Recording && got.State != Recording {
+				t.Fatal("copying ended the recording")
+			}
+		})
+	}
+}
+
 type blockingCapture struct {
 	started    chan struct{}
 	release    chan struct{}

@@ -214,7 +214,7 @@ func (s *Service) SaveSettings(request SaveSettingsRequest) (result SettingsDTO,
 		}
 
 		old = s.current()
-		shortcutsChanged := old.ToggleShortcut != v.ToggleShortcut || old.ShowShortcut != v.ShowShortcut || old.HoldShortcut != v.HoldShortcut
+		shortcutsChanged := old.Shortcuts() != v.Shortcuts()
 		rollbackShortcuts := rollbackStep{name: "shortcuts"}
 		if shortcutsChanged && s.shortcutChanged != nil {
 			var shortcutErr error

@@ -167,14 +167,20 @@ func PlaybackTranscript(service *Service) (string, error) {
 
 // CopyFileTranscript copies the completed stored-audio transcript.
 func (s *Service) CopyFileTranscript() error {
-	s.fileMu.Lock()
-	text := s.fileTranscript.String()
-	canCopy := s.fileStatus.CanCopy
-	s.fileMu.Unlock()
-	if !canCopy || text == "" {
-		return errors.New("no completed file transcript is available")
+	text, err := s.finishedTranscript()
+	if err != nil {
+		return err
 	}
 	return s.input.Copy(context.Background(), text)
+}
+
+func (s *Service) finishedTranscript() (string, error) {
+	s.fileMu.Lock()
+	defer s.fileMu.Unlock()
+	if text := s.fileTranscript.String(); s.fileStatus.CanCopy && text != "" {
+		return text, nil
+	}
+	return "", errors.New("no completed file transcript is available")
 }
 
 func (s *Service) fileTranscriptionActive() bool {

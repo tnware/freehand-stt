@@ -56,7 +56,7 @@ func TestProviderFileWorkflowSelectionAndPartialRecovery(t *testing.T) {
 			})})
 			input := &processingInput{}
 			transcripts := history.NewStore(true, nil)
-			service := NewService(settings.Source(func() config.Settings { return cfg }), settings.FileProfileSource(func(bool) (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }), client, postprocess.New(client, nil), transcripts, input, nil, nil, nil, nil, nil)
+			service := NewService(settings.Source(func() config.Settings { return cfg }), settings.FileProfileSource(func(bool) (settings.RequestProfile, error) { return settings.RequestProfile{Settings: cfg}, nil }), client, postprocess.New(client, nil), transcripts, input, nil, nil, nil, nil, nil, nil)
 			t.Cleanup(func() { service.ServiceShutdown() })
 			path := filepath.Join(t.TempDir(), "sample.wav")
 			if err := os.WriteFile(path, []byte("RIFF audio"), 0600); err != nil {

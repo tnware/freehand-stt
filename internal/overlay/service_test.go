@@ -51,6 +51,7 @@ func TestOverlayForStatus(t *testing.T) {
 		{"cancelling", dictation.Status{State: dictation.Cancelling}, nativeoverlay.OverlayCancelling},
 		{"ordinary failure", dictation.Status{State: dictation.Failed}, nativeoverlay.OverlayFailed},
 		{"nothing heard", dictation.Status{State: dictation.Idle, Outcome: dictation.NothingHeard}, nativeoverlay.OverlayNotice},
+		{"last dictation copied after a failure", dictation.Status{State: dictation.Failed, Outcome: dictation.CopiedLast}, nativeoverlay.OverlayNotice},
 		{"copy required", dictation.Status{State: dictation.Failed, CanCopy: true}, nativeoverlay.OverlayCopyRequired},
 	}
 	for _, test := range cases {

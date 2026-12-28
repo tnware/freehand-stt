@@ -99,7 +99,7 @@ func newSpeakerFixture(t *testing.T, enableHistory bool, response string) *speak
 			}
 			return settings.RequestProfile{Settings: f.cfg, STTCredential: "stt-canary"}, nil
 		},
-		client, nil, f.store, f.input, nil, nil, nil, nil,
+		client, nil, f.store, f.input, nil, nil, nil, nil, nil,
 		slog.New(slog.NewTextHandler(&f.log, nil)),
 	)
 	t.Cleanup(func() { _ = f.service.ServiceShutdown() })
@@ -200,7 +200,20 @@ func TestSpeakerFileCorrectionsAndCopy(t *testing.T) {
 					if err := service.CopyFileSpeakers(format); err != nil || f.input.copies != before+1 || f.input.text != tc.want {
 						t.Fatalf("copy = %q, err = %v", f.input.text, err)
 					}
+					saved := filepath.Join(t.TempDir(), "saved.txt")
+					service.saveFile = func(string) (string, error) { return saved, nil }
+					if done, err := service.SaveFileSpeakers(format); err != nil || !done {
+						t.Fatalf("save = %v, %v", done, err)
+					}
+					if text, err := os.ReadFile(saved); err != nil || string(text) != tc.want+"\n" {
+						t.Fatalf("saved file = %q, %v", text, err)
+					}
 				})
+			}
+			offered := ""
+			service.saveFile = func(name string) (string, error) { offered = name; return "", nil }
+			if done, err := service.SaveFileTranscript(); err != nil || done || offered != "private-name.txt" {
+				t.Fatalf("closing the save dialog = %v, %v, offered %q", done, err, offered)
 			}
 			entries := f.store.Entries()
 			if name == "history-on" {

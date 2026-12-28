@@ -90,6 +90,9 @@ func overlayForStatus(status dictation.Status) nativeoverlay.OverlayStatus {
 			kind = nativeoverlay.OverlayFailed
 		}
 	}
+	if copyAnswer(status) != "" {
+		kind = nativeoverlay.OverlayNotice
+	}
 	captionEnabled := status.Live && status.LiveCaptions && (status.State == dictation.Recording || status.State == dictation.Transcribing)
 	caption := ""
 	if captionEnabled {
@@ -105,9 +108,23 @@ func overlayForStatus(status dictation.Status) nativeoverlay.OverlayStatus {
 	}
 }
 
+// copyAnswer replies to the copy shortcut, whatever the last run ended as.
+func copyAnswer(status dictation.Status) string {
+	switch status.Outcome {
+	case dictation.CopiedLast:
+		return "Last dictation copied"
+	case dictation.NothingToCopy:
+		return "There is no dictation to copy yet"
+	}
+	return ""
+}
+
 // outcomeDetail says why a run ended without its text simply being typed. A
 // glyph alone cannot, and Freehand's window is usually hidden.
 func outcomeDetail(status dictation.Status) string {
+	if answer := copyAnswer(status); answer != "" {
+		return answer
+	}
 	switch status.State {
 	case dictation.Idle:
 		switch status.Outcome {

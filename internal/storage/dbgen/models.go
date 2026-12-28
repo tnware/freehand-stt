@@ -76,6 +76,7 @@ type PreferencesSetting struct {
 	SegmentSeconds          int64
 	SegmentSilenceMs        int64
 	LiveInsert              int64
+	CopyShortcut            string
 }
 
 type RememberedModel struct {

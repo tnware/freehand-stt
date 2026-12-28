@@ -1,6 +1,7 @@
 <script lang="ts">
   import PaletteIcon from "@lucide/svelte/icons/palette";
   import SparklesIcon from "@lucide/svelte/icons/sparkles";
+  import DownloadIcon from "@lucide/svelte/icons/download";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import SquareIcon from "@lucide/svelte/icons/square";
   import MicIcon from "@lucide/svelte/icons/mic";
@@ -358,6 +359,18 @@
       run: () =>
         void session.files.copyFileTranscript().then((copied) => {
           if (copied) session.messages.announce("Copied.");
+        }),
+    },
+    {
+      id: "file:save",
+      icon: DownloadIcon,
+      group: "Audio file",
+      label: "Save the file transcript…",
+      keywords: "text export download txt",
+      disabled: fileWorking || !session.files.status.canCopy,
+      run: () =>
+        void session.files.saveFileTranscript().then((saved) => {
+          if (saved) session.messages.announce("Saved.");
         }),
     },
     ...(

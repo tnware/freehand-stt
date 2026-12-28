@@ -91,6 +91,7 @@ const targets: Record<string, Pick<SettingsValidationIssue, "section" | "control
   toggleShortcut: { section: "shortcuts", control: "toggle-shortcut" },
   showShortcut: { section: "shortcuts", control: "show-shortcut" },
   holdShortcut: { section: "shortcuts", control: "hold-shortcut" },
+  copyShortcut: { section: "shortcuts", control: "copy-shortcut" },
 };
 
 export function settingsValidationIssue(failure: unknown): SettingsValidationIssue | null {

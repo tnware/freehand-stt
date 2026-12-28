@@ -9,21 +9,29 @@ import (
 
 type globalFake struct {
 	active map[string]bool
+	runs   map[string]func()
 	fail   string
 	log    []string
 }
 
-func (f *globalFake) Register(v string, _ func()) error {
+func (f *globalFake) press(v string) { f.runs[v]() }
+
+func (f *globalFake) Register(v string, run func()) error {
 	f.log = append(f.log, "register:"+v)
 	if v == f.fail || f.active[v] {
 		return errors.New("conflict")
 	}
 	f.active[v] = true
+	if f.runs == nil {
+		f.runs = map[string]func(){}
+	}
+	f.runs[v] = run
 	return nil
 }
 func (f *globalFake) Unregister(v string) error {
 	f.log = append(f.log, "unregister:"+v)
 	delete(f.active, v)
+	delete(f.runs, v)
 	return nil
 }
 
@@ -35,7 +43,7 @@ func (h *holdFake) Configure(v string) error { h.value = v; return nil }
 func TestReplacementRegistersBeforeUnregisterAndPreservesOnConflict(t *testing.T) {
 	f := &globalFake{active: map[string]bool{}}
 	h := &holdFake{}
-	c := New(f, h, func() {}, func() {})
+	c := New(f, h, Actions{})
 	old := config.Default()
 	if err := c.Configure(old); err != nil {
 		t.Fatal(err)
@@ -61,24 +69,39 @@ func TestReplacementRegistersBeforeUnregisterAndPreservesOnConflict(t *testing.T
 	}
 }
 
-func TestImpossibleAtomicSwapRejected(t *testing.T) {
+func TestShortcutMovesToAnotherActionAndComesBackWhenItCannot(t *testing.T) {
 	f := &globalFake{active: map[string]bool{}}
-	c := New(f, nil, func() {}, func() {})
+	var ran string
+	run := func(name string) func() { return func() { ran = name } }
+	c := New(f, nil, Actions{Toggle: run("toggle"), Show: run("show"), CopyLast: run("copy")})
 	old := config.Default()
+	old.ToggleShortcut, old.CopyShortcut = "Ctrl+Alt+A", "Ctrl+Alt+C"
 	if err := c.Configure(old); err != nil {
 		t.Fatal(err)
 	}
 	next := old
-	next.ToggleShortcut, next.ShowShortcut = old.ShowShortcut, old.ToggleShortcut
-	if err := c.Configure(next); err == nil {
-		t.Fatal("swap accepted")
+	next.ToggleShortcut, next.CopyShortcut = old.CopyShortcut, old.ToggleShortcut
+	if err := c.Configure(next); err != nil {
+		t.Fatal(err)
+	}
+	if f.press("Ctrl+Alt+A"); ran != "copy" {
+		t.Fatalf("moved shortcut ran %q", ran)
+	}
+	f.fail = "Ctrl+Alt+B"
+	bad := next
+	bad.ToggleShortcut, bad.ShowShortcut = f.fail, next.ToggleShortcut
+	if err := c.Configure(bad); err == nil {
+		t.Fatal("unavailable shortcut accepted")
+	}
+	if f.press("Ctrl+Alt+C"); ran != "toggle" {
+		t.Fatalf("refused change left the old shortcut running %q", ran)
 	}
 }
 
 func TestDedicatedAndAliasedChordsNormalizeBeforeNativeRegistration(t *testing.T) {
 	f := &globalFake{active: map[string]bool{}}
 	h := &holdFake{}
-	c := New(f, h, func() {}, func() {})
+	c := New(f, h, Actions{})
 	cfg := config.Default()
 	cfg.ToggleShortcut = "F13"
 	cfg.ShowShortcut = "Win+F24"
@@ -99,7 +122,7 @@ func TestDedicatedAndAliasedChordsNormalizeBeforeNativeRegistration(t *testing.T
 func TestCaptureSuspendAndResumeRestoreWorkingBindings(t *testing.T) {
 	f := &globalFake{active: map[string]bool{}}
 	h := &holdFake{}
-	c := New(f, h, func() {}, func() {})
+	c := New(f, h, Actions{})
 	cfg := config.Default()
 	cfg.ToggleShortcut = "Ctrl+Shift+Space"
 	cfg.HoldShortcut = "Ctrl+Space"
@@ -127,7 +150,7 @@ func TestCaptureSuspendAndResumeRestoreWorkingBindings(t *testing.T) {
 func TestCaptureResumeDoesNotLeavePartialBindingsOnConflict(t *testing.T) {
 	f := &globalFake{active: map[string]bool{}}
 	h := &holdFake{}
-	c := New(f, h, func() {}, func() {})
+	c := New(f, h, Actions{})
 	cfg := config.Default()
 	cfg.ToggleShortcut = "Ctrl+Shift+Space"
 	cfg.HoldShortcut = "Ctrl+Space"
@@ -159,7 +182,7 @@ func TestCaptureResumeDoesNotLeavePartialBindingsOnConflict(t *testing.T) {
 
 func TestShowShortcutCanBeUnassignedAndCleared(t *testing.T) {
 	f := &globalFake{active: map[string]bool{}}
-	c := New(f, &holdFake{}, func() {}, func() {})
+	c := New(f, &holdFake{}, Actions{})
 	cfg := config.Default()
 	cfg.ToggleShortcut = "Ctrl+Shift+Space"
 	if cfg.ShowShortcut != "" {
@@ -211,7 +234,7 @@ func (h *failingHold) Configure(v string) error {
 func TestStartupHoldFailurePreservesIndependentGlobalsAndPreference(t *testing.T) {
 	f := &globalFake{active: map[string]bool{}}
 	h := &failingHold{fail: true}
-	c := New(f, h, func() {}, func() {})
+	c := New(f, h, Actions{})
 	cfg := config.Default()
 	cfg.HoldShortcut = "Ctrl+Alt"
 	cfg.ToggleShortcut = "Ctrl+Shift+Space"
