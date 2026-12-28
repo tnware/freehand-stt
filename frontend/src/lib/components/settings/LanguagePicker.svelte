@@ -147,7 +147,7 @@
           {:else}
             <p class="px-2 py-3 text-xs text-muted-foreground" role="status">
               {restricted
-                ? "No matching language in this model profile."
+                ? "This model has no matching language."
                 : "No matching language. Use Custom server value for an unlisted value."}
             </p>
           {/each}
@@ -156,7 +156,7 @@
           class="mt-1 border-t border-hairline px-3 py-2 text-xs leading-relaxed text-muted-foreground"
         >
           {restricted
-            ? "Language selection options for this model profile."
+            ? "Languages for this model."
             : "Choose a spoken language, or a custom value from your server. This does not translate audio."}
         </p>
       </Picker.Content>
@@ -186,7 +186,7 @@
     {:else if automaticOnly}This model detects the spoken language
       automatically. Choosing a specific language is not supported.
     {:else}Search by language name or code. {restricted
-        ? "Choose from this model profile’s supported languages."
+        ? "Choose one of this model’s languages."
         : "Your model must support the selected language."}{/if}
   </p>
 </div>

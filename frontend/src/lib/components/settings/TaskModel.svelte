@@ -9,12 +9,19 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import EraserIcon from "@lucide/svelte/icons/eraser";
-  import type { Purpose } from "$bindings/savedconnection";
+  import { Purpose } from "$bindings/savedconnection";
   import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
   import type { Role } from "$bindings/compatibility";
-  import type { Snippet } from "svelte";
-  import { modelFor, rememberedModels } from "$lib/utils/modelSettings";
+  import type { ID } from "$bindings/modelprofile";
+  import ModelTypePicker from "./ModelTypePicker.svelte";
+  import {
+    applyModelType,
+    modelFor,
+    modelOptions,
+    modelTypes,
+    rememberedModels,
+  } from "$lib/utils/modelSettings";
   import ManagedRuntimeControls from "$lib/components/home/ManagedRuntimeControls.svelte";
 
   let {
@@ -26,7 +33,6 @@
     onManageRuntime,
     serverLoaded = false,
     disabled = false,
-    children,
   }: {
     id: string;
     editor: SettingsEditor;
@@ -38,8 +44,6 @@
     /** The server decides its model, so there is nothing to choose. */
     serverLoaded?: boolean;
     disabled?: boolean;
-    /** What only a server's model needs, such as its profile. */
-    children?: Snippet;
   } = $props();
   const settings = $derived(editor.draft!);
   const instanceID = $derived(
@@ -82,6 +86,24 @@
     open = false;
     query = "";
   }
+  const languageOf = () =>
+    purpose === Purpose.Voice
+      ? settings.voiceTranscription.language
+      : settings.language;
+  /** A type with its own list of languages may not have the one in use. */
+  let languageNotice = $state("");
+  function chooseType(type: ID) {
+    const before = languageOf();
+    if (disabled || !applyModelType(settings, purpose, type)) return;
+    const after = languageOf();
+    const label = modelTypes(settings, purpose)
+      .find(({ id }) => id === type)
+      ?.languages?.find(({ code }) => code === after)?.label;
+    languageNotice =
+      after === before
+        ? ""
+        : `This model does not have the language chosen before. ${label ?? after} is selected now.`;
+  }
   /** Looking for a model is a reason to ask again after a failed check. */
   const lookUp = () => void editor.checks.ensure(purpose, true);
 </script>
@@ -105,7 +127,16 @@
       <div class="form-value">{@render actions()}</div>
     </div>
   </div>
-  {@render children?.()}
+  {#if value || serverLoaded}<ModelTypePicker
+      id={`${id}-type`}
+      value={modelOptions(settings, purpose).profile}
+      types={modelTypes(settings, purpose)}
+      {disabled}
+      onChange={chooseType}
+    />{/if}
+  {#if languageNotice}<p class="form-note" role="status">
+      {languageNotice}
+    </p>{/if}
 {/if}
 
 {#snippet caption()}

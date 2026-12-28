@@ -151,7 +151,7 @@ export const SETTINGS_KEYWORDS: Record<SettingsSectionID, string> = {
   "local-runtime":
     "local model models runtime offline private privacy windows macos nemo nemotron whisper parakeet llama cpp download install gpu cuda engine runtime realtime live speaker labels disk space",
   "voice-transcription":
-    "realtime live words while speaking typing streaming language spoken translate accent context prompt model profile speech recognition stt dictation",
+    "realtime live words while speaking typing streaming language spoken translate accent context prompt model type profile speech recognition stt dictation",
   server:
     "file upload speaker labels who said diarization language context prompt streaming timeout recording mp3 wav video meeting",
   processing:

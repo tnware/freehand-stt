@@ -1,5 +1,5 @@
 import { ID } from "$bindings/compatibility";
-import { ID as ModelProfile } from "$bindings/modelprofile";
+import type { ID as ModelType, Profile } from "$bindings/modelprofile";
 import { Action, Purpose } from "$bindings/savedconnection";
 import {
   AuthenticationMode,
@@ -26,7 +26,8 @@ type Editor = Pick<
   | "checks"
   | "changeConnection"
   | "reuseConnection"
-  | "updateQuickSettings"
+  | "modelTypesFor"
+  | "setUpModel"
 >;
 
 /** An address without a path usually still needs the API's own prefix. */
@@ -62,6 +63,9 @@ export class ServerSetup {
   /** Null when the server answered without a list, so the name is typed. */
   models = $state.raw<string[] | null>(null);
   model = $state("");
+  /** Kinds of model this server may run. Freehand never guesses which. */
+  types = $state.raw<Profile[]>([]);
+  type = $state<ModelType | "">("");
   /** The server just saved, for whatever wants to show it next. */
   savedID = $state("");
   #baseURL = "";
@@ -163,7 +167,7 @@ export class ServerSetup {
         if (result.errorKind === ConnectionErrorKind.$zero) {
           this.#baseURL = this.address = baseURL;
           this.#answer = result;
-          return this.#answered(result.modelIDs ?? []);
+          return await this.#answered(result.modelIDs ?? []);
         }
         // The address as typed explains the failure better than a guess does.
         first ??= result;
@@ -171,7 +175,7 @@ export class ServerSetup {
       }
       if (first && answersWithoutList(first)) {
         this.#baseURL = this.address;
-        return this.#answered(null);
+        return await this.#answered(null);
       }
       this.error = connectionDescription(
         first!,
@@ -186,11 +190,29 @@ export class ServerSetup {
     return false;
   }
 
-  #answered(models: string[] | null) {
+  async #answered(models: string[] | null): Promise<boolean> {
+    const run = this.#run;
+    const use = this.use();
+    const types = use
+      ? await this.editor.modelTypesFor(this.profile, use)
+      : [];
+    if (run !== this.#run) return false;
+    this.types = types;
+    this.type = types.length === 1 ? types[0].id : "";
     this.models = models?.length ? models : null;
     this.model = models?.length === 1 ? models[0] : "";
     this.phase = "model";
     return true;
+  }
+
+  /** Everything a feature needs from this server has been answered. */
+  get complete() {
+    return (
+      this.phase === "model" &&
+      (!this.use() ||
+        ((!!this.model.trim() || this.serverLoaded) &&
+          (this.types.length === 0 || !!this.type)))
+    );
   }
 
   back() {
@@ -205,12 +227,7 @@ export class ServerSetup {
     const applied = this.editor.applied;
     const use = this.use();
     const model = this.model.trim();
-    if (
-      this.phase !== "model" ||
-      !applied ||
-      (use && !model && !this.serverLoaded)
-    )
-      return false;
+    if (!this.complete || !applied) return false;
     const run = this.#run;
     this.phase = "saving";
     this.error = "";
@@ -237,8 +254,9 @@ export class ServerSetup {
             ),
           ),
           name: suggestedConnectionName(
-            this.#baseURL,
+            details,
             manualConnectionNames(applied.savedConnections),
+            applied.compatibilityProfiles,
           ),
           details,
         },
@@ -253,7 +271,8 @@ export class ServerSetup {
           ) ?? "saved";
     }
     const saved =
-      !!this.savedID && (!use || (await this.#choose(use, model)));
+      !!this.savedID && (!use ||
+        (await this.editor.setUpModel(use, model, this.type || null)));
     // The key belongs to the native credential store from here on.
     if (this.savedID) this.apiKey = "";
     if (run !== this.#run) return saved;
@@ -274,46 +293,6 @@ export class ServerSetup {
     return true;
   }
 
-  async #choose(purpose: Purpose, model: string): Promise<boolean> {
-    switch (purpose) {
-      case Purpose.Cleanup:
-        return this.editor.updateQuickSettings(
-          { postProcessing: { model, enabled: true } },
-          "processing-model",
-        );
-      case Purpose.Speech: {
-        const speech = this.editor.applied!.textToSpeech;
-        // Playback needs a voice before it can be on; other servers differ.
-        const voice = this.editor.applied!.modelProfiles.speech?.find(
-          (profile) => profile.id === ModelProfile.Generic,
-        )?.voices?.[0];
-        return this.editor.updateQuickSettings(
-          {
-            textToSpeech: {
-              model,
-              enabled: true,
-              voice: speech.voice || voice || "alloy",
-              speed: speech.speed || 1,
-            },
-          },
-          "speech-controls",
-        );
-      }
-      case Purpose.Voice:
-        return (
-          !model ||
-          this.editor.updateQuickSettings(
-            { voiceTranscription: { model } },
-            "voice-transcription",
-          )
-        );
-      default:
-        return (
-          !model || this.editor.updateQuickSettings({ model }, "stt-model")
-        );
-    }
-  }
-
   clear() {
     this.#run++;
     this.apiKey = "";
@@ -325,6 +304,8 @@ export class ServerSetup {
     this.allowUnencrypted = false;
     this.models = null;
     this.model = "";
+    this.types = [];
+    this.type = "";
     this.error = "";
     this.phase = "address";
   }

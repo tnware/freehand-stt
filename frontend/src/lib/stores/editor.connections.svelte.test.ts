@@ -272,7 +272,7 @@ describe("saving a connection form", () => {
     editor.connectionDraft!.details.baseURL = "http://127.0.0.1:8000/v1";
     await editor.saveConnection();
     expect(lastChange(SaveSettings)).toMatchObject({
-      name: "Local server",
+      name: "127.0.0.1:8000",
       details: { allowInsecureHTTP: true },
     });
     editor.beginConnection();

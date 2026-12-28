@@ -10,7 +10,6 @@
   import type { Session } from "$lib/stores/session.svelte";
   import { State, TTSPhase, TTSSource } from "$lib/state";
   import LanguagePicker from "$lib/components/settings/LanguagePicker.svelte";
-  import ModelProfilePicker from "$lib/components/settings/ModelProfilePicker.svelte";
   import RequestSettings from "$lib/components/settings/RequestSettings.svelte";
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
   import SettingRow from "$lib/components/settings/SettingRow.svelte";
@@ -98,26 +97,7 @@
       runtime={session.runtime}
       {onManageRuntime}
       {disabled}
-    >
-      <ModelProfilePicker
-        id="speech-model-profile"
-        value={speech.modelProfile}
-        profiles={settings.modelProfiles.speech ?? []}
-        {disabled}
-        onChange={(id) => {
-          speech.modelProfile = id;
-          speech.options = { language: "", instructions: "" };
-          if (id === ID.Qwen3TTS) speech.voice = "ryan";
-          if (
-            id === ID.MagpieTTS &&
-            !settings.modelProfiles.speech
-              ?.find((p) => p.id === id)
-              ?.voices?.includes(speech.voice)
-          )
-            speech.voice = "default";
-        }}
-      />
-    </TaskModel>
+    />
     <VoicePicker
       id="tts-voice"
       value={magpie && (!speech.voice || speech.voice === "alloy")

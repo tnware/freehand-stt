@@ -11,10 +11,8 @@
   import ValueRow from "../ValueRow.svelte";
   import ValueInput from "../ValueInput.svelte";
   import TaskModel from "../TaskModel.svelte";
-  import ModelProfilePicker from "../ModelProfilePicker.svelte";
   import { ID } from "$bindings/modelprofile";
   import LanguagePicker from "$lib/components/settings/LanguagePicker.svelte";
-  import { voiceRealtime } from "$lib/utils/modelSettings";
   import { Purpose } from "$bindings/savedconnection";
   import type { Settings } from "$lib/state";
   import type { SettingsEditor } from "$lib/stores/editor.svelte";
@@ -46,7 +44,6 @@
   const localModel = $derived(
     row?.status.models?.find((model) => model.id === row.instance.model),
   );
-  let profileNotice = $state("");
   const backend = $derived(
     settings.compatibilityProfiles.transcription?.find(
       (p) => p.id === cfg.compatibilityProfile,
@@ -65,39 +62,6 @@
           (p) => p.id === cfg.modelProfile,
         ),
   );
-  function chooseProfile(value: string) {
-    const selected = settings.modelProfiles.voiceTranscription?.find(
-      (p) => p.id === value,
-    );
-    if (!selected || selected.id === cfg.modelProfile) return;
-    const language =
-      selected.languages?.length &&
-      !selected.languages.some((l) => l.code === cfg.language)
-        ? (selected.languages[0]?.code ?? "auto")
-        : cfg.language;
-    profileNotice =
-      language !== cfg.language
-        ? `The previous language is unavailable. ${selected.languages?.find((l) => l.code === language)?.label ?? language} selected.`
-        : "";
-    const realtime = voiceRealtime(settings, selected.id, cfg.realtime);
-    if (realtime && !cfg.realtime) applyLive(true);
-    update({
-      language,
-      modelProfile: selected.id,
-      realtime,
-      transcriptionOptions: {
-        nemo: {
-          disablePunctuation: false,
-          normalize: false,
-          profanityFilter: false,
-          endpointingMilliseconds: 0,
-        },
-        prompt: "",
-        temperatureOverride: false,
-        temperature: 0,
-      },
-    });
-  }
   const busy = $derived(disabled || (managed && runtime.isBusy(instanceID)));
   const realtimeAvailable = $derived(
     !!profile?.capabilities.realtime && !!backend?.capabilities.realtime,
@@ -137,18 +101,7 @@
       {onManageRuntime}
       serverLoaded={!!serverLoaded}
       {disabled}
-    >
-      <ModelProfilePicker
-        id="voice-profile"
-        value={cfg.modelProfile}
-        profiles={settings.modelProfiles.voiceTranscription ?? []}
-        disabled={busy}
-        onChange={chooseProfile}
-      />
-    </TaskModel>
-    {#if profileNotice}<p class="form-note" role="status">
-        {profileNotice}
-      </p>{/if}
+    />
     <div class="form-row" data-shape="inline">
       <div class="form-caption min-w-0">
         <label for="voice-realtime" class="form-label">Live dictation</label>

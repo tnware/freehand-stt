@@ -49,10 +49,13 @@
   const busy = $derived(editor.saving);
   const reach = $derived(plainHTTPReach(form?.details.baseURL ?? ""));
   const suggestedName = $derived(
-    suggestedConnectionName(
-      form?.details.baseURL ?? "",
-      manualConnectionNames(catalog),
-    ),
+    form
+      ? suggestedConnectionName(
+          form.details,
+          manualConnectionNames(catalog),
+          editor.applied?.compatibilityProfiles,
+        )
+      : "",
   );
   const saved = $derived(
     form?.creating

@@ -6,7 +6,6 @@
   import TaskModel from "$lib/components/settings/TaskModel.svelte";
   import CleanupControls from "$lib/components/settings/CleanupControls.svelte";
   import CustomInstructionEditor from "$lib/components/settings/CustomInstructionEditor.svelte";
-  import ModelProfilePicker from "$lib/components/settings/ModelProfilePicker.svelte";
   import S1MiniProfileSettings from "$lib/components/settings/S1MiniProfileSettings.svelte";
   import SettingsCard from "$lib/components/settings/SettingsCard.svelte";
   import SettingRow from "$lib/components/settings/SettingRow.svelte";
@@ -67,17 +66,7 @@
       {runtime}
       {onManageRuntime}
       {disabled}
-    >
-      <ModelProfilePicker
-        id="cleanup-model-profile"
-        value={processor.preset}
-        profiles={settings.modelProfiles.postProcessing ?? []}
-        onChange={(id) => {
-          const profile = profiles.find((p) => String(p.id) === id);
-          if (profile) settings.postProcessing.preset = profile.id;
-        }}
-      />
-    </TaskModel>
+    />
   </SettingsCard>
 
   {#if selectedProfile?.id === PostProcessingPreset.PostProcessingPresetS1Mini}

@@ -18,6 +18,7 @@ import {
 import {
   applyModelOptions,
   applyModel,
+  applyModelType,
   modelFor,
   modelOptions,
   savedModelOptions,
@@ -31,6 +32,7 @@ import {
 } from "$lib/utils/connectionSetup";
 import { AuthenticationMode } from "$lib/state";
 import { ID } from "$bindings/compatibility";
+import type { ID as ModelProfile, Profile } from "$bindings/modelprofile";
 import type {
   Settings,
   ConnectionResult,
@@ -58,6 +60,7 @@ export interface SettingsEditorServices {
     typeof SettingsBindings,
     | "GetSettings"
     | "GetPostProcessingProfiles"
+    | "ModelProfilesFor"
     | "RetryConfiguration"
     | "ResetConfiguration"
     | "SaveSettings"
@@ -586,8 +589,9 @@ export class SettingsEditor {
         name:
           form.name.trim() ||
           suggestedConnectionName(
-            form.details.baseURL,
+            form.details,
             manualConnectionNames(this.applied?.savedConnections),
+            this.applied?.compatibilityProfiles,
           ),
         // Plain HTTP that never leaves this computer needs no extra permission.
         details:
@@ -636,6 +640,35 @@ export class SettingsEditor {
     this.discardSettingsDraft();
     return false;
   }
+  /** The kinds of model Freehand knows on a server that is not saved yet. */
+  async modelTypesFor(backend: ID, purpose: Purpose): Promise<Profile[]> {
+    return (
+      (await this.#service.settings.ModelProfilesFor(backend, purpose)) ?? []
+    );
+  }
+
+  /** Turns a feature on with a model from the server it now uses. */
+  async setUpModel(
+    purpose: Purpose,
+    model: string,
+    type: ModelProfile | null,
+  ): Promise<boolean> {
+    return this.#exclusive(() => {
+      const next = copySettings(this.applied!);
+      if (
+        !applyModel(next, purpose, model) ||
+        (type && !applyModelType(next, purpose, type))
+      )
+        throw new Error("The settings changed. Try again.");
+      if (purpose === Purpose.Cleanup) next.postProcessing.enabled = true;
+      if (purpose === Purpose.Speech) {
+        next.textToSpeech.enabled = true;
+        next.textToSpeech.speed ||= 1;
+      }
+      return this.#send(next);
+    });
+  }
+
   /**
    * Reads one unsaved server's metadata with the credential typed for it. An
    * address nobody has saved never receives a stored credential.

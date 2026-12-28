@@ -1,5 +1,5 @@
 import { Purpose } from "$bindings/savedconnection";
-import { ID } from "$bindings/modelprofile";
+import { ID, type Profile } from "$bindings/modelprofile";
 import { PostProcessingPreset } from "$bindings/config";
 import type { Options, TranscriptionOptions } from "$bindings/modelsettings";
 import type { TranscriptionOptions as InferenceTranscriptionOptions } from "$bindings/config";
@@ -203,5 +203,67 @@ export function applyModelOptions(
       options: { ...o.speech },
     });
   }
+  return true;
+}
+
+/** The kinds of model Freehand knows on the server this feature uses. */
+export function modelTypes(settings: Settings, purpose: Purpose): Profile[] {
+  const catalog = settings.modelProfiles;
+  return (
+    (purpose === Purpose.Voice
+      ? catalog.voiceTranscription
+      : purpose === Purpose.Transcription
+        ? catalog.transcription
+        : purpose === Purpose.Cleanup
+          ? catalog.postProcessing
+          : catalog.speech) ?? []
+  );
+}
+
+/** The library calls the one without special support "Generic". */
+export const modelTypeName = (type: Profile): string =>
+  type.id === ID.Generic ? "Other model" : type.name;
+
+/** Says which kind of model this is, starting from that kind's own options. */
+export function applyModelType(
+  settings: Settings,
+  purpose: Purpose,
+  id: ID,
+): boolean {
+  const type = modelTypes(settings, purpose).find((entry) => entry.id === id);
+  if (!type) return false;
+  if (purpose === Purpose.Cleanup) {
+    settings.postProcessing.preset =
+      id === ID.S1Mini
+        ? PostProcessingPreset.PostProcessingPresetS1Mini
+        : PostProcessingPreset.PostProcessingPresetGeneric;
+    return true;
+  }
+  const defaults = settings.rememberedModels?.defaults?.[purpose];
+  const options = modelOptions(settings, purpose);
+  const voice = type.voices?.includes(options.voice)
+    ? options.voice
+    : id === ID.Qwen3TTS
+      ? "ryan"
+      : id === ID.MagpieTTS
+        ? "default"
+        : options.voice || type.voices?.[0] || "alloy";
+  applyModelOptions(settings, purpose, modelFor(settings, purpose), {
+    ...(defaults ?? options),
+    profile: id,
+    voice,
+  });
+  const target =
+    purpose === Purpose.Voice
+      ? settings.voiceTranscription
+      : purpose === Purpose.Transcription
+        ? settings
+        : null;
+  if (
+    target &&
+    type.languages?.length &&
+    !type.languages.some(({ code }) => code === target.language)
+  )
+    target.language = type.languages[0].code;
   return true;
 }

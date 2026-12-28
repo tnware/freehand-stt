@@ -34,8 +34,8 @@
       {onChange}
     />
   <p class="form-note">
-    Uses S1-mini’s built-in instruction. To write your own, choose Generic as
-    the model profile.
+    Uses S1-mini’s built-in instruction. To write your own, choose
+    “Other model” as the model type.
   </p>
     <Disclosure title="S1-mini request details">
       <Field.Group class="gap-4">

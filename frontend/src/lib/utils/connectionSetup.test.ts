@@ -37,16 +37,25 @@ describe("server addresses", () => {
   });
 
   it("suggests a name that is not already used", () => {
-    expect(suggestedConnectionName("http://127.0.0.1:1/v1", [])).toBe(
-      "Local server",
+    const server = (baseURL: string, compatibilityProfile = ID.Generic) => ({
+      baseURL,
+      compatibilityProfile,
+    });
+    expect(suggestedConnectionName(server("http://127.0.0.1:81/v1"), [])).toBe(
+      "127.0.0.1:81",
     );
     expect(
-      suggestedConnectionName("https://speech.example.com/v1", [
+      suggestedConnectionName(server("http://localhost:81", ID.VLLM), [], {
+        transcription: [{ id: ID.VLLM, label: "vLLM" }],
+      } as unknown as Settings["compatibilityProfiles"]),
+    ).toBe("vLLM");
+    expect(
+      suggestedConnectionName(server("https://speech.example.com/v1"), [
         "Speech.example.com",
         "speech.example.com 2",
       ]),
     ).toBe("speech.example.com 3");
-    expect(suggestedConnectionName("", [])).toBe("");
+    expect(suggestedConnectionName(server(""), [])).toBe("");
   });
 });
 

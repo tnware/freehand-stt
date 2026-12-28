@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { CancellablePromise } from "@wailsio/runtime";
 import { Purpose } from "$bindings/savedconnection";
-import { ID } from "$bindings/modelprofile";
-import { PostProcessingPreset } from "$lib/state";
+import { ID, type Profile } from "$bindings/modelprofile";
+import type { SaveSettingsRequest } from "$bindings/settings";
+import { PostProcessingPreset, type Settings } from "$lib/state";
 import { applyModel, modelOptions } from "$lib/utils/modelSettings";
 import {
   createEditor,
@@ -256,4 +257,35 @@ describe("speech quick settings", () => {
     ).toBe(true);
     expect(editor.applied!.textToSpeech.voice).toBe("replacement");
   });
+});
+
+it("turns a feature on together with its model, keeping unfinished edits", async () => {
+  const SaveSettings = vi.fn(({ settings }: SaveSettingsRequest) =>
+    CancellablePromise.resolve({
+      ...settings,
+      revision: 2,
+    } as Settings),
+  );
+  const { editor } = createEditor(
+    serviceWithStatus(() => CancellablePromise.resolve(idle), {
+      settings: { SaveSettings },
+    }),
+  );
+  const start = configured();
+  start.postProcessing.enabled = false;
+  start.modelProfiles.postProcessing = [{ id: ID.S1Mini }] as Profile[];
+  editor.applySettingsSnapshot(start);
+  editor.draft!.overlaySizePercent = 130;
+  expect(await editor.setUpModel(Purpose.Cleanup, "tidy", ID.S1Mini)).toBe(
+    true,
+  );
+  expect(editor.applied).toMatchObject({
+    overlaySizePercent: 130,
+    postProcessing: {
+      enabled: true,
+      model: "tidy",
+      preset: PostProcessingPreset.PostProcessingPresetS1Mini,
+    },
+  });
+  expect(editor.dirty).toBe(false);
 });

@@ -3,6 +3,7 @@ import {
   type Catalog,
   type Connection,
 } from "$bindings/savedconnection";
+import { ID } from "$bindings/compatibility";
 import type { Settings } from "$lib/state";
 import { modelFor } from "./modelSettings";
 
@@ -47,15 +48,24 @@ export function completeServerURL(value: string): string {
   return `${privateHost(url.hostname) ? "http" : "https"}://${typed}`;
 }
 
-/** A name for people who do not care to choose one, unique in the catalog. */
+/**
+ * A name for people who do not care to choose one, unique in the catalog. The
+ * address says little about a server on this computer, so its type names it.
+ */
 export function suggestedConnectionName(
-  baseURL: string,
+  server: { baseURL: string; compatibilityProfile: ID },
   taken: readonly string[],
+  types?: Settings["compatibilityProfiles"],
 ): string {
-  const url = parse(baseURL);
+  const url = parse(server.baseURL);
   if (!url?.hostname) return "";
+  const type =
+    server.compatibilityProfile !== ID.Generic &&
+    [types?.transcription, types?.postProcessing, types?.speech]
+      .flatMap((list) => list ?? [])
+      .find(({ id }) => id === server.compatibilityProfile)?.label;
   const base = (
-    loopbackHost(url.hostname) ? "Local server" : url.hostname
+    loopbackHost(url.hostname) ? type || url.host : url.hostname
   ).slice(0, 60);
   const used = new Set(taken.map((name) => name.toLocaleLowerCase()));
   let name = base;

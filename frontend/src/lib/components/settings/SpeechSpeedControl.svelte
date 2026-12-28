@@ -33,7 +33,7 @@
   >
     {supported
       ? "Applies to the next generation, from 0.25× to 4×."
-      : "This model profile does not support adjustable speed."}
+      : "This model has one fixed speed."}
   </p>
   </div>
   <div class="form-control">

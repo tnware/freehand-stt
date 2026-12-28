@@ -2,7 +2,6 @@
   import type { ManagedRuntimeState } from "$lib/stores/managed-runtime.svelte";
   import type { SettingsEditor } from "$lib/stores/editor.svelte";
   import { Purpose } from "$bindings/savedconnection";
-  import ModelProfilePicker from "$lib/components/settings/ModelProfilePicker.svelte";
   import LanguagePicker from "$lib/components/settings/LanguagePicker.svelte";
   import TaskModel from "$lib/components/settings/TaskModel.svelte";
   import TranscriptionControls from "$lib/components/settings/TranscriptionControls.svelte";
@@ -48,43 +47,14 @@
       !settings.compatibilityProfiles.transcription?.find(
         (p) => p.id === settings.compatibilityProfile,
       )?.capabilities.realtime}
-  >
-    <ModelProfilePicker
-      id="transcription-model-profile"
-      value={settings.modelProfile}
-      profiles={settings.modelProfiles.transcription ?? []}
-      onChange={(id) => {
-        settings.modelProfile = id;
-        settings.transcriptionOptions = {
-          nemo: {
-            disablePunctuation: false,
-            normalize: false,
-            profanityFilter: false,
-            endpointingMilliseconds: 0,
-          },
-          prompt: "",
-          temperatureOverride: false,
-          temperature: 0,
-        };
-        const languages = settings.modelProfiles.transcription?.find(
-          (p) => p.id === id,
-        )?.languages;
-        if (
-          languages?.length &&
-          !languages.some((l) => l.code === settings.language)
-        ) {
-          settings.language = languages[0]?.code ?? "auto";
-        }
-      }}
-    />
-  </TaskModel>
+  />
   <ValueRow id="language" label="Spoken language">
     {#snippet control()}
       <LanguagePicker
         id="language"
         unavailableReason={!compatibility?.capabilities.languageHint &&
         !compatibility?.languages?.length
-          ? "This model profile does not support choosing a language."
+          ? "This model does not take a language."
           : ""}
         restricted={!!compatibility?.languages?.length}
         languages={compatibility?.languages?.length

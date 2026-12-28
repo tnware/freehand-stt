@@ -293,6 +293,7 @@ const serviceWithStatus = (
     GetSettings: () => CancellablePromise.resolve(settings),
     GetPostProcessingProfiles: () =>
       CancellablePromise.resolve(processingProfiles),
+    ModelProfilesFor: () => CancellablePromise.resolve([]),
     RetryConfiguration: () => CancellablePromise.resolve(settings),
     ResetConfiguration: () => CancellablePromise.resolve(settings),
     SaveSettings: () => CancellablePromise.resolve(settings),

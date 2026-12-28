@@ -15,6 +15,7 @@
   import { platformPresentation } from "$lib/platform";
   import { endpointHost } from "$lib/utils/endpoint";
   import { connectionWorkflows } from "$lib/utils/connectionChoices";
+  import { modelTypeName } from "$lib/utils/modelSettings";
 
   let {
     session,
@@ -85,7 +86,11 @@
     if (setup.phase === "model") return finish();
     query = "";
     // A server with its own model, or with nothing to run yet, has no more to ask.
-    if ((await setup.connect()) && (!purpose || setup.serverLoaded))
+    if (
+      (await setup.connect()) &&
+      setup.complete &&
+      (!purpose || setup.serverLoaded)
+    )
       await finish();
   }
 </script>
@@ -210,7 +215,9 @@
       <p class="content-meta mt-0.5">
         {setup.models
           ? "Choose a model."
-          : "It does not list its models. Enter the name of the one to use."}
+          : setup.serverLoaded
+            ? "It uses the model it already has loaded."
+            : "It does not list its models. Enter the name of the one to use."}
       </p>
     </div>
     {#if setup.models}
@@ -235,7 +242,7 @@
           </label>
         {:else}<p class="content-meta p-3">No model matches.</p>{/each}
       </div>
-    {:else}
+    {:else if !setup.serverLoaded}
       <Input
         aria-label="Model name"
         class="font-mono"
@@ -246,6 +253,35 @@
         disabled={locked}
         bind:value={setup.model}
       />
+    {/if}
+    {#if setup.types.length > 1}
+      <div class="server-field">
+        <p id={`${uid}-type-label`} class="content-value">
+          What kind of model is it?
+        </p>
+        <div
+          class="server-models"
+          role="radiogroup"
+          aria-labelledby={`${uid}-type-label`}
+        >
+          {#each setup.types as type (type.id)}
+            <label class={["server-model", { chosen: setup.type === type.id }]}>
+              <input
+                type="radio"
+                name={`${uid}-model-type`}
+                value={type.id}
+                disabled={locked}
+                bind:group={setup.type}
+              />
+              <span class="min-w-0">{modelTypeName(type)}</span>
+            </label>
+          {/each}
+        </div>
+        <p class="content-meta">
+          Freehand offers more options for the models it knows. You can change
+          this later.
+        </p>
+      </div>
     {/if}
   {/if}
   {#if setup.error}<p class="text-xs text-destructive" role="alert">
@@ -272,7 +308,7 @@
       type="submit"
       class="ml-auto"
       disabled={locked ||
-        (setup.phase === "address" ? !setup.canCheck : !setup.model.trim())}
+        (setup.phase === "address" ? !setup.canCheck : !setup.complete)}
     >
       {#if setup.busy}<LoaderCircleIcon
           class="motion-safe:animate-spin"
