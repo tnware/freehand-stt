@@ -21,7 +21,7 @@ llama-server.exe -hf ggml-org/Qwen3-ASR-0.6B-GGUF --host 127.0.0.1 --port 8080 -
 ```
 
 Add a **llama.cpp** connection for Voice or Audio file with the base URL
-`http://127.0.0.1:8080/v1`, then choose the **Qwen3-ASR** model profile. For
+`http://127.0.0.1:8080/v1`, then choose the **Qwen3-ASR** model type. For
 `ggml-org/Voxtral-Mini-4B-Realtime-2602-GGUF`, choose **Voxtral Mini Realtime** in
 Voice. That profile only works live, and Freehand stops a recording after 10 minutes.
 Give Voxtral at least `--ctx-size 8192` so that it can follow a recording that long.
@@ -72,7 +72,7 @@ Use these values in [Configure Freehand](#configure-freehand):
 | Base URL | `http://127.0.0.1:8080/v1` |
 | Authentication | **None** |
 | Model | Choose the served ID with **Refresh models** |
-| Model profile | **S1-mini by Superwhisper**; requires reasoning off |
+| Model type | **S1-mini by Superwhisper**; requires reasoning off |
 
 **Stop or restart:** press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the server terminal;
 rerun the command to restart with the cached model.
@@ -83,7 +83,7 @@ on the next inference request. Waking adds latency; omit the flag to keep it loa
 :::
 
 For a custom cleanup model, use its own GGUF and template requirements, then
-select the **Generic** model profile and enter your cleanup instruction.
+keep **Other model** as the model type and enter your cleanup instruction.
 S1-mini's fixed prompt is not a
 general chat prompt. The [post-processing guide](../../guides/post-processing/)
 explains raw fallback and the trained S1-mini controls.
@@ -97,8 +97,8 @@ For a manually configured service:
 1. Add a **Cleanup** server in **Servers**, using the **llama.cpp** profile.
 2. Name it and enter the chat API base URL, normally ending in `/v1`.
 3. Configure authentication and HTTP permission, then **Save server**. In **Voice transcription → Cleanup**, select that connection, enable cleanup, and list models or enter the served model ID.
-4. Choose **Model profile → Generic** for your own instruction, or **S1-mini by Superwhisper** for its built-in instruction.
-5. Save, then explicitly review cleanup of a short transcript.
+4. Under **Model type**, keep **Other model** for your own instruction, or choose **S1-mini by Superwhisper** for its built-in instruction.
+5. Review cleanup of a short transcript.
 
 </Steps>
 
@@ -116,7 +116,7 @@ including its exact prompt and required thinking-disabled behavior.
 | Response | String message in the first choice |
 | `finish_reason=length` | Uses raw text instead of incomplete cleanup |
 
-For a manual Connection, choose the **model profile** separately: Generic uses
+For a manual Connection, choose the **model type** separately: Other model uses
 your instruction; S1-mini uses its fixed prompt and trained controls. Choosing
 the llama.cpp backend profile does not select or load a cleanup model for you.
 
@@ -138,11 +138,11 @@ In **Voice transcription → Cleanup → Generation controls**:
 | Control                    | Request behavior                                                                                                               |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Limit output tokens        | Sends `max_tokens` only when enabled, from 1 to 65,536. Off omits the field; a valid number is retained locally.               |
-| Disable reasoning, Generic | Sends `reasoning_effort: "none"` when enabled. Off leaves reasoning to the server.                                             |
-| Disable reasoning, S1-mini | Required and automatically sent on every cleanup request through this backend. It cannot be turned off for this model profile. |
+| Disable reasoning, Other model | Sends `reasoning_effort: "none"` when enabled. Off leaves reasoning to the server.                                             |
+| Disable reasoning, S1-mini | Required and automatically sent on every cleanup request through this backend. It cannot be turned off for this model type. |
 
 S1-mini always requests reasoning off through this backend. This does not change
-the optional reasoning setting saved for a Generic cleanup model.
+the optional reasoning setting saved for another cleanup model.
 
 :::caution[Keep server-side reasoning off for S1-mini]
 The server and model template must honor the request. An older server can ignore

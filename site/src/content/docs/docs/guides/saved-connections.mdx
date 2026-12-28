@@ -20,14 +20,15 @@ To add another one:
 
 <Steps>
 
-1. **Open the task's Transcription page**, **Voice and speed** for speech, or
+1. **Open the task's Transcription page**, **Voice** for speech, or
    **Cleanup** for cleanup. Choose **Add server…** under **Runs on**.
 2. **Enter the address**, a key if the server needs one, and the **Server type**.
    The task you came from is already chosen. For an `http://` address on another
    computer, turn on **Allow an unencrypted connection** only if you trust the network.
 3. **Choose Connect.** Freehand reads the server's model list. Nothing is saved
    and no audio is sent.
-4. **Pick a model** and finish. The server is saved and selected for this task.
+4. **Pick a model and its type**, then finish. The server is saved and selected for
+   this task. Keep **Other model** if yours is not in the list of types.
 
 </Steps>
 
@@ -52,7 +53,7 @@ drops them.
 | In Servers | In workflow options |
 | --- | --- |
 | Name and supported uses | Which server it runs on |
-| Server type and server address | Model, model profile, and language |
+| Server type and server address | Model, model type, and language |
 | Authentication and stored key | Cleanup preset and instructions |
 | Unencrypted connection permission | Voice, speed, and feature enable switches |
 | Transcription health path and headers | Timeouts and model/backend options |
@@ -90,15 +91,14 @@ ignored.
 
 | Action | Result |
 | --- | --- |
-| Choose another server under **Runs on** | Switches immediately after resolving any draft; restores its last model/options for that task |
+| Choose another server under **Runs on** | Switches immediately; restores its last model/options for that task |
 | **Manage servers…** / **Edit** | Opens the list / the selected server |
 | **Use for…** in the editor | Selects this server for a supported workflow and opens model settings; checkmarks show current uses |
 | **… → Duplicate** | Creates an inactive copy with no remembered model preferences; later edits/key replacements affect only the copy |
 | **… → Delete** | Removes an inactive entry after confirmation |
 
 To delete an active entry or remove a use, first choose another server or
-**None selected** in every affected task. When switching with draft settings,
-**Save** or **Discard** resolves them; **Keep editing** cancels the switch.
+**None selected** in every affected task.
 A server without a model needs one, and Cleanup/Speech must be enabled again.
 
 Use unique names. You can save up to **32 servers per use**: Voice,
@@ -142,11 +142,11 @@ has permission to run the selected model. See [credentials and transport](../pri
 ### Discover speech voices
 
 Speaches, Kokoro-FastAPI, and vLLM-Omni offer **Refresh voices** under **Text to
-speech → Voice and speed**. Search or type a voice ID. Speaches may identify voices for
+speech → Voice**. Search or type a voice ID. Speaches may identify voices for
 the selected model; server-wide lists are labelled. Refreshing neither selects
-a voice nor generates audio. Save to remember the voice for that server and model.
+a voice nor generates audio. Freehand remembers the voice for that server and model.
 
 <CardGrid>
-  <LinkCard title="Choose model behavior" href="../../models/" description="Match model profiles to the selected task and backend." />
+  <LinkCard title="Choose model behavior" href="../../models/" description="Match the model type to the model your server runs." />
   <LinkCard title="Recover saved settings" href="../troubleshooting/#saved-settings-need-attention" description="Resolve rejected edits, loading failures, and backup restoration." />
 </CardGrid>

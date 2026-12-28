@@ -12,7 +12,7 @@ configured a service yet, start with [Get started](../../getting-started/).
 | I want to… | Open | Result |
 | --- | --- | --- |
 | Dictate into another application | **Voice transcription** | Text inserted while the captured destination is still safe, or available to copy |
-| Transcribe an existing recording | **Audio file** | A transcript you copy explicitly |
+| Transcribe an existing recording | **Audio file** | A transcript you copy or save as a text file |
 | Hear text read aloud | **Text to speech** | Audio you can play and explicitly save |
 
 Press <kbd>Ctrl</kbd> + <kbd>K</kbd> on Windows or <kbd>⌘</kbd> + <kbd>K</kbd> on
@@ -48,8 +48,7 @@ focus identity also blocks delivery within the same app and window. Field
 identity is best-effort, so keep the original text field focused. See [safe insertion](../privacy-and-safety/#safe-text-insertion).
 :::
 
-To change inputs, choose **Microphone** in the Voice sidebar, select a device,
-and choose **Save**. **System default microphone** follows the system setting;
+To change inputs, choose **Microphone** in the Voice sidebar and select a device. **System default microphone** follows the system setting;
 **Refresh** finds a newly connected device. A disconnected saved device stays selected until you reconnect or replace it.
 
 ### Toggle recording
@@ -69,6 +68,12 @@ it to finish. Automatic silence ending does not stop a held recording. Supported
 modifier-only combinations and conflict recovery are covered in
 [Keyboard shortcuts](../../reference/shortcuts/).
 
+### Copy the last dictation
+
+Assign **Copy last dictation** in **Settings → Shortcuts** to put your latest
+transcript on the clipboard from any app, without opening Freehand. The overlay
+confirms the copy, or says there is no dictation to copy yet.
+
 ### Long dictation and VAD
 
 Voice activity detection (VAD) identifies speech and silence on your computer and
@@ -87,8 +92,8 @@ For a preview that changes while you speak, use [Live transcription](../live-tra
 ## Audio files
 
 Open **Audio file**, choose a recording, then choose **Transcribe**. File selection
-does not upload anything until you start. Results always need explicit **Copy**;
-you do not need a microphone or completed Voice setup.
+does not upload anything until you start. Results always need explicit **Copy**
+or **Save**; you do not need a microphone or completed Voice setup.
 
 <LinkCard title="Transcribe an audio file" href="../audio-files/" description="Choose a file, use streamed results, and recover from an incomplete request." />
 
@@ -119,7 +124,7 @@ clears when Freehand exits. Copy text you want to keep before quitting.
 
 ## Current result and task settings
 
-**Current result** holds the latest transcript even with history off. **Copy**
+The **Transcript** area holds the latest transcript even with history off. **Copy**
 recovers a result after failed insertion; **Clear** removes it; **Listen** plays
 it when speech is enabled. Your next dictation replaces the Voice result. If that
 recording is cancelled, fails, or contains no speech, the earlier transcript stays.
@@ -128,7 +133,7 @@ names, stays until the new one replaces it. Clear or replace a selected file to
 remove its result.
 
 The left sidebar lists the workflow's pages. Open **Transcription** to choose a
-connection and model, or another page for its options, then choose **Save**. Changing settings does not alter work already running.
+server and model, or another page for its options. Changing settings does not alter work already running.
 
 <span id="workspace-layout"></span>
 <span id="window-controls"></span>
@@ -142,15 +147,12 @@ connection and model, or another page for its options, then choose **Save**. Cha
 
 ## Finding and adjusting settings
 
-Use **Settings** for **General**, **Shortcuts**, **Overlay**, and **Vocabulary**.
-Use the pages in each workflow's left sidebar for transcription, microphone,
-cleanup, speech, or delivery options. **Find settings** searches by page name or terms such as
-“glow” and “hotkey”; Enter opens the first match and Escape clears the filter.
+Use **Settings** for **General** and **Shortcuts**, and the pages in each workflow's
+left sidebar for everything about that task. Search with <kbd>Ctrl</kbd> + <kbd>K</kbd>
+finds any page by name or by terms such as “glow” and “hotkey”.
 
-Leaving unsaved options offers **Save**, **Discard**, or **Keep editing**. A
-failed save keeps the draft and previous applied settings. The
-[workspace guide](../workspace/#save-settings) explains saving, detailed
-options, and model pickers.
+Changes are saved as you make them. The
+[workspace guide](../workspace/#change-settings) explains where each option lives.
 
 ## Action feedback
 
@@ -167,10 +169,12 @@ See [Troubleshooting](../troubleshooting/) for the visible failure category.
 
 ## Status overlay and tray
 
-The passive overlay shows recording, processing, and copy-required state without
-taking focus. Error and **needs copy** notices disappear after five seconds;
-the result or error remains available in Freehand. Configure it under
-**Settings → Overlay**, or add [live captions](../live-transcription/).
+The passive overlay shows recording, processing, and results without taking focus.
+When a dictation ends without typing, it says why: nothing was heard, the
+microphone stopped, your words were not transcribed, or your text is waiting for
+you to copy. These notices disappear after a few seconds; the
+result or error remains available in Freehand. Configure the overlay under
+**Voice → Overlay**, or add [live captions](../live-transcription/).
 
 Click the Windows tray or macOS menu-bar icon for recording controls, the Voice
 connection and model, and the latest result with **Copy**. Choose **Open Freehand**
@@ -179,7 +183,7 @@ cancelling work. On Windows, focus the destination and use your shortcut when
 you want to choose exactly where recording will deliver.
 
 :::note[Closing the window keeps Freehand running]
-Resolve any unsaved settings, then close to hide the workspace. Right-click the
+Closing only hides the workspace. Right-click the
 tray or menu-bar icon and choose **Quit**, or use **File → Quit Freehand**, to exit and cancel active work. Let an
 audio export finish first: interrupting it can leave a partial WAV file.
 :::

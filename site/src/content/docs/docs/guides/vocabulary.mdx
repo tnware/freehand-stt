@@ -13,19 +13,18 @@ spelling. Voice and audio files share one list, with separate opt-ins.
 
 <Steps>
 
-1. **Open Settings → Vocabulary**, or **Vocabulary**
-   in Voice or Audio file. Both edit the same list.
+1. **Open Vocabulary** in Voice or Audio file. Both edit the same list.
 2. **Enter one name or phrase per line.** Spaces inside a phrase are preserved;
    blank lines and exact duplicates are ignored when sending hints.
-3. **Choose where to use it.** Your first list turns on both Voice transcription
-   and Audio-file transcription; switch off either one. Check each
-   workflow's support status; its help button explains model restrictions.
-4. **Choose Save.** Changes apply to the next recording or file job, not active work.
+3. **Choose where to use it.** Your first list turns on both **Voice** and
+   **Audio files**; switch off either one. If the model a task uses cannot take a
+   word list, its row says so and offers **Change model type**.
 
 </Steps>
 
 The list and opt-ins stay saved when changing connections/models. Voice uses the
-same terms in completed and realtime mode where supported. Terms are stored
+same terms in completed and realtime mode where supported. Changes apply to
+the next recording or file job, not active work. Terms are stored
 locally and sent only to an enabled, supported transcription destination; review
 sensitive names before switching servers.
 
@@ -63,7 +62,7 @@ NeMo-Speech.cpp** and choose **Update**. A server you run yourself needs the
 current Nemotron file, which includes its tokenizer.
 :::
 
-Generic compatibility does not prove every model uses context hints. Vocabulary
+A compatible server does not prove every model uses context hints. Vocabulary
 is separate from cleanup instructions, S1-mini context categories, and speech
 pronunciation; terms are not injected into those controls.
 
@@ -78,9 +77,9 @@ the phrase for editing. Context-based feedback includes existing context in the 
 | Exact duplicate | Sent once after trimming surrounding whitespace; the saved text is not rewritten |
 | Case difference | A distinct phrase |
 | Workflow **off** | Feedback only; it does not enable the workflow |
-| Support check failed | Choose **Try again**; your draft stays in place |
+| Support check failed | Choose **Try again**; your list stays in place |
 
 The list must fit the 16,384-byte storage limit before detailed line feedback is
-available. Save after correcting it.
+available.
 
 <LinkCard title="Choose other recognition controls" href="../connect-a-server/#transcription-controls" description="Use subject context, temperature, or a model-specific option alongside vocabulary." />

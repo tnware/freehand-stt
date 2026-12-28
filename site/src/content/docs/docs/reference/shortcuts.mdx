@@ -1,19 +1,19 @@
 ---
 title: Keyboard shortcuts
-description: Configure global recording, hold-to-talk, and show-window shortcuts.
+description: Configure global recording, hold-to-talk, copy, and show-window shortcuts.
 ---
 
 import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-Assign shortcuts for **Toggle recording**, **Hold to talk**, and **Show Freehand**
-under **Settings → Shortcuts**. All three actions are optional.
+Assign shortcuts for **Toggle recording**, **Hold to talk**, **Copy last dictation**,
+and **Show Freehand** under **Settings → Shortcuts**. All four are optional.
 
 <Steps>
 
 1. Choose the shortcut field and press the combination you want to use. Press
    <kbd>Escape</kbd> to cancel capture.
-2. Check the capture result and choose **Save**. To disable an action, choose
-   **Clear** and save; an empty toggle does not restore the default. If the
+2. The new shortcut is saved and works right away. To disable an action, choose
+   **Clear**; an empty toggle does not restore the default. If the
    shortcut is taken, its row says so and your previous shortcuts keep working.
 3. Focus a destination text field and try your recording shortcut. This lets
    Freehand capture the intended destination when recording begins.
@@ -25,6 +25,10 @@ Finish setup and record with the on-screen controls, then review and explicitly
 copy the result. For insertion into another app, start with a working shortcut
 while that destination is focused.
 :::
+
+**Copy last dictation** puts your latest transcript on the clipboard from any app
+and types nothing. The overlay confirms the copy. It works with history off, for as
+long as the transcript is shown in Freehand.
 
 ## Tray quick view
 
@@ -48,6 +52,7 @@ shortcut. Quick view does not start or stop recordings.
 | Action | Required | Accepted forms | Default |
 | --- | --- | --- | --- |
 | Toggle recording | No | One or more modifiers plus a supported primary key; or F13-F24 alone | `Ctrl+Shift+Space` |
+| Copy last dictation | No | One or more modifiers plus a supported primary key; or F13-F24 alone | Unassigned |
 | Show Freehand | No | One or more modifiers plus a supported primary key; or F13-F24 alone | Unassigned |
 | Hold to talk | No | The global forms above; or two or more modifiers alone | Unassigned |
 
@@ -61,6 +66,7 @@ keys and avoid taking over ordinary typing or navigation.
 | Action | Accepted forms | Default |
 | --- | --- | --- |
 | Toggle recording | Modifier plus a supported primary key; or F13–F20 alone | `Control+Shift+Space` |
+| Copy last dictation | Modifier plus a supported primary key; or F13–F20 alone | Unassigned |
 | Show Freehand | Modifier plus a supported primary key; or F13–F20 alone | Unassigned |
 | Hold to talk | The forms above; or two or more modifiers alone | Unassigned |
 
@@ -71,7 +77,7 @@ combinations. Fn is not a recordable modifier, though hardware may use it to
 produce a function-key event.
 
 :::note[macOS permissions and recovery]
-Toggle/Show use Carbon shortcuts without Accessibility or Input Monitoring.
+Toggle, Copy, and Show use Carbon shortcuts without Accessibility or Input Monitoring.
 Capturing a new shortcut needs both permissions; hold-to-talk needs keyboard
 observation. After restoring access or leaving Secure Input, release all keys
 and choose **Retry hold-to-talk**. See [macOS setup](../../guides/macos-setup/).
@@ -99,15 +105,15 @@ cover the user's representative layouts and accessibility-key configuration.
 | Incomplete, unsupported, or Windows-reserved combination | Record a supported form from the Windows table |
 | Duplicate in Freehand | Assign a different combination |
 | Cancelled or timed out | Try capture again; the previous bindings are restored |
-| Rejected during Save | Try another combination; the complete previous shortcut set is restored |
-| Saved shortcut unavailable at startup | Open **Settings → Shortcuts** to replace it, or **Clear** and save |
+| Rejected by Windows | Try another combination; the complete previous shortcut set is restored |
+| Saved shortcut unavailable at startup | Open **Settings → Shortcuts** to replace it, or **Clear** it |
 
 <details>
-<summary>Why a valid capture can still fail during Save</summary>
+<summary>Why a valid capture can still be rejected</summary>
 
 Windows does not expose a supported inventory of global shortcuts owned by
-other processes. Toggle and show availability is therefore known only when
-`RegisterHotKey` runs during Save. A Windows rejection is reported separately
+other processes. Availability is therefore known only when
+`RegisterHotKey` runs as the shortcut is saved. A Windows rejection is reported separately
 from an in-app duplicate, and the settings transaction restores the complete
 previous shortcut set rather than persisting a partially applied replacement.
 
@@ -120,7 +126,7 @@ previous bindings.
 If a saved shortcut is unavailable at startup, Freehand keeps your saved choice
 but leaves that binding inactive. Other available shortcuts still work. No
 fallback key is selected automatically. Open **Settings → Shortcuts** to record
-a replacement directly, or **Clear**, save, and record one later. Capture only
+a replacement directly, or **Clear** it and record one later. Capture only
 pauses and restores bindings Freehand successfully registered; an existing
 startup conflict does not prevent recording a replacement.
 

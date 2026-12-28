@@ -18,8 +18,8 @@ page covers it.
 
 ## Use a vLLM server
 
-Choose **vLLM** for the connection and **Qwen3-ASR** for the model profile.
-The model profile enables Qwen's language and context controls. Select it
+Choose **vLLM** for the connection and **Qwen3-ASR** for the model type.
+The model type enables Qwen's language and context controls. Select it
 yourself; Freehand does not infer it from a model name or download models.
 
 ### Connect Freehand
@@ -35,13 +35,12 @@ first, then return here with its base URL and authentication details.
    A local unauthenticated server uses **None**.
    Remote deployments use their own address and authentication.
 2. In **Voice → Transcription**, select that connection, check its model list,
-   choose **Qwen/Qwen3-ASR-1.7B**, then choose the **Qwen3-ASR** model profile.
+   choose **Qwen/Qwen3-ASR-1.7B**, then choose the **Qwen3-ASR** model type.
 3. Turn on **Live dictation** on this same page for live results. The overlay
    shows the newest words while you speak, unless it is off. Stop recording to finalize,
    optionally clean up, and safely insert.
 4. Turn live dictation off for completed recordings and pause-aware checkpoints.
    Select the connection and model separately in **Audio file** to use files.
-5. Choose **Save** to apply the workflow settings.
 
 </Steps>
 
@@ -51,7 +50,7 @@ Metadata checks only read the server's health/model endpoints. These checks do n
 
 | Setting                 | Completed recording / audio file       | Realtime microphone                            |
 | ----------------------- | -------------------------------------- | ---------------------------------------------- |
-| Model profile           | Qwen3-ASR                              | Same profile and selected model                |
+| Model type              | Qwen3-ASR                              | Same type and selected model                   |
 | Language                | Automatic or a supported language hint | Automatic only                                 |
 | Context hint            | Recognition context, sent as `prompt`  | Unavailable                                    |
 | Shared Vocabulary       | Appended to context when enabled       | Unavailable; list and preference preserved     |
@@ -68,7 +67,7 @@ Dialects, translation, forced alignment, timestamps,
 diarization, and model training have no controls in this profile.
 
 Context and vocabulary are recognition hints, not a chat instruction or a
-guarantee of spelling. The shared library remains in **Settings → Vocabulary**.
+guarantee of spelling. The shared list is on the **Vocabulary** page.
 Completed settings stay saved when realtime is enabled and apply again when
 it is disabled. Realtime sends no language, prompt, vocabulary, or temperature.
 

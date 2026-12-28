@@ -9,7 +9,7 @@ Freehand's **NeMo-Speech.cpp** backend profile supports the **v0.4.0** server AP
 for microphone recordings, audio-file uploads, realtime microphone audio, and
 [MagpieTTS speech generation](../../models/magpie-tts/).
 
-| Task | Model profile |
+| Task | Model type |
 | --- | --- |
 | Completed or realtime transcription; language and vocabulary controls | [Nemotron 3.5 ASR streaming](../../models/nemotron/) |
 | Completed transcription with automatic language detection | [Parakeet TDT v3](../../models/parakeet/) |
@@ -77,14 +77,14 @@ words. A standalone diarizer alone cannot serve this app workflow.
 
 Connection checks read metadata only. They show advertised capabilities and
 device, plus the version when `/health` is available. The qualified version is
-**0.4.0**; metadata does not prove inference support or choose a model profile.
+**0.4.0**; metadata does not prove inference support or choose a model type.
 
 <details>
 <summary>Which models appear in each workflow?</summary>
 
 Each workflow filters models by advertised capability. Transcription also keeps
 entries whose capability is unknown. Connection diagnostics can show both
-transcription and speech models from a combined server. Generic model behavior
+transcription and speech models from a combined server. The **Other model** type
 offers completed transcription; choose Nemotron explicitly for Voice's
 **Live dictation** switch.
 
@@ -108,7 +108,7 @@ keeps the same Voice connection and model for completed recordings.
 Choose the qualified **Nemotron 3.5 ASR streaming** or **Parakeet TDT v3** model
 profile, then open **NeMo transcription controls** in the workflow's
 Transcription options. Voice and audio files remember their controls separately
-for each connection and model. Save applies changes to the next request.
+for each connection and model. Changes apply to the next request.
 
 | Control                       | Default           | Effect and prerequisites                                                                                                                                                                        |
 | ----------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

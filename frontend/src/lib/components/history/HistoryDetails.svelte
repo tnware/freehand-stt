@@ -548,7 +548,7 @@
             </dd>
             <dt class="text-muted-foreground">Model</dt>
             <dd>{@render modelValue(processing.model)}</dd>
-            <dt class="text-muted-foreground">Profile</dt>
+            <dt class="text-muted-foreground">Model type</dt>
             <dd>
               {processingProfileName([], processing.preset)}
             </dd>

@@ -16,12 +16,13 @@ For another service, [save a speech connection](../connect-a-server/) first.
 
 <Steps>
 
-1. **Open Text to speech → Voice and speed** and choose a connection and model.
-2. **Choose a model profile and voice.** Use **Refresh models**
-   and supported **Refresh voices** to read metadata, or enter exact IDs.
-3. **Choose Save.** Choosing the first model turns text to speech on. If you turn
+1. **Open Text to speech → Voice** and choose a server or local model.
+   Setting up the first one turns text to speech on. If you turn
    it off later, **Turn on** beside the composer brings it back.
-4. **Enter your text**, then choose **Speak** or press <kbd>Ctrl</kbd> +
+2. **Choose a voice.** If your model has its own **Model type**, choose it to see its
+   voices and options. **Refresh models** and **Refresh voices** read what the server
+   offers, or enter exact names.
+3. **Enter your text**, then choose **Speak** or press <kbd>Ctrl</kbd> +
    <kbd>Enter</kbd>. Enter alone adds a new line. Audio plays when generation succeeds.
 
 </Steps>
@@ -34,24 +35,27 @@ memory until cleared, replaced, a recording begins, or Freehand exits. Saving
 an audio file is explicit.
 :::
 
-## Preview a voice before saving
+<span id="preview-a-voice-before-saving"></span>
 
-In **Text to speech → Voice and speed**, turn on **Enable text to speech** and choose **Preview**
-beside the voice selector. This sends a fixed sample phrase to the selected
-service using your **unsaved choices**. It does not save settings or enable
-playback elsewhere. Stop and preview again to hear changes; save to apply them
-to the composer and Listen actions.
+## Preview a voice
+
+In **Text to speech → Voice**, choose **Preview** beside the voice. This sends a fixed
+sample phrase to the selected service using the voice, language, style, and speed
+shown on the page. Stop and preview again after a change to hear it.
 
 ## Control playback
+
+One player at the bottom of the window plays previews, your own text, and
+transcripts, on every page.
 
 | Action | What happens |
 | --- | --- |
 | **Pause** / **Resume** | Pauses or continues existing audio |
 | Playback slider | Moves when you release it; use arrows, Home, or End with the slider focused |
-| **Restart** in **Playback actions** | Replays existing audio from the beginning |
+| **Start over** / **Play again** | Replays existing audio from the beginning |
 | **Stop** | Cancels active generation or stops playback |
-| **Save generated speech** | Exports the full generated audio, regardless of playback position |
-| Clear completed audio in **Playback actions** | Removes the retained audio from memory |
+| **Save as an audio file** | Exports the full generated audio, regardless of playback position |
+| **Discard this audio** | Removes the retained audio from memory and hides the player |
 
 Seeking while playing continues playback. Seeking while paused or after
 completion leaves audio paused until **Resume**. It uses audio already in memory
@@ -75,8 +79,8 @@ Open **Details** beside playback controls for the explanation and **Speech
 settings**. Check the system output device and volume. In the composer,
 **Try again** uses the current draft; failure does not erase it.
 
-If **Restart** rewinds but cannot open the output device, audio stays paused at
-the beginning. Correct the device and use **Resume** or **Restart**. You can
+If **Start over** rewinds but cannot open the output device, audio stays paused at
+the beginning. Correct the device and use **Resume** or **Start over**. You can
 still save or clear retained audio. A failed rewind leaves the existing session
 and position in place.
 

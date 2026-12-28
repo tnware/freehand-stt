@@ -9,7 +9,7 @@ import { availableBackends } from "../../../../data/backends";
 export const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 Choose a **backend profile** for the API your server exposes. Choose a
-**model profile** separately for the languages and controls of its loaded model.
+**model type** separately for the languages and controls of its loaded model.
 The server can run on your computer, a LAN server, a VPS, or a hosted service.
 
 <CardGrid>
@@ -93,8 +93,8 @@ Health and discovery never generate audio or run transcription.
 | Where | Configure |
 | --- | --- |
 | **Servers** on the activity rail | Endpoint, authentication, backend profile, and allowed uses |
-| **Transcription**, or **Voice and speed** in Text to speech | Active connection, model, model profile, voices, and model options |
-| **Cleanup** in Voice or Audio file | Cleanup connection, model, profile, and instructions |
+| **Transcription**, or **Voice** in Text to speech | Active connection, model, model type, voices, and model options |
+| **Cleanup** in Voice or Audio file | Cleanup connection, model, model type, and instructions |
 | **Local models** | Models Freehand installs and runs on this computer |
 
 Voice transcription, Audio-file transcription, Cleanup, and Text to speech

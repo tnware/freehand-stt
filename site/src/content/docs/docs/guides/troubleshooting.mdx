@@ -30,12 +30,12 @@ file or Text to speech without completing Voice setup.
 | --- | --- |
 | Voice | Transcription connection/model, required authentication, microphone, and initial metadata check; shortcut optional |
 | Audio file | Its transcription connection/model, authentication if required, and a supported file |
-| Text to speech | Its connection/model/voice, authentication if required, and **Enable text to speech** |
+| Text to speech | Its connection/model/voice, authentication if required, and **Text to speech** turned on |
 
 <Steps>
 
-1. **Open the unfinished Voice readiness item.** Correct its settings and save
-   at the bottom of the page. First-run controls apply valid changes immediately.
+1. **Open the unfinished Voice readiness item.** Correct its settings; valid
+   changes are saved as you make them.
 2. **Check the URL, model, and authentication.** Most base URLs include `/v1`;
    whisper.cpp uses the root and server-loaded model. Enter a required key in
    **Servers**, and allow an unencrypted connection only on a network you trust.
@@ -62,7 +62,7 @@ Use **Refresh models** (or **Check server** for whisper.cpp) on the task, then
 | Connection | A usable response from the configured metadata route |
 | Authentication | Acceptance of that metadata request; public health routes cannot prove inference permissions |
 | Selected model | Whether an ID is advertised; health-only checks cannot list models and whisper.cpp uses the loaded model |
-| Configuration | Support in Freehand for the model profile/options, including required voice or reasoning settings |
+| Configuration | Support in Freehand for the model type and options, including required voice or reasoning settings |
 
 :::note[Metadata success is not an inference test]
 Checks do not submit audio or prompts. An unlisted alias may work, and a listed
@@ -103,8 +103,8 @@ speech independently.
    unplugging, disabling, or replacing it. For a local connection, wait until its
    runtime is **Running**.
 2. **Finish or cancel audio-file transcription.** It cannot run alongside capture.
-3. **Check Settings → Shortcuts.** Replace an unavailable chord or **Clear** it
-   and save, then use on-screen recording controls.
+3. **Check Settings → Shortcuts.** Replace an unavailable chord or **Clear** it,
+   then use on-screen recording controls.
 4. **Stop speech playback if needed.** Recording normally stops it first. If
    playback cannot stop, capture does not start; stop explicitly or quit from
    the tray and relaunch.
@@ -147,7 +147,7 @@ review its timeout before the next attempt.
 | Symptom | Check |
 | --- | --- |
 | S1-mini skipped | English-only language restrictions; [language compatibility](../languages/#s1-mini-cleanup-is-english-only) |
-| S1-mini returns empty output | Explicit S1-mini model profile and required reasoning-off configuration |
+| S1-mini returns empty output | S1-mini chosen as the **Model type**, and the required reasoning-off configuration |
 | Reported output limit | Raise the output budget for the complete transcript or shorten input |
 | Incomplete text with no reported error | Compare with raw text in enabled history; omissions cannot always be detected |
 
@@ -173,31 +173,29 @@ picker formats, size limits, and response modes.
 
 ## Speech playback produces no sound
 
-Check the system output device and volume, then **Text to speech → Voice and speed**.
+Check the system output device and volume, then **Text to speech → Voice**.
 
 | Check | Action |
 | --- | --- |
-| Enabled/configured service | Enable speech, verify its `POST /v1/audio/speech` route, model and voice ID, then save |
+| Enabled/configured service | Enable speech, verify its `POST /v1/audio/speech` route, model and voice ID |
 | Managed NeMo | Select MagpieTTS, start the shared runtime, wait for Running, and select NeMo in Speech |
-| Preview differs from playback | Preview uses unsaved choices; save to apply them to Speak/Listen |
 | No request started | Choose **Speak** for a draft or **Listen** on a completed transcript |
 | Endpoint/output settings changed | Generate speech again |
 
-If **Restart** rewinds but cannot open the output device, audio stays paused at
-the beginning. Correct the device and use **Resume** or **Restart**; retained
+If **Start over** rewinds but cannot open the output device, audio stays paused at
+the beginning. Correct the device and use **Resume** or **Start over**; retained
 audio can still be saved or cleared. Failed rewind keeps the existing session.
 See [speech playback controls](../text-to-speech/#control-playback).
 
 ## Saved settings need attention
 
-If saved settings change while you are editing, Freehand keeps the draft and
-reports the change. Save your intended edits, or discard to load the latest
-values; refresh does not silently replace your work.
+If a change is not saved, the page says **This change is not saved**. Choose
+**Try again**, or **Undo it** to return to the saved value.
 
 ### An edited value was rejected
 
-Correct the marked setting, then save again. Other draft edits remain and applied
-settings are unchanged. For example, **Voice → Microphone → Maximum duration** allows
+Correct the marked setting; it is saved when you leave the field. Until then
+Freehand keeps using the earlier value. For example, **Voice → Microphone → Maximum duration** allows
 **1–262 seconds** without splitting or **1–3,600 seconds** with splitting.
 
 ### Saved configuration cannot be loaded

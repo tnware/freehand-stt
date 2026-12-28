@@ -446,7 +446,7 @@
       icon: PanelBottomIcon,
       group: "Layout",
       label: "Toggle bottom panel",
-      keywords: "panel show hide recent output diagnostics",
+      keywords: "panel show hide recent output",
       disabled: !bottomAvailable,
       run: () => layout.toggleBottom(),
     },

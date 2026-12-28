@@ -1,51 +1,54 @@
 ---
-title: Model profiles
-description: Choose model behavior independently of your server connection.
+title: Model types
+description: Tell Freehand which model your server runs, so it shows the right options.
 ---
 
 import { Steps, Tabs, TabItem, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-Choose a model profile to show the language, recognition, cleanup, or voice
-controls that match the model your server runs.
+Choose a model type to show the language, recognition, cleanup, or voice
+controls that match the model your server runs. You are asked for it when you add a
+server, and can change it beside the model.
 
 | Choice | What it tells Freehand | Example |
 | --- | --- | --- |
 | Connection | Where to send requests and which backend API to use | A vLLM server and its authentication |
 | Model | Which served model ID to request | `Qwen/Qwen3-ASR-1.7B` |
-| Model profile | Which model behavior and controls to use | Qwen3-ASR |
+| Model type | Which options to show and how to talk to the model | Qwen3-ASR |
 
-:::note[Names do not select profiles]
-For a manual connection, choose the profile yourself, including when the server
+:::note[Names do not select a type]
+For a server you added, choose the type yourself, including when the server
 uses a familiar model name or custom alias. Model discovery reads metadata; it
 does not download, run, or inspect a model to determine its behavior.
 :::
 
-## Choose a model profile
+<span id="choose-a-model-profile"></span>
+
+## Choose a model type
 
 <Tabs>
   <TabItem label="Manual connection">
 
 <Steps>
 
-1. Open **Transcription** in Voice transcription or Audio file, or **Voice and
-   speed** in Text to speech. For cleanup, open **Cleanup**
+1. Open **Transcription** in Voice transcription or Audio file, or **Voice** in
+   Text to speech. For cleanup, open **Cleanup**
    in either transcription workflow.
-2. Select the connection, then choose or enter its exact **Model** ID.
-3. Review **Model profile** beneath the picker. Choose a specialized profile
-   only when it matches the model your server runs, then choose **Save**.
+2. Select the server, then choose or enter its exact **Model** ID.
+3. Review **Model type** beneath the picker. Choose your model if it is listed;
+   otherwise keep **Other model**.
 
 </Steps>
 
-Use **Generic** for standard backend options, including Whisper transcription,
-Kokoro speech, or your own cleanup instruction. When a backend offers only
-Generic, there is no profile selector. Manual whisper.cpp uses the model
+Use **Other model** for standard options, including Whisper transcription,
+Kokoro speech, or your own cleanup instruction. When a server type offers nothing
+else, there is no choice to make. Manual whisper.cpp uses the model
 already loaded on the server.
 
   </TabItem>
   <TabItem label="Managed local connection">
 
 Choose **Use** beside a model in **Local models**, or set one up from the
-workflow itself. Freehand supplies the model ID and matching profile.
+workflow itself. Freehand supplies the model ID and type.
 Voice and audio files share the runtime's transcription model. NeMo can also
 load a separate MagpieTTS model for speech, and llama.cpp S1-mini for cleanup.
 
@@ -55,11 +58,11 @@ available models and supported computers.
   </TabItem>
 </Tabs>
 
-| Workflow | Profile choice |
+| Workflow | Model types |
 | --- | --- |
-| Voice / Audio file | Generic, Nemotron, Parakeet, Qwen3-ASR, Cohere Transcribe, or Voxtral Mini Realtime |
-| Cleanup | Generic for your instruction; S1-mini for its fixed prompt and trained controls |
-| Text to speech | Generic, Qwen3-TTS on vLLM-Omni, or MagpieTTS on NeMo |
+| Voice / Audio file | Nemotron, Parakeet, Qwen3-ASR, Cohere Transcribe, Voxtral Mini Realtime, or Other model |
+| Cleanup | S1-mini for its fixed prompt and trained controls; Other model for your own instruction |
+| Text to speech | Qwen3-TTS on vLLM-Omni, MagpieTTS on NeMo, or Other model |
 
 With **Nemotron**, **Qwen3-ASR**, or **Voxtral Mini Realtime**, Voice's
 **Transcription** page also offers **Live dictation**. Turning it off keeps the same connection and model
@@ -86,13 +89,13 @@ Explore the [visual model directory](../../models/) or compare
 
 Freehand remembers options separately for each **connection, feature, and model
 ID**. You can choose a saved model without refreshing the server's model list.
-A new model ID starts with Generic and default model options.
+A new model ID starts as **Other model** with default options.
 
 | Remembered with each model | Kept when you switch models or connections |
 | --- | --- |
-| Transcription profile, context hint, temperature override, supported NeMo controls | Transcription language |
-| Cleanup profile, output limit, reasoning override | Custom cleanup instruction and S1-mini style, structure, and context |
-| Speech profile, voice, language, voice-style instructions | Speaking speed |
+| Transcription model type, context hint, temperature override, supported NeMo controls | Transcription language |
+| Cleanup model type, output limit, reasoning override | Custom cleanup instruction and S1-mini style, structure, and context |
+| Speech model type, voice, language, voice-style instructions | Speaking speed |
 
 [Vocabulary](../guides/vocabulary/), its Voice/file opt-ins, and Nemotron
 vocabulary strength are separate settings. Enable switches, recording behavior,
@@ -100,28 +103,12 @@ shortcuts, and timeouts also remain feature or application settings. Running
 jobs keep the settings captured when they started. Model preferences contain
 no credentials or generated transcripts.
 
-### Read the model picker
+### Switch models or servers
 
-| Label | Meaning |
-| --- | --- |
-| **Saved** | Has remembered options |
-| **Server** | Appears in current server discovery |
-| **Edited** | Has unsaved options in this editing session |
-| **Manual ID** | Comes from neither the saved list nor current discovery |
-
-An ID can have more than one label. Search or enter an exact ID, select it,
-then review its profile and options.
-
-### Save, switch, or discard
-
-| Action | Result |
-| --- | --- |
-| Switch models on a workflow page | Changes the draft; returning to a model restores its unsaved edits |
-| **Save** | Applies the current selection and all edited model options together |
-| Save fails | Keeps applied settings active and preserves the draft for correction |
-| **Discard** | Restores the applied selection and clears all model drafts |
-| Switch connections | Restores that connection's last selected model for this feature; a new connection needs a model chosen |
-| Use first-run setup controls | Applies valid changes immediately, including restored model options, and shows save status |
+The model picker lists models you have used and models the server advertises. You can
+also type an exact ID. Switching applies at once and restores that model's options.
+Switching servers restores the last model you used there; a new server needs a
+model chosen.
 
 :::tip[Review language after switching]
 Changing models preserves transcription language. S1-mini skips cleanup for
@@ -132,14 +119,13 @@ model on the server.
 
 ### Forget models or change a connection
 
-Use the model actions menu's **Forget saved settings** after saving or discarding
-edits. It removes the saved preferences and clears the current model selection.
+Use **Forget this model's options** in the menu beside the model. It removes the saved preferences and clears the current model selection.
 Enter the ID again to start from defaults. The limit is **32 models per
 connection and feature**; forget an unused model if you reach it.
 
 | Connection change | Effect on model preferences |
 | --- | --- |
 | Rename or change authentication | Keeps remembered models |
-| Change URL or backend profile | Clears remembered models and active model choices; select and review them again |
+| Change its address or server type | Clears remembered models and active model choices; select and review them again |
 | Duplicate | Starts a separate set of preferences |
 | Delete or remove an inactive use | Removes the corresponding remembered preferences |

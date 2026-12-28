@@ -18,7 +18,7 @@ of <kbd>Ctrl</kbd> in these layout shortcuts.
 | Region | Contains | Shortcut |
 | --- | --- | --- |
 | Left sidebar | The workflow's pages with their current values, or the current area's list | <kbd>Ctrl</kbd> + <kbd>B</kbd> |
-| Bottom panel | **Recent**, **Runtime output**, and **Diagnostics** tabs | <kbd>Ctrl</kbd> + <kbd>J</kbd> |
+| Bottom panel | **Recent** transcripts and **Runtime output** | <kbd>Ctrl</kbd> + <kbd>J</kbd> |
 
 Choosing a page in the left sidebar opens it in the main area. **Done** or the
 first item in the list returns to the workflow.
@@ -33,27 +33,29 @@ to show it, and Escape or the backdrop to close it. Global Settings hides the bo
 returning restores your chosen tab and visibility. Short windows also hide it
 until there is room.
 
-## Save settings
+<span id="save-settings"></span>
 
-| Where you edit | How changes apply |
+## Change settings
+
+Changes are saved as you make them, so there is no Save button. What you type in a
+field is saved when you leave it. Requests already running keep the settings they
+started with.
+
+If a change cannot be saved, the page says so beside the field and Freehand keeps
+using the earlier value. Correct it, or choose **Undo it**.
+
+**Servers** are the exception: edits to a server's address or key apply only when you
+choose **Save server**, because every task using that server changes with it.
+
+| Looking for… | Open |
 | --- | --- |
-| Workflow pages in the left sidebar | Choose **Save** at the bottom of the page |
-| First-run setup | Selections save immediately |
-| **Servers** | Saves shared server details for every task using that server |
-| Global **Settings** | General, Shortcuts, Overlay, and Vocabulary preferences |
+| Startup, updates, and appearance | **Settings → General** |
+| Keys that work in any app | **Settings → Shortcuts** |
+| Microphone, cleanup, vocabulary, text delivery, or the overlay | Its page in **Voice**; the links under **Dictation** in Settings open the same pages |
+| The model, language, or voice of a task | **Transcription** or **Voice** in that task's list |
 
-**Settings → General → Color mode** shows your choice at once; choose **Save** to
-keep it. On Windows, the Mica backdrop changes the next time Freehand starts, and
+On Windows, the Mica backdrop changes the next time Freehand starts, and
 so do the title bars of small windows such as About.
-
-Leaving a page with unsaved edits offers **Save**, **Discard**, or **Keep editing**.
-A failed save keeps the editable draft and previous applied values. Correct
-the problem shown beside its field and retry. While saving, the confirmation stays open until
-completion. Changes never alter requests already running.
-
-Shared **Vocabulary** and **Overlay** also appear in a workflow's list.
-They edit the same saved preferences as Settings. Voice's **Text delivery** options
-apply to microphone transcripts; startup and appearance remain in General.
 
 ### Find a detailed control
 
@@ -61,25 +63,24 @@ apply to microphone transcripts; startup and appearance remain in General.
 | --- | --- |
 | Microphone, maximum duration, silence controls | **Voice → Microphone**; expand **Speech detection tuning** for sensitivity and timing |
 | Caption and overlay appearance | **Overlay**; expand **Appearance and behavior** for motion, spacing, opacity, and glow |
-| Request timeouts and diagnostics | The task's **Request settings** |
+| Request timeouts | The task's **Request settings** |
 | File context and temperature | **Audio file → Transcription → Transcription controls** |
 | Voice context / temperature | **Voice → Transcription** / its **Request settings** |
 | Cleanup output and reasoning | **Cleanup → Generation controls** |
 
-Overlay preview shows unsaved appearance changes. Glow is unavailable with a
+**Preview** on the Overlay page shows it on your screen. Glow is unavailable with a
 Minimal surface. Model pickers read advertised IDs without running them and
-also accept exact IDs. Choose the matching [model profile](../../models/) for
+also accept exact IDs. Choose the matching [model type](../../models/) for
 its supported controls; [language pickers](../languages/) search by name or code.
 
 ## Check the active connection
 
-Select the server or local model's name at the bottom of the window, then **Check connection**
+Select the server or local model's name at the bottom of the window, then **Check now**
 or **Check again**. Checks use applied settings and read metadata; they do not
 record, upload audio, or run a model. **Technical details** expands HTTP status
 and individual checks.
 
-Choose **Edit connection** for server details or **Choose connection** to select
-a server. A managed connection shows **Starting runtime** during loading and
+Choose **Edit server** for its address and key, or **Set up** to choose one. A managed connection shows **Starting runtime** during loading and
 warm-up; its check waits and refreshes when the runtime is ready. NeMo diagnostics
 include advertised capabilities and the server version when available.
 
@@ -136,7 +137,8 @@ for buffer limits and lifetime.
 <Tabs syncKey="operating-system">
   <TabItem label="Windows">
 
-Use **File**, **View**, and **Help** beside the Freehand mark. The far-right
+Use **File**, **View**, and **Help** beside the Freehand mark. Help opens this
+documentation and the page for reporting a problem. The far-right
 controls minimize, maximize/restore, and close. Drag an empty title-bar area to
 move the window; double-click to maximize/restore. Windows 11 Snap Layouts may
 appear when hovering over maximize, depending on the installed WebView runtime.
@@ -151,6 +153,6 @@ macOS title-bar setting.
   </TabItem>
 </Tabs>
 
-Closing resolves unsaved settings and hides Freehand. Reopen it through the
+Closing hides Freehand. Reopen it through the
 tray or menu-bar icon; choose **Quit** from that icon's menu, or **File → Quit Freehand**, to exit. See
 [overlay and tray controls](../using-freehand/#status-overlay-and-tray).

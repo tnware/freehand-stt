@@ -1,6 +1,6 @@
 ---
 title: Transcribe an audio file
-description: Choose a recording, receive a complete or streamed transcript, and copy the result.
+description: Choose a recording, receive a complete or streamed transcript, then copy it or save it as a text file.
 ---
 
 import { Steps, Tabs, TabItem, CardGrid, LinkCard } from '@astrojs/starlight/components';
@@ -23,7 +23,7 @@ Your server must decode the selected format; Freehand does not transcode it.
 WAV is the conservative choice for whisper.cpp. Freehand does not split oversized
 files for upload. Selecting a file neither uploads nor modifies it.
 
-## Transcribe and copy
+## Transcribe, then copy or save
 
 <Steps>
 
@@ -32,8 +32,8 @@ files for upload. Selecting a file neither uploads nor modifies it.
    available, or leave it off for a completed result.
 3. **Choose Transcribe.** Follow the elapsed time and use **Cancel** to stop
    active work.
-4. **Copy the completed transcript** into your destination. File results never
-   insert automatically because no destination was captured.
+4. **Copy the completed transcript**, or choose **Save** to keep it as a text file.
+   File results never insert automatically because no destination was captured.
 
 </Steps>
 
@@ -71,14 +71,14 @@ Edit a name beside its lane to update every turn for that speaker. Clear the
 name to restore its default. To fix one turn, use the speaker picker on its
 row. **Undo speaker change** restores that turn. **Reset turn assignments**
 keeps your names. In **Combined**, choose whether to include timestamps,
-then use **Preview copied text** and **Copy**.
+then use **Preview copied text** and **Copy** or **Save**.
 
 You can edit names with history off. They apply only to this result, and
 Freehand never learns a voice identity for later files. If you enabled
 [History](../history/), the retained text follows your edits while it fits.
 **Listen** uses the original words in both Audio file and History. Names you
 add to a result stay out of requests to your text-to-speech server.
-Copy your result before replacing it or running transcription again.
+Copy or save your result before replacing it or running transcription again.
 
 If the server returns usable text without matching labels, copy the original
 text. Check the loaded models before retrying. Each retry uploads the file again.
@@ -128,7 +128,8 @@ Copy any useful partial text before starting again.
 ## Keep a result
 
 The current file result is available with history off. It clears when you clear
-or replace the file, start another transcription, or exit. Temporary request
+or replace the file, start another transcription, or exit. **Save** suggests the
+recording's name with `.txt` and writes only where you choose. Temporary request
 audio is deleted after success, failure, or cancellation; the original file is
 unchanged.
 

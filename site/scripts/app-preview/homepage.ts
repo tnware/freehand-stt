@@ -4,12 +4,10 @@ import { mount } from "svelte";
 import { CancellablePromise } from "@wailsio/runtime";
 import App from "../../../src/App.svelte";
 import "../../../src/app.css";
-import { ID, Role } from "$bindings/compatibility";
+import { ID } from "$bindings/compatibility";
 import { ID as ModelID } from "$bindings/modelprofile";
-import { ProviderID } from "$bindings/managedruntime";
 import { VoiceScope } from "$bindings/inference";
-import { createRuntimeFixture } from "../app/runtime-fixture";
-import { createResourceFixture } from "../app/resource-fixture";
+import { engine, profiles, resources, runtime } from "./local";
 import { Purpose } from "$bindings/savedconnection";
 import {
   AppearanceMode,
@@ -33,31 +31,11 @@ current.historyEnabled = false;
 current.appearanceMode = AppearanceMode.AppearanceModeDark;
 current.authenticationMode = AuthenticationMode.AuthenticationModeNone;
 current.headers = {};
-const runtime = createRuntimeFixture(
-  true,
-  (instances) => {
-    current.managedRuntimes = instances;
-  },
-  true,
-  ProviderID.NeMoSpeechCPP,
-  "NeMo-Speech.cpp",
-);
-const row = runtime.control.snapshot()[0];
-runtime.control.change(row.instance.id, {
-  state: "running",
-  backend: "cuda",
-  models: row.status.models?.map((model) => ({ ...model, installed: true })),
-});
-const profiles = (role: Role) =>
-  runtime.providers[0].models?.flatMap(
-    (model) =>
-      model.contracts
-        ?.filter((contract) => contract.role === role)
-        .map((contract) => contract.behavior) ?? [],
-  ) ?? [];
-current.modelProfiles.voiceTranscription = profiles(Role.Transcription);
-current.modelProfiles.transcription = profiles(Role.Transcription);
-current.modelProfiles.speech = profiles(Role.Speech);
+const row = engine;
+current.managedRuntimes = [row.instance];
+current.modelProfiles.voiceTranscription = profiles.transcription;
+current.modelProfiles.transcription = profiles.transcription;
+current.modelProfiles.speech = profiles.speech;
 current.baseURL = "";
 current.managedInstanceID = row.instance.id;
 current.allowInsecureHTTP = false;
@@ -150,19 +128,15 @@ const connection = {
     { id: current.textToSpeech.model, capability: "speech", device: "cuda" },
   ],
 };
-const resources = createResourceFixture();
-Object.assign(window.testResources.sample, {
-  cpuPercent: 8,
-  memoryAvailableBytes: 8 * 1024 ** 3,
-});
-Object.assign(window.testResources.sample.gpus![0], {
-  name: "NVIDIA GPU",
-  utilizationPercent: 12,
-  memoryUsedBytes: 3 * 1024 ** 3,
-});
 const session = new Session({
   ...serviceWithStatus(() => CancellablePromise.resolve(idle), {
     settings: { GetSettings: () => CancellablePromise.resolve(current) },
+    input: {
+      ListMicrophones: () =>
+        CancellablePromise.resolve([
+          { id: "desk", name: "Desk microphone", default: true },
+        ] as never),
+    },
     connection: {
       TestConnection: () => CancellablePromise.resolve(connection),
       TestSavedConnection: () => CancellablePromise.resolve(connection),
@@ -231,10 +205,9 @@ const session = new Session({
         }),
     },
   }),
-  runtime: runtime.service,
+  runtime,
   resources,
 });
-runtime.subscribe((row) => session.runtime.applyStatus(row));
 session.files.streamingPreferred = false;
 if (speech) session.speech.draft = narration;
 mount(App, { target: document.getElementById("app")!, props: { session } });

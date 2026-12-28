@@ -6,7 +6,7 @@ description: Retain, find, compare, copy, or remove transcripts during the curre
 import { Steps, LinkCard } from '@astrojs/starlight/components';
 
 Enable history before a recording or file transcription to revisit results and
-compare raw text with successful cleanup. Your latest **Current result** and
+compare raw text with successful cleanup. Your latest transcript and
 failed-insertion recovery are available even with history off.
 
 :::caution[History lasts only for this session]
@@ -26,7 +26,8 @@ quitting. Audio is never retained in history.
 3. **Search or filter.** Search transcript text or an audio file's name; filter
    by **All**, **Voice**, or **Audio files**.
 4. **Select an entry** to read it in the main area. Choose **Copy**, or **Listen**
-   when speech is enabled.
+   when speech is enabled. **Typed** means the text reached your app; **Not typed**
+   means it was left for you to copy.
 
 </Steps>
 
@@ -58,8 +59,8 @@ clearing history prevents further edits from recreating it.
 | --- | --- |
 | **Transcript / Details** above the transcript | Switches between the text and its run details |
 | **Transcript actions → Remove from history** | Removes the selected entry |
-| **Clear history** | Removes all retained entries |
-| **History settings** | Turns history off, which clears its entries |
+| **Clear history** | Removes all retained entries, after asking |
+| **Turn off** | Stops keeping transcripts and clears the entries, after asking |
 
 History keeps limited run details, not credentials, request headers, full file
 paths, or destination identities. Removing an entry also removes its details;
