@@ -4,6 +4,7 @@ import { PostProcessingPreset } from "$bindings/config";
 import type { Options, TranscriptionOptions } from "$bindings/modelsettings";
 import type { TranscriptionOptions as InferenceTranscriptionOptions } from "$bindings/config";
 import type { Settings } from "$lib/state";
+import { liveDictationPatch } from "./liveDictation";
 
 export function modelFor(settings: Settings, purpose: Purpose): string {
   return purpose === Purpose.Voice
@@ -134,6 +135,16 @@ export function applyModelOptions(
     cleanup: { ...options.cleanup },
   };
   if (purpose === Purpose.Voice) {
+    const realtime = voiceRealtime(
+      settings,
+      o.profile,
+      settings.voiceTranscription.realtime,
+    );
+    if (realtime && !settings.voiceTranscription.realtime) {
+      const live = liveDictationPatch(true);
+      settings.liveInsert = live.liveInsert;
+      Object.assign(settings.voiceTranscription, live.voiceTranscription);
+    }
     Object.assign(settings.voiceTranscription, {
       model,
       modelProfile: o.profile,
@@ -141,11 +152,7 @@ export function applyModelOptions(
         ...settings.voiceTranscription.transcriptionOptions,
         ...o.transcription,
       },
-      realtime: voiceRealtime(
-        settings,
-        o.profile,
-        settings.voiceTranscription.realtime,
-      ),
+      realtime,
     });
   } else if (purpose === Purpose.Transcription) {
     settings.model = model;

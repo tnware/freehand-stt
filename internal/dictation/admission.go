@@ -165,6 +165,7 @@ func (c *recorder) startWithAttempt(mode RecordingMode, attempt startAttempt) er
 		c.mu.Lock()
 		c.typing = typing
 		c.status.Message = liveTypingMessage
+		c.status.LiveTyping = true
 		c.mu.Unlock()
 	}
 	c.logger.Info("dictation recording requested",

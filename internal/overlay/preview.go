@@ -10,10 +10,13 @@ import (
 	nativeoverlay "github.com/tnware/freehand-stt/internal/platform/overlay"
 )
 
+const previewCaption = "Your words appear here as you speak"
+
 type PreviewRequest struct {
 	Preferences    config.OverlayPreferences `json:"preferences"`
 	ToggleShortcut string                    `json:"toggleShortcut"`
 	HoldShortcut   string                    `json:"holdShortcut,omitempty"`
+	Words          bool                      `json:"words"` // Live dictation shows words.
 }
 
 // StartPreview starts or updates the native preview. It accepts only the
@@ -156,6 +159,12 @@ func (s *Service) previewPresentationLocked(kind nativeoverlay.OverlayKind) nati
 	if kind == nativeoverlay.OverlayRecordingCountdown {
 		status.CountdownDuration = 3 * time.Second
 		status.CountdownDeadline = now.Add(2 * time.Second)
+	}
+	if s.previewRequest.Words {
+		switch kind {
+		case nativeoverlay.OverlayRecordingSpeech, nativeoverlay.OverlayRecordingSilence, nativeoverlay.OverlayTranscribing:
+			status.CaptionEnabled, status.Caption = true, previewCaption
+		}
 	}
 	return status
 }

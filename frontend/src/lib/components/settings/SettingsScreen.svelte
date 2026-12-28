@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cleanupDelaysTyping } from "$lib/utils/liveDictation";
   import LocalSetup from "$lib/components/runtimes/LocalSetup.svelte";
   import ServerSetupCard from "./ServerSetupCard.svelte";
   import { Role } from "$bindings/compatibility";
@@ -483,6 +484,15 @@
             {const canRunHere =
               $derived(session.localSetup.phase !== "idle" ||
               localSetupOptions(session.runtime.providers, localTask).length > 0)}
+            {#if active === "processing" && cleanupDelaysTyping(session.editor.draft)}
+              <p class="form-note">
+                {session.editor.draft.postProcessing.enabled
+                  ? "Cleanup is on, so text is typed when you stop, not as you speak."
+                  : "You have words typed as you speak. With cleanup on, text is typed when you stop instead."}
+                It needs the whole text first. You still see your words while
+                you talk.
+              </p>
+            {/if}
             {#if unset && workflowPurpose}
               <!-- Finishing also turns the feature on: that is why it was chosen. -->
               <div class="space-y-2.5 pb-3">
@@ -590,6 +600,7 @@
                   onManageRuntime={() => selectSection("local-runtime")}
                   editor={session.editor}
                   onOpenDelivery={() => selectSection("general")}
+                  onOpenOverlay={() => selectSection("overlay")}
                   settings={session.editor.draft}
                   draft
                   disabled={editingDisabled}

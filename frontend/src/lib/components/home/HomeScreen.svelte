@@ -614,6 +614,9 @@
                     "transcribing"}
                   liveFinal={session.dictation.status.liveFinal ?? ""}
                   livePartial={session.dictation.status.livePartial ?? ""}
+                  liveNote={session.dictation.status.liveTyping
+                    ? session.dictation.status.message
+                    : ""}
                   message={inputMode === "voice"
                     ? isFailure(session.dictation.status)
                       ? ""

@@ -82,6 +82,21 @@ func awaitSend(t *testing.T, p *segmentFixture) string {
 	}
 }
 
+// awaitMessage waits for a state to be reported, skipping earlier ones.
+func awaitMessage(t *testing.T, messages <-chan string, want string) {
+	t.Helper()
+	for {
+		select {
+		case got := <-messages:
+			if got == want {
+				return
+			}
+		case <-time.After(testwait.Limit):
+			t.Fatalf("%q was not reported", want)
+		}
+	}
+}
+
 func TestLiveDeliveryFinalsAreIncrementalAndFinishDoesNotReplay(t *testing.T) {
 	p := &segmentFixture{sends: make(chan string, 10)}
 	d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
@@ -272,9 +287,11 @@ func TestLiveDeliveryAllowsRepeatedWords(t *testing.T) {
 func TestLiveDeliveryWaitsForHeldModifiersThenCatchesUp(t *testing.T) {
 	p := &segmentFixture{sends: make(chan string, 10)}
 	p.held.Store(true)
-	d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), nil)
+	messages := make(chan string, 50)
+	d := newLiveDelivery(t.Context(), insertion.Policy{Platform: p}, validTarget(), func(m string) { messages <- m })
 	d.offer(words("", "one"))
 	d.offer(words("", "one two"))
+	awaitMessage(t, messages, liveHeldMessage)
 	select {
 	case got := <-p.sends:
 		t.Fatalf("typed %q with a modifier held", got)
@@ -285,6 +302,7 @@ func TestLiveDeliveryWaitsForHeldModifiersThenCatchesUp(t *testing.T) {
 	if got := awaitSend(t, p); got != "one two three" {
 		t.Fatal(got)
 	}
+	awaitMessage(t, messages, liveTypingMessage)
 	if got := d.wait(); got.err != nil || got.posted != "one two three" {
 		t.Fatalf("%+v", got)
 	}
@@ -310,14 +328,7 @@ func TestLiveDeliveryPausesAwayAndResumesInTheSameTarget(t *testing.T) {
 	p.away.Store(true)
 	d.offer(words("", "one two"))
 	d.offer(words("", "one two three"))
-	for paused := false; !paused; {
-		select {
-		case m := <-messages:
-			paused = m == livePausedMessage
-		case <-time.After(testwait.Limit):
-			t.Fatal("pause was not reported")
-		}
-	}
+	awaitMessage(t, messages, livePausedMessage)
 	select {
 	case got := <-p.sends:
 		t.Fatalf("typed %q while away", got)

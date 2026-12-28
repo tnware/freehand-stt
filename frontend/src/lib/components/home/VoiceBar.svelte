@@ -169,7 +169,7 @@
               ><ShortcutKeys
                 value={toggleShortcut}
                 label="Toggle recording shortcut"
-              /><span>from any app</span></span
+              /><span>to start and stop, from any app</span></span
             >
           {/if}
           {#if availability?.action === "check" && onCheckConnection}<button

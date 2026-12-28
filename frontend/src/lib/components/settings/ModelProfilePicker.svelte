@@ -54,7 +54,8 @@
         />{/if}
     </div>
     <p id={`${id}-help`} class="form-help">
-      Sets which options are offered. It does not change the loaded model.
+      Which model this is. It decides the options Freehand offers, and does not
+      load anything.
     </p>
     {#if !selected}<p id={`${id}-unavailable`} class="text-xs text-warning">
         This model profile is unavailable for the selected server.

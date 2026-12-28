@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { textDelivery } from "$lib/utils/liveDictation";
   import type { SettingsSectionID } from "$lib/navigation";
   import SidebarHeader from "$lib/components/shell/SidebarHeader.svelte";
   import ProviderIcon from "$lib/components/ProviderIcon.svelte";
@@ -174,7 +175,11 @@
         id: "general" as const,
         label: "Text delivery",
         name: "Output settings",
-        value: settings.autoInsert ? "Type into app" : "Copy myself",
+        value: {
+          speaking: "As you speak",
+          stopping: "When I stop",
+          copying: "Copy myself",
+        }[textDelivery(settings)],
       },
       {
         id: "overlay" as const,

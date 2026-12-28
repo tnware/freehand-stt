@@ -32,6 +32,7 @@ type liveDelivery struct {
 	final, posted       string
 	attempted, disabled bool
 	away                bool // paused because another window is focused
+	held                bool // words are waiting for held keys, such as a held shortcut
 	err                 error
 	notify              func(string)
 }
@@ -39,6 +40,7 @@ type liveDelivery struct {
 const (
 	liveTypingMessage = "Recording; typing as you speak"
 	livePausedMessage = "Recording; typing paused until you return to the original window"
+	liveHeldMessage   = "Recording; words are typed when you let go of the keys"
 	modifierPoll      = 20 * time.Millisecond
 	focusPoll         = 100 * time.Millisecond
 )
@@ -149,6 +151,8 @@ func (d *liveDelivery) report() {
 	message := liveTypingMessage
 	if d.away {
 		message = livePausedMessage
+	} else if d.held {
+		message = liveHeldMessage
 	}
 	if d.disabled {
 		message = "Recording; text will be typed after stopping"
@@ -261,8 +265,9 @@ func (d *liveDelivery) run() {
 func (d *liveDelivery) waitUntilTypeable() {
 	for {
 		focused := d.focused()
-		d.setAway(!focused)
-		if focused && d.policy.ModifiersReleased() {
+		held := focused && !d.policy.ModifiersReleased()
+		d.setWaiting(!focused, held)
+		if focused && !held {
 			return
 		}
 		poll := modifierPoll
@@ -287,10 +292,10 @@ func (d *liveDelivery) focused() bool {
 	return !d.target.Valid() || d.policy.TargetFocused(d.target)
 }
 
-func (d *liveDelivery) setAway(away bool) {
+func (d *liveDelivery) setWaiting(away, held bool) {
 	d.mu.Lock()
-	changed := d.away != away
-	d.away = away
+	changed := d.away != away || d.held != held
+	d.away, d.held = away, held
 	d.mu.Unlock()
 	if changed {
 		d.report()

@@ -48,6 +48,7 @@ const (
 type Status struct {
 	Live                         bool          `json:"live"`
 	LiveCaptions                 bool          `json:"liveCaptions"`
+	LiveTyping                   bool          `json:"liveTyping,omitempty"` // Message describes typing while recording.
 	LiveFinal                    string        `json:"liveFinal,omitempty"`
 	LivePartial                  string        `json:"livePartial,omitempty"`
 	Transcript                   string        `json:"transcript,omitempty"`     // Latest finished result only; replaced by the next one, Clear, or shutdown.

@@ -59,6 +59,7 @@
   import ShortcutRecorder from "$lib/components/settings/ShortcutRecorder.svelte";
   import { Button } from "$lib/components/ui/button";
   import type { Settings, Status } from "$lib/state";
+  import { holdDelaysTyping, overlayShowsWords } from "$lib/utils/liveDictation";
   import type { ShortcutCapture } from "$lib/stores/shortcutCapture.svelte";
   import {
     ShortcutAction,
@@ -135,7 +136,10 @@
             platform={settings.platform}
             id={`${policy.action}-shortcut`}
             title={shortcutLabel(policy.action)}
-            description={shortcutDescription(policy.action)}
+            description={policy.action === ShortcutAction.HoldToTalk &&
+            holdDelaysTyping(settings)
+              ? `Hold the keys to record. Words are typed when you let go, because held keys would turn them into commands.${overlayShowsWords(settings) ? " The overlay shows them while you speak." : ""}`
+              : shortcutDescription(policy.action)}
             requirement={shortcutRequirement(policy)}
             value={shortcutValue(settings, policy.action)}
             preview={capture.active === policy.action ? capture.preview : ""}

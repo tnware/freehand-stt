@@ -24,6 +24,7 @@
     finishing = false,
     liveFinal = "",
     livePartial = "",
+    liveNote = "",
     resultKey,
     mode,
     text,
@@ -46,6 +47,8 @@
     finishing?: boolean;
     liveFinal?: string;
     livePartial?: string;
+    /** What live typing is doing, such as waiting for held keys. */
+    liveNote?: string;
     resultKey: string;
     mode: "voice" | "file";
     text: string;
@@ -217,7 +220,7 @@
             {/if}
             {#if live && !finishing}
               <p class="content-meta mb-3" role="status">
-                Live preview · text may change
+                {liveNote || "Live preview · text may change"}
               </p>
             {/if}
             <TranscriptText

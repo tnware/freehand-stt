@@ -1,3 +1,4 @@
+import { liveDictationPatch } from "$lib/utils/liveDictation";
 import { describe, expect, it, vi } from "vitest";
 import {
   ProviderID,
@@ -307,7 +308,7 @@ describe("one-click local setup", () => {
     const live = await prepare("large-v3-turbo");
     await live.setup.run(live.plan());
     expect(live.editor.updateQuickSettings).toHaveBeenCalledWith(
-      { liveInsert: true, voiceTranscription: { realtime: true } },
+      liveDictationPatch(true),
       "voice-transcription",
     );
   });
